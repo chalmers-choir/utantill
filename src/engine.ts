@@ -1,0 +1,476 @@
+import {notation} from "./keySignature";
+import { output } from "./output";
+import { PitchFilter } from "./pitchFilter";
+import { PitchDetector } from "pitchy";
+import {
+  demo,
+  barAt,
+  noteIndex,
+  frequency,
+  midiFor,
+  voiceNames,
+  tuned,
+  type Song,
+} from "./music";
+
+import { accuracy, empty, tally, type Tally, type Take } from "./take";
+import { prepare, Recording, type Clip } from "./capture";
+
+export type Result = {
+  part: string;
+  seconds: number;
+  accuracy: number | null;
+  take: Take;
+};
+export class Practice {
+  song = demo;
+  private spelling=notation(demo.key)
+  get targetName(){
+    const note=this.target
+    return note?this.spelling.spell(note).name:"Rest"
+  }
+  get parts() {
+    return voiceNames(this.song);
+  }
+  get track() {
+    return this.song.tracks[this.part];
+  }
+  get bars() {
+    return this.song.boundaries.length - 1;
+  }
+  get beats() {
+    return this.song.boundaries[this.bars];
+  }
+  get measure() {
+    return barAt(this.song, this.position);
+  }
+  get target() {
+    const n = this.track[noteIndex(this.track, this.position)];
+    return n && (this.count || n.start <= this.position) ? n : undefined;
+  }
+  load(song: Song) {
+    if (this.song.id === song.id && this.song.revision === song.revision)
+      return;
+    this.finish();
+    this.reset();
+    this.song = song;
+    this.spelling=notation(song.key);
+    this.bpm = song.bpm;
+    this.from = 1;
+    this.to = Math.min(4, this.bars);
+    this.loop = false;
+    this.seek(0);
+  }
+  context?: AudioContext;
+  master?: GainNode;
+  wave?: PeriodicWave;
+  channels: GainNode[] = [];
+  stream?: MediaStream;
+  analyser?: AnalyserNode;
+  samples = new Float32Array(2048);
+  detector = PitchDetector.forFloat32Array(2048);
+  running = false;
+  beat = 0;
+  bpm = 88;
+  part = 0;
+  volume = 0.78;
+  levels = [0.85, 0.48, 0.48, 0.48];
+  click = false;
+  loop = false;
+  from = 1;
+  to = 4;
+  countIn = true;
+  offset = 100;
+  origin = 0;
+  startBeat = 0;
+  scheduled = 0;
+  timer?: number;
+  midi: number | null = null;
+  cents: number | null = null;
+  level = 0;
+  total = empty();
+  scores: Tally[] = [];
+  seconds = 0;
+  lastSample = 0;
+  error = "";
+  pending = false;
+  private micRequest = 0;
+  armed = false;
+  recorder = new Recording();
+  take: Take = { segments: [], frames: [], recorded: false };
+  private filter = new PitchFilter((i, frame) => {
+    this.take.frames.push(frame);
+    tally((this.scores[i] ??= empty()), frame[1]);
+    tally(this.total, frame[1]);
+  });
+  get recording() {
+    return this.armed && this.running && !!this.stream;
+  }
+  constructor(public save: (result: Result, clip?: Clip) => void) {}
+  capture() {
+    if (!this.recording || !this.context || !this.analyser) return;
+    this.recorder.begin(
+      this.context,
+      this.analyser,
+      this.origin + this.offset / 1000,
+      this.seconds,
+    );
+  }
+  // Keep mic-only practice out of a recording, including when toggled mid-song.
+  private setArmed(value:boolean){
+    const resume=this.running
+    const counting=this.count>0
+    this.finish()
+    this.reset()
+    this.armed=value
+    if(resume)this.play(counting)
+  }
+  get canSave(){
+    return this.seconds>=0.15 && this.recorder.hasAudio
+  }
+  async arm() {
+    if (this.armed) {
+      this.setArmed(false);
+      return;
+    }
+    if (!this.stream) await this.mic();
+    if (!this.stream) return;
+    try {
+      await prepare(this.audio());
+      if (!this.stream) return;
+      this.setArmed(true);
+    } catch {
+      this.error =
+        "Recording requires an AudioWorklet-capable browser on localhost or HTTPS.";
+    }
+  }
+  get first() {
+    return this.loop ? this.song.boundaries[this.from - 1] : 0;
+  }
+  get last() {
+    return this.loop ? this.song.boundaries[this.to] : this.beats;
+  }
+  get position() {
+    return Math.max(this.startBeat, this.beat);
+  }
+  get count() {
+    return this.running
+      ? Math.min(4, Math.max(0, Math.ceil(this.startBeat - this.beat)))
+      : 0;
+  }
+  get score() {
+    return accuracy(this.total);
+  }
+  audio() {
+    if (!this.context) {
+      const ctx = (this.context = output());
+      this.master = ctx.createGain();
+      this.master.connect(ctx.destination);
+      this.wave = ctx.createPeriodicWave(
+        new Float32Array(9),
+        new Float32Array([0, 1, 0.43, 0.21, 0.12, 0.07, 0.04, 0.025, 0.018]),
+      );
+    }
+    if (this.context.state !== "running") {
+      void this.context.resume().catch(() => {
+        this.error = "Allow sound for this site and press Play again.";
+      });
+      setTimeout(() => {
+        if (this.context?.state !== "running" && this.running) {
+          this.stop();
+          this.error =
+            "Playback was interrupted. Check Test sound in settings and try Play again.";
+        }
+      }, 1200);
+    }
+    return this.context;
+  }
+  mix() {
+    const now = this.context?.currentTime ?? 0;
+    this.master?.gain.setTargetAtTime(this.volume, now, 0.012);
+    this.channels.forEach((gain, i) =>
+      gain.gain.setTargetAtTime(this.levels[i] ?? 1, now, 0.012),
+    );
+  }
+  tone(channel: number, hz: number, start: number, length: number) {
+    const ctx = this.context!,
+      osc = ctx.createOscillator(),
+      amp = ctx.createGain();
+    const click = channel === 4;
+    if (!click) osc.setPeriodicWave(this.wave!);
+    osc.frequency.value = hz;
+    osc.connect(amp).connect(this.channels[channel]);
+    const end = start + length;
+    amp.gain.setValueAtTime(0, start);
+    amp.gain.linearRampToValueAtTime(
+      click ? 0.13 : 0.23,
+      start + Math.min(0.013, length / 4),
+    );
+    amp.gain.exponentialRampToValueAtTime(click ? 0.001 : 0.077, end);
+    amp.gain.linearRampToValueAtTime(0, end + 0.045);
+    osc.start(start);
+    osc.stop(end + 0.05);
+  }
+  // Schedule ahead against the audio clock. Rendering may run at any frame rate.
+  schedule() {
+    const ctx = this.context!,
+      step = 60 / this.bpm;
+    while (this.scheduled < this.last) {
+      const b = this.scheduled,
+        at = this.origin + (b - this.startBeat) * step;
+      if (at > ctx.currentTime + 0.16) break;
+      if (Number.isInteger(b) && (this.click || b < this.startBeat))
+        this.tone(4, b % 4 ? 950 : 1450, at, 0.062);
+      if (b === this.startBeat - 4) {
+        // The cue follows master volume even when practising with the part muted.
+        const cue = this.track[noteIndex(this.track, this.startBeat)];
+        if (cue && cue.start < this.last)
+          this.tone(5, frequency(tuned(cue)), at, 2 * step);
+      }
+      let next = Math.floor(b) + 1;
+      if (b < this.startBeat) next = Math.min(next, this.startBeat);
+      else
+        this.song.tracks.forEach((track, channel) => {
+          let index = noteIndex(track, b);
+          const n = track[index];
+          if (!n) return;
+          if (n.start <= b + 1e-7) {
+            if (b === this.startBeat || Math.abs(b - n.start) < 1e-7) {
+              const length = Math.min(this.last, n.start + n.duration) - b;
+              this.tone(channel, frequency(tuned(n)), at, length * step * 0.94);
+              for (const extra of n.extra ?? [])
+                this.tone(
+                  channel,
+                  frequency(extra.midi),
+                  at,
+                  length * step * 0.94,
+                );
+            }
+            index++;
+          }
+          if (track[index]) next = Math.min(next, track[index].start);
+        });
+      this.scheduled = next;
+    }
+  }
+  play(count = false) {
+    const ctx = this.audio();
+    if (this.position >= this.last || this.position < this.first)
+      this.seek(this.first);
+    this.startBeat = this.position;
+    const lead = count && this.countIn ? 4 : 0;
+    this.beat = this.scheduled = this.startBeat - lead;
+    this.origin = ctx.currentTime + 0.025 + (lead * 60) / this.bpm;
+    this.channels = Array.from({ length: 6 }, () => {
+      const g = ctx.createGain();
+      g.connect(this.master!);
+      return g;
+    });
+    this.mix();
+    this.running = true;
+    this.capture();
+    this.schedule();
+    this.timer = window.setInterval(() => this.schedule(), 40);
+  }
+  stop() {
+    if (!this.running) return;
+    clearInterval(this.timer);
+    this.filter.flush();
+    this.running = false;
+    this.cents = null;
+    this.recorder.stop?.();
+    const duration =
+      (Math.max(0, this.position - this.startBeat) * 60) / this.bpm;
+    if (duration > 0)
+      this.take.segments.push({
+        at: this.seconds,
+        beat: this.startBeat,
+        bpm: this.bpm,
+        duration,
+      });
+    this.seconds += duration;
+    this.beat = this.position;
+    const old = this.channels;
+    this.channels = [];
+    old.forEach((g) =>
+      g.gain.setTargetAtTime(0, this.context!.currentTime, 0.006),
+    );
+    setTimeout(() => old.forEach((g) => g.disconnect()), 60);
+  }
+  finish() {
+    this.stop();
+    const clip = this.canSave && this.context ? this.recorder.render(this.context.sampleRate,this.seconds) : undefined
+    if (clip) {
+      this.take.recorded = true;
+      this.take.score = {
+        title: this.song.title,
+        id: this.song.id,
+        revision: this.song.revision,
+        track: this.track.map(n=>{
+          const {name,line}=this.spelling.spell(n)
+          return {...n,name,line}
+        }),
+        boundaries: this.song.boundaries,
+      };
+      this.save(
+        {
+          take: this.take,
+          part: this.parts[this.part],
+          seconds: Math.max(1, Math.round(this.seconds)),
+          accuracy: this.score,
+        },
+        clip,
+      );
+    }
+    this.recorder = new Recording();
+    this.take = { segments: [], frames: [], recorded: false };
+    this.seconds = 0;
+  }
+  select(i: number) {
+    if (i === this.part) return;
+    const resume = this.running;
+    this.finish();
+    this.reset();
+    [this.levels[i], this.levels[this.part]] = [
+      this.levels[this.part],
+      this.levels[i],
+    ];
+    this.part = i;
+    if (resume) this.play();
+  }
+  reset() {
+    this.scores = [];
+    this.total = empty();
+    this.cents = null;
+  }
+  seek(beat: number) {
+    const resume = this.running;
+    if (!this.seconds && !resume && !this.take.frames.length) this.reset();
+    this.stop();
+    this.beat = this.startBeat = Math.min(
+      this.last,
+      Math.max(this.first, beat),
+    );
+    if (resume && this.position < this.last) this.play();
+  }
+  restart() {
+    this.finish();
+    this.reset();
+    this.seek(this.first);
+  }
+  toggle() {
+    if (this.running) this.stop();
+    else {
+      if (this.position >= this.last) this.restart();
+      this.play(this.position === this.first);
+    }
+  }
+  disconnect() {
+    if(this.armed)this.setArmed(false)
+    this.filter.flush();
+    this.recorder.stop?.();
+    this.micRequest++;
+    this.pending = false;
+    this.stream?.getTracks().forEach((t) => t.stop());
+    this.stream = undefined;
+    this.analyser = undefined;
+    this.level = 0;
+    this.midi = this.cents = null;
+  }
+  async mic() {
+    if (this.stream) return this.disconnect();
+    const request = ++this.micRequest;
+    this.pending = true;
+    this.error = "";
+    try {
+      const ctx = this.audio();
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: false,
+          autoGainControl: false,
+          noiseSuppression: false,
+        },
+      });
+      if (request !== this.micRequest) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      this.stream = stream;
+      stream.getAudioTracks()[0].onended = () => this.disconnect();
+      const analyser = (this.analyser = ctx.createAnalyser());
+      analyser.fftSize = this.samples.length;
+      ctx.createMediaStreamSource(stream).connect(analyser);
+    } catch {
+      if (request !== this.micRequest) return;
+      this.disconnect();
+      this.error =
+        "Microphone unavailable. Allow microphone access in your browser or open this page in Chrome or Safari. You can still listen and practise.";
+    } finally {
+      if (request === this.micRequest) this.pending = false;
+    }
+  }
+  tick() {
+    const ctx = this.context;
+    if (!ctx) return;
+    if (this.running) {
+      this.beat = Math.min(
+        this.last,
+        Math.max(
+          this.beat,
+          this.startBeat + ((ctx.currentTime - this.origin) * this.bpm) / 60,
+        ),
+      );
+      // Keep collecting the delayed last syllable before finalizing the take.
+      const tail = this.stream && !this.loop ? this.offset / 1000 + 0.035 : 0;
+      const endTime =
+        this.origin + ((this.last - this.startBeat) * 60) / this.bpm;
+      if (this.beat >= this.last && ctx.currentTime >= endTime + tail) {
+        this.finish();
+        if (this.loop) {
+          this.reset();
+          this.seek(this.first);
+          this.play();
+        }
+      }
+    }
+    if (!this.analyser || ctx.currentTime - this.lastSample < 0.03) return;
+    this.lastSample = ctx.currentTime;
+    this.analyser.getFloatTimeDomainData(this.samples);
+    this.level = Math.min(
+      1,
+      Math.sqrt(
+        this.samples.reduce((s, v) => s + v * v, 0) / this.samples.length,
+      ) * 14,
+    );
+    const [hz, clarity] = this.detector.findPitch(this.samples, ctx.sampleRate);
+    this.midi =
+      this.level > 0.045 && clarity > 0.85 && hz >= 65 && hz < 1100
+        ? midiFor(hz)
+        : null;
+    // The pitch estimate describes the centre of the analyser window.
+    const elapsed =
+      ctx.currentTime -
+      this.origin -
+      this.offset / 1000 -
+      this.samples.length / (2 * ctx.sampleRate);
+    const b = this.startBeat + (elapsed * this.bpm) / 60;
+    const i = noteIndex(this.track, b),
+      note = this.track[i];
+    this.cents = null;
+    if (
+      !this.running ||
+      this.midi === null ||
+      !note ||
+      b < note.start ||
+      b < this.startBeat ||
+      b >= this.last
+    )
+      return;
+    this.cents = Math.round(100 * (this.midi - tuned(note)));
+    if (b - note.start < 0.09 || note.start + note.duration - b < 0.04) return;
+    const t = this.seconds + elapsed;
+    if (t <= (this.take.frames.at(-1)?.[0] ?? -1)) return;
+    this.cents = this.filter.push(i, [t, this.cents]);
+    this.midi = tuned(note) + this.cents / 100;
+  }
+}

@@ -1,0 +1,446 @@
+.catalog {
+  max-width: 1120px;
+  padding: 38px 0 72px;
+}
+.catalog .back {
+  width: fit-content;
+  margin-bottom: 24px;
+  gap: 9px;
+}
+.catalog .heading,
+.catalog > h1 {
+  margin-bottom: 26px;
+}
+.catalog .heading,
+.catalog .searchLine,
+.catalog .actions {
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.catalog .paper {
+  background: white;
+  border-radius: 16px;
+  border: 1px solid #e2ded6;
+  padding: 24px;
+  box-shadow: 0 3px 8px #45311807;
+  min-width: 0;
+}
+.catalog .actions,
+.catalogRow,
+.check,
+.instructions a,
+.ack {
+  display: flex;
+  align-items: center;
+}
+.catalog .actions {
+  gap: 8px;
+}
+.catalog p,
+.catalog .drop span {
+  color: #746f68;
+  font-size: 14px;
+}
+.catalog input:not([type="range"], [type="checkbox"], [type="file"]),
+.catalog select {
+  background: white;
+  border: 1px solid #dfdad1;
+  border-radius: 8px;
+  height: 40px;
+  padding: 0 12px;
+  font-weight: 450;
+  font-size: 14px;
+  min-width: 0;
+}
+.catalog input:not([type="range"]) {
+  cursor: text;
+}
+.catalog .searchLine {
+  margin-bottom: 16px;
+}
+.catalog .searchLine input {
+  width: min(300px, 72%);
+}
+.catalogRow {
+  gap: 22px;
+  padding: 20px 0;
+  border-bottom: 1px solid #ebe8e1;
+}
+.catalogRow:first-child {
+  padding-top: 0;
+}
+.catalogRow:last-child {
+  border: none;
+  padding-bottom: 0;
+}
+.catalogRow > .actions {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+.songInfo {
+  overflow-wrap: anywhere;
+}
+.songInfo b {
+  font: 600 23px var(--font-serif);
+  letter-spacing: -0.5px;
+}
+.songInfo p {
+  margin-top: 3px;
+}
+.book {
+  width: 54px;
+  height: 64px;
+  display: grid;
+  place-items: center;
+  border-radius: 4px 9px 9px 4px;
+  background: #b95026;
+  box-shadow:
+    inset 5px 0 #0002,
+    inset 7px 0 #fff4;
+  color: #ffefce;
+  flex: none;
+}
+.book1 {
+  background: #366960;
+}
+.book2 {
+  background: #675774;
+}
+.book3 {
+  background: #355677;
+}
+.catalog.importing {
+  max-width: 735px;
+}
+.drop {
+  position: relative;
+  background: #fffaf4;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  border-radius: 12px;
+  border: 1.5px dashed #da966f;
+  padding: 40px 18px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.drop:hover,
+.drop:focus-within {
+  background: #fff0df;
+}
+.drop svg,
+.instructions a {
+  color: #bc4417;
+}
+.drop input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  cursor: pointer !important;
+}
+.instructions {
+  margin-top: 28px;
+  display: grid;
+  gap: 12px;
+}
+.instructions a {
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  width: fit-content;
+}
+.importing .songInfo {
+  margin-top: 25px;
+}
+.checks {
+  margin: 16px 0;
+}
+.check {
+  gap: 12px;
+  font-size: 14px;
+  padding: 14px 0;
+  border-top: 1px solid #ede9e3;
+  overflow-wrap: anywhere;
+}
+.check > svg {
+  width: 19px;
+  flex: none;
+}
+.check span {
+  margin-left: auto;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 600;
+}
+.check.matched,
+.check.score,
+.catalog .actions > span {
+  color: #187357;
+}
+.check.partial,
+.check.unchecked {
+  color: #935517;
+}
+.check.mismatch,
+.catalog .problem {
+  color: #ac293a;
+}
+.catalog .problem {
+  padding: 14px 0;
+  overflow-wrap: anywhere;
+}
+.ack {
+  gap: 9px;
+  font-size: 14px;
+  margin-bottom: 18px;
+}
+.ack input {
+  accent-color: #bf451b;
+}
+.editor fieldset {
+  min-width: 0;
+}
+.metaFields {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr 180px 125px;
+  gap: 16px;
+  margin-bottom: 22px;
+}
+.metaFields label,
+.inspector label {
+  font-size: 14px;
+  font-weight: 550;
+  min-width: 0;
+}
+.metaFields select,
+.metaFields input {
+  width: 100%;
+  display: block;
+  margin-top: 6px;
+}
+.editLayout {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  align-items: start;
+}
+.editor .row {
+  flex-wrap: wrap;
+}
+.matrix {
+  overflow: auto;
+  padding: 12px 0;
+  margin: 8px 0;
+}
+.voiceRow {
+  display: grid;
+  grid-template-columns: 85px 1fr;
+  align-items: center;
+  font-size: 14px;
+  padding: 9px 0;
+  border-top: 1px solid #eeeae3;
+}
+.voiceRow > div {
+  position: relative;
+  height: 65px;
+  background: #faf9f6;
+}
+.voiceRow > div > button {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  background: #f2f0ea;
+  border-radius: 9px;
+  border: 2px solid white;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 15px;
+}
+.voiceRow button:hover,
+.editor .presets button:hover {
+  background: #fff0e2;
+}
+.voiceRow button[aria-pressed="true"] {
+  background: #ffe4cd;
+  color: #ab3b12;
+  box-shadow: inset 0 0 0 1.5px #de6836;
+}
+.voiceRow small {
+  display: block;
+  font: 15px var(--font-serif);
+}
+.voiceRow em {
+  font-style: normal;
+  font-size: 11px;
+  color: #ae431b;
+}
+.inspector > p {
+  margin: 4px 0 16px;
+}
+.inspector input[type="number"] {
+  width: 90px;
+  text-align: center;
+}
+.inspector input[type="range"] {
+  margin: 21px 0 10px;
+  background-size: 0 !important;
+}
+.inspector .accent {
+  font-size: 13px;
+}
+.presets {
+  display: grid;
+  gap: 5px;
+  margin: 18px 0 10px;
+}
+.presets button {
+  background: #f6f4ef;
+  border-radius: 7px;
+  display: flex;
+  justify-content: space-between;
+  font-size: 14px;
+  padding: 8px 11px;
+}
+.editor .instructions {
+  display: block;
+}
+.editor .instructions summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+.editor .instructions > button {
+  display: inline-block;
+  margin: 8px 8px 0 0;
+  border: 1px solid #dedbd2;
+  background: white;
+  border-radius: 8px;
+  padding: 8px;
+  font-size: 13px;
+}
+.description {
+  min-width: 0;
+}
+.piece .description h1,
+.piece .description p {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 930px) {
+  .editLayout {
+    grid-template-columns: 1fr;
+  }
+  .catalog .paper {
+    padding: 16px;
+  }
+  .tip {
+    display: none;
+  }
+  header nav {
+    margin-right: auto;
+  }
+  .catalog .heading h1 {
+    font-size: 31px;
+  }
+}
+@media (max-width: 720px) {
+  .catalog {
+    padding: 22px 0 44px;
+  }
+  .catalogRow {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .catalogRow .songInfo {
+    flex: 1;
+  }
+  .metaFields {
+    grid-template-columns: 1fr 112px;
+  }
+  .metaFields label:nth-child(-n+2) {
+    grid-column: 1/-1;
+  }
+  .catalog .heading h1 {
+    font-size: 27px;
+  }
+  .editor .heading .actions button,
+  .editor .heading .actions a {
+    padding-inline: 10px;
+  }
+  .catalog .songInfo b {
+    font-size: 20px;
+  }
+  .voiceRow {
+    grid-template-columns: 68px 1fr;
+  }
+  .scoreEdit .row {
+    gap: 8px;
+  }
+  .piece {
+    grid-template-columns: 55px minmax(0, 1fr);
+  }
+}
+@media (max-width: 520px) {
+  header nav {
+    gap: 12px;
+    margin-left: auto;
+    margin-right: 0;
+  }
+  header nav a {
+    font-size: 13px;
+  }
+  .brand {
+    font-size: 21px;
+  }
+  .brand img {
+    width: 23px;
+  }
+  .catalog .paper {
+    padding: 13px;
+  }
+  .catalog .check {
+    gap: 7px;
+  }
+  .catalog .check span {
+    white-space: normal;
+  }
+  .catalog .book {
+    width: 46px;
+    height: 57px;
+  }
+}
+@media (max-width: 365px) {
+  header .brand img {
+    display: none;
+  }
+  header nav {
+    gap: 8px;
+  }
+  .brand {
+    font-size: 18px;
+  }
+}
+.partControls {
+  flex-shrink: 0;
+}
+.parts button {
+  white-space: nowrap;
+}
+.dialog select {
+  max-width: 100%;
+}
+@media (max-width: 520px) {
+  .parts button {
+    font-size: 12px;
+  }
+  .parts {
+    min-width: 0;
+  }
+  .partControls {
+    gap: 4px;
+  }
+  .dialog {
+    padding: 18px;
+  }
+}

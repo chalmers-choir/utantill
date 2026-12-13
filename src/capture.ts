@@ -1,0 +1,100 @@
+export type Block = { start: number; data: Float32Array };
+export type Clip = { rate: number; samples: Int16Array };
+
+const modules = new WeakMap<AudioContext, Promise<void>>();
+export async function prepare(ctx: AudioContext) {
+  if (!modules.has(ctx))
+    modules.set(ctx, ctx.audioWorklet.addModule("/capture.js"));
+  await modules.get(ctx);
+}
+
+export function listen(
+  ctx: AudioContext,
+  input: AudioNode,
+  onData: (block: Block) => void,
+) {
+  const tap = new AudioWorkletNode(ctx, "capture", {
+    numberOfOutputs: 0,
+    channelCount: 1,
+    channelCountMode: "explicit",
+  });
+  tap.port.onmessage = (ev) => onData(ev.data);
+  input.connect(tap);
+  let active = true;
+  return () => {
+    if (!active) return;
+    active = false;
+    input.disconnect(tap);
+    tap.port.close();
+  };
+}
+
+export function copyBlock(block: Block, origin: number, target: Float32Array) {
+  const at = block.start - origin;
+  const from = Math.max(0, -at),
+    to = Math.min(block.data.length, target.length - at);
+  if (to > from) target.set(block.data.subarray(from, to), at + from);
+}
+
+// Each uninterrupted section has a new origin after a seek, pause or tempo change.
+export class Recording {
+  sections: { origin: number; at: number; blocks: Block[] }[] = [];
+  stop?: () => void;
+  begin(ctx: AudioContext, input: AudioNode, origin: number, at: number) {
+    this.stop?.();
+    const blocks: Block[] = [];
+    this.sections.push({
+      origin: Math.round(origin * ctx.sampleRate),
+      at: Math.round(at * ctx.sampleRate),
+      blocks,
+    });
+    this.stop = listen(ctx, input, (b) => {
+      if (b.start + b.data.length > origin * ctx.sampleRate) blocks.push(b);
+    });
+  }
+  get hasAudio(){return this.sections.some(s=>s.blocks.length>0)}
+  render(rate: number, seconds: number): Clip | undefined {
+    if (!this.hasAudio) return;
+    const mono = new Float32Array(Math.ceil(rate * seconds));
+    for (const { origin, at, blocks } of this.sections)
+      for (const b of blocks) copyBlock(b, origin - at, mono);
+    return {
+      rate,
+      samples: Int16Array.from(mono, (x) =>
+        Math.round(Math.min(1, Math.max(-1, x)) * 32767),
+      ),
+    };
+  }
+}
+
+export async function voice(
+  id: number,
+  action: "load" | "delete" | "save",
+  clip?: Clip,
+) {
+  const db = await new Promise<IDBDatabase>((resolve, reject) => {
+    const req = indexedDB.open("utantill-recordings", 1);
+    req.onupgradeneeded = () => req.result.createObjectStore("voices");
+    req.onerror = () => reject(req.error);
+    req.onsuccess = () => resolve(req.result);
+  });
+  try {
+    return await new Promise<Clip | undefined>((resolve, reject) => {
+      const tx = db.transaction(
+        "voices",
+        action === "load" ? "readonly" : "readwrite",
+      );
+      const store = tx.objectStore("voices");
+      const req =
+        action === "save"
+          ? store.put(clip, id)
+          : action === "delete"
+            ? store.delete(id)
+            : store.get(id);
+      tx.oncomplete = () => resolve(action === "load" ? req.result : undefined);
+      tx.onabort = () => reject(tx.error);
+    });
+  } finally {
+    db.close();
+  }
+}
