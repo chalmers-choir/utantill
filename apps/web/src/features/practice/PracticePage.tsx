@@ -1,7 +1,7 @@
 import { recordingNotice } from "../../shared/recordingNotice";
 import { preference } from "../../app/auth";
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
-import { useSearch, Link } from "@tanstack/react-router";
+import { useNavigate, useSearch, Link } from "@tanstack/react-router";
 import { X } from "lucide-react";
 import { Score } from "./Score";
 import { type Song } from "@utantill/core/music";
@@ -20,16 +20,22 @@ export function PracticePage() {
     part?: string;
     bar?: number;
   };
-  const saved = useMemo(() => song || localStorage[preference("song")], [song]);
-  const key = saved && saved !== "ode-to-joy" ? saved : "";
-  const [loaded, ready] = useState<string>();
+  const navigate = useNavigate();
+  const key = useMemo(() => song || localStorage[preference("song")], [song]);
+  const [loaded, ready] = useState<{ key?: string; id: string }>();
   const [error, fail] = useState("");
+  const isReady = loaded && (loaded.key === key || loaded.id === key);
   useEffect(() => {
-    let active = true;
     fail("");
+    if (isReady) return;
+    let active = true;
     async function loadSong() {
       // Old links and saved preferences can still point to the removed demo.
-      const id = key || (await request<{ id: string }[]>(""))[0]?.id;
+      let id = key;
+      if (!id || id === "ode-to-joy") {
+        const songs = await request<{ id: string }[]>("");
+        id = songs.find(s => s.id === key)?.id ?? songs[0]?.id;
+      }
       if (!id) throw new Error("The song library is empty.");
       return request<Song>("/" + encodeURIComponent(id));
     }
@@ -37,17 +43,8 @@ export function PracticePage() {
       .then((data) => {
         if (!active) return;
         practice.load(data);
-        if (bar && part && bar <= practice.bars) {
-          const index = practice.parts.findIndex((p) => p === part);
-          if (index >= 0) {
-            practice.select(index);
-            practice.from = practice.to = bar;
-            practice.loop = true;
-            practice.seek(practice.first);
-          }
-        }
         localStorage[preference("song")] = data.id;
-        ready(key);
+        ready({ key, id: data.id });
       })
       .catch((err) => {
         if (active) fail(err.message);
@@ -55,7 +52,40 @@ export function PracticePage() {
     return () => {
       active = false;
     };
-  }, [key, part, bar]);
+  }, [key, isReady]);
+
+  useEffect(() => {
+    if (!isReady) return;
+    const index = practice.parts.findIndex(name => name === part);
+    if (index >= 0) practice.select(index);
+    const selected = practice.parts[practice.part];
+    if (song !== loaded.id || part !== selected) {
+      void navigate({
+        to: "/",
+        search: { song: loaded.id, part: selected, bar },
+        replace: true,
+        resetScroll: false,
+      });
+    }
+  }, [isReady, loaded, song, part, bar, navigate]);
+
+  // Changing voices should neither fetch the song again nor restart a bar loop.
+  useEffect(() => {
+    if (!isReady || !bar || bar > practice.bars) return;
+    practice.from = practice.to = bar;
+    practice.loop = true;
+    practice.seek(practice.first);
+  }, [isReady, loaded, bar]);
+
+  function selectPart(index: number) {
+    practice.select(index);
+    void navigate({
+      to: "/",
+      search: { song: practice.song.id, part: practice.parts[index], bar },
+      replace: true,
+      resetScroll: false,
+    });
+  }
   useEffect(() => {
     const keys = (ev: KeyboardEvent) => {
       if (ev.key === "Escape") setFocus(false);
@@ -79,10 +109,10 @@ export function PracticePage() {
         <Link to="/library">Choose another song</Link>
       </main>
     );
-  if (loaded !== key) return <main className="wrap catalog">Loading score…</main>;
+  if (!isReady) return <main className="wrap catalog">Loading score…</main>;
   return (
     <main className={"wrap " + (focus ? "focus" : "")}>
-      {!focus && <Title />}
+      {!focus && <Title selectPart={selectPart} />}
       <section className="player">
         <Feedback focus={focus} toggle={() => setFocus(!focus)} />
         {practice.armed && (
@@ -96,7 +126,7 @@ export function PracticePage() {
             </button>
           </div>
         )}
-        <Score engine={practice} />
+        <Score engine={practice} selectPart={selectPart} />
         <Transport />
       </section>
     </main>

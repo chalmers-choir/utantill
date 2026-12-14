@@ -130,7 +130,10 @@ function Note({
   );
 }
 
-export function Score({ engine: e }: { engine: Practice }) {
+export function Score({ engine: e, selectPart }: {
+  engine: Practice;
+  selectPart: (index: number) => void;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState([1100, 480]);
   useEffect(() => {
@@ -213,9 +216,7 @@ export function Score({ engine: e }: { engine: Practice }) {
                 y="5"
                 fontSize={compact ? 16 : 14}
                 fontWeight={active ? 700 : 550}
-                onClick={() => {
-                  e.select(i);
-                }}
+                onClick={() => selectPart(i)}
                 style={{ cursor: "pointer" }}
               >
                 {compact ? p[0] + (p.split(" ")[1] ?? "") : p}

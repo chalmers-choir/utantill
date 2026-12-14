@@ -4,7 +4,7 @@ import { Cover } from "./Cover";
 import { Range, Popup } from "./Controls";
 import { practice } from "./session";
 
-export function Title() {
+export function Title({ selectPart }: { selectPart: (index: number) => void }) {
   return (
     <section className="piece">
       <Cover />
@@ -25,7 +25,7 @@ export function Title() {
             <button
               key={name}
               aria-pressed={i === practice.part}
-              onClick={() => practice.select(i)}
+              onClick={() => selectPart(i)}
             >
               {name}
             </button>
