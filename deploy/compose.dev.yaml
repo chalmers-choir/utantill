@@ -1,0 +1,19 @@
+name: utantill-dev
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: utantill
+      POSTGRES_PASSWORD: development
+      POSTGRES_DB: utantill
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "utantill", "-d", "utantill"]
+      interval: 1s
+      timeout: 3s
+      retries: 30
+volumes:
+  postgres:

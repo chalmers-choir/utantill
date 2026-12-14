@@ -1,0 +1,92 @@
+import { SlidersVertical, Volume2, VolumeX } from "lucide-react";
+import { Button } from "../../shared/ui/button";
+import { Cover } from "./Cover";
+import { Range, Popup } from "./Controls";
+import { practice } from "./session";
+
+export function Title() {
+  return (
+    <section className="piece">
+      <Cover />
+      <div className="description">
+        <h1>{practice.song.title}</h1>
+        <p>
+          {practice.song.composer && (
+            <>
+              {practice.song.composer.split("\n")[0]} <span>·</span>{" "}
+            </>
+          )}
+          {practice.song.voicing ?? "SATB"}
+        </p>
+      </div>
+      <div className="partControls">
+        <div className="parts" role="group" aria-label="Your voice part">
+          {practice.parts.map((name, i) => (
+            <button
+              key={name}
+              aria-pressed={i === practice.part}
+              onClick={() => practice.select(i)}
+            >
+              {name}
+            </button>
+          ))}
+        </div>
+        <Popup
+          title="Voice mixer"
+          button={
+            <Button variant="outline" className="mixer" aria-label="Mixer">
+              <SlidersVertical size={17} />
+              <span>Mixer</span>
+            </Button>
+          }
+        >
+          {practice.parts.map((p, i) => (
+            <div key={p} className="mixRow">
+              <button
+                aria-label={practice.levels[i] ? "Mute " + p : "Unmute " + p}
+                onClick={() => {
+                  practice.levels[i] = practice.levels[i] ? 0 : 0.65;
+                  practice.mix();
+                }}
+              >
+                {practice.levels[i] ? <Volume2 /> : <VolumeX />}
+              </button>
+              <span className={practice.part === i ? "accent" : ""}>{p}</span>
+              <Range
+                name={p + " level"}
+                value={Math.round(100 * practice.levels[i])}
+                set={(n) => {
+                  practice.levels[i] = n / 100;
+                  practice.mix();
+                }}
+              />
+            </div>
+          ))}
+          <div className="row">
+            {["Solo me", "Choir only", "Reset"].map((t, i) => (
+              <Button
+                key={t}
+                variant="outline"
+                className="px-2 h-8 text-xs"
+                onClick={() => {
+                  practice.levels = practice.parts.map((_, j) =>
+                    i === 0
+                      ? Number(j === practice.part)
+                      : i === 1
+                        ? Number(j !== practice.part) * 0.65
+                        : j === practice.part
+                          ? 0.85
+                          : 0.48,
+                  );
+                  practice.mix();
+                }}
+              >
+                {t}
+              </Button>
+            ))}
+          </div>
+        </Popup>
+      </div>
+    </section>
+  );
+}

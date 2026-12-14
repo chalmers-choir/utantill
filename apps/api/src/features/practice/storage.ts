@@ -1,0 +1,21 @@
+import { pgTable, serial, text, integer, timestamp, jsonb } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import type { Database } from "../../db/connection";
+import type { Take } from "@utantill/core/take";
+import { parts, men } from "@utantill/core/music";
+export const sessions = pgTable("practice_sessions", {
+  id: serial().primaryKey(),
+  singer: text().notNull(),
+  part: text({ enum: [...parts, ...men] as const }).notNull(),
+  seconds: integer().notNull(),
+  accuracy: integer(),
+  take: jsonb().$type<Take>(),
+  played: timestamp({ withTimezone: true, mode: "string" }).defaultNow().notNull(),
+});
+export async function initializePractice(db: Database) {
+  await db.execute(sql`CREATE TABLE IF NOT EXISTS practice_sessions (
+  id serial PRIMARY KEY, singer text NOT NULL, part text NOT NULL, seconds integer NOT NULL,
+  accuracy integer, played timestamptz NOT NULL DEFAULT now())`);
+
+  await db.execute(sql`ALTER TABLE practice_sessions ADD COLUMN IF NOT EXISTS take jsonb`);
+}

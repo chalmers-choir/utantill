@@ -1,0 +1,14 @@
+{
+  "name": "@utantill/core",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "bunx --bun tsc --noEmit"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
+  "exports": {
+    "./*": "./src/*.ts"
+  }
+}

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Practice } from "../src/engine";
+import { Practice } from "../apps/web/src/features/practice/engine";
 import {
   accuracy,
   empty,
@@ -9,7 +9,7 @@ import {
   tally,
   passages,
   pitchRoll,
-} from "../src/take";
+} from "@utantill/core/take";
 import {
   notes,
   currentNote,
@@ -17,7 +17,7 @@ import {
   frequency,
   midiFor,
   noteName,
-} from "../src/music";
+} from "@utantill/core/music";
 
 test("four voices share the same complete 16-bar timeline", () => {
   let t = 0;
@@ -82,8 +82,8 @@ test("loop range and restart", () => {
   assert.equal(e.position, 8);
 });
 
-import { chirp, estimate } from "../src/calibration";
-import { Recording } from "../src/capture";
+import { chirp, estimate } from "../apps/web/src/features/practice/calibration";
+import { Recording } from "../apps/web/src/shared/audio/capture";
 
 test("find round-trip lag in three quiet inverted echoes and reject noise or inconsistent timing", () => {
   const rate = 48000,
@@ -183,7 +183,7 @@ test("pitch roll uses the selected part and correct visit after a seek", () => {
   assert.equal(pitchRoll(passages(take), [], 1).trace.length, 0);
 });
 
-import { recommend, singingDelays, beatSeconds } from "../src/singingTest";
+import { recommend, singingDelays, beatSeconds } from "../apps/web/src/features/practice/singingTest";
 test("singing test measures four onsets and ignores background and click bleed", () => {
   for (const rate of [44100, 48000]) {
     const first = rate * 3;
@@ -220,8 +220,8 @@ test("singing test tolerates a missed beat but rejects silence and erratic timin
   );
 });
 
-import { cleanSession, PitchFilter } from "../src/pitchFilter";
-import type { Frame, Take } from "../src/take";
+import { cleanSession, PitchFilter } from "@utantill/core/pitchFilter";
+import type { Frame, Take } from "@utantill/core/take";
 
 test("live pitch ignores isolated octave slips in either direction but keeps sustained ones", () => {
   const e = new Practice(() => {});

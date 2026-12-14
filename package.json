@@ -3,48 +3,25 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "concurrently -k \"tsx server.ts\" \"vite\"",
-    "build": "tsc --noEmit && vite build",
-    "start": "tsx server.ts",
-    "test": "tsx --test tests/*.test.ts"
+    "dev": "bun run db:up && bun run --parallel --filter \"./apps/*\" dev",
+    "db:up": "docker compose -f deploy/compose.dev.yaml up -d --wait",
+    "db:down": "docker compose -f deploy/compose.dev.yaml down",
+    "db:migrate": "bun apps/api/src/db/migrate.ts",
+    "typecheck": "bun run --workspaces typecheck && bunx --bun tsc --noEmit",
+    "build": "bun run typecheck && bun run --filter \"./apps/*\" build",
+    "start": "bun run db:up && bun apps/api/src/local.ts",
+    "test:integration": "bun run db:up && bun apps/api/test/integration.ts",
+    "test": "bun test tests"
   },
-  "packageManager": "pnpm@10.30.1+sha512.3590e550d5384caa39bd5c7c739f72270234b2f6059e13018f975c313b1eb9fefcc09714048765d4d9efe961382c312e624572c0420762bdc5d5940cdf9be73a",
-  "dependencies": {
-    "@electric-sql/pglite": "^0.6.3",
-    "@fontsource-variable/dm-sans": "^5.3.1",
-    "@fontsource-variable/source-serif-4": "^5.3.2",
-    "@fontsource/bravura": "^5.3.1",
-    "@hono/node-server": "^2.1.11",
-    "@hono/zod-openapi": "^1.6.4",
-    "@tanstack/react-router": "^1.171.0",
-    "@xmldom/xmldom": "^0.9.12",
-    "class-variance-authority": "^0.7.1",
-    "clsx": "^2.1.1",
-    "drizzle-orm": "^0.45.4",
-    "fflate": "^0.8.4",
-    "hono": "^5.0.2",
-    "lucide-react": "^1.91.0",
-    "midi-file": "^1.2.4",
-    "music-metadata": "^13.5.1",
-    "pdf-lib": "^1.17.1",
-    "pitchy": "^4.1.0",
-    "postgres": "^4.3.0",
-    "radix-ui": "^1.8.4",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "tailwind-merge": "^3.7.3",
-    "zod": "^4.6.7"
-  },
+  "packageManager": "bun@1.4.5",
   "devDependencies": {
-    "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.12",
-    "@types/react": "^19.3.3",
-    "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^4.7.0",
-    "concurrently": "^10.1.0",
-    "tailwindcss": "^4.3.5",
-    "tsx": "^4.23.16",
     "typescript": "^5.9.3",
-    "vite": "^6.4.6"
-  }
+    "fflate": "^0.8.4",
+    "@utantill/core": "workspace:*"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ]
 }

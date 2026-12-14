@@ -1,10 +1,10 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import {since,scoringReport} from "../backend/scoring"
-import {Practice} from "../src/engine"
-import {demo} from "../src/music"
-import {averageRoll,suggestions,totals} from "../src/pitchSummary"
-import {accuracy,bias,deviation,type Take} from "../src/take"
+import {since,scoringReport} from "../apps/api/src/features/practice/scoring"
+import {Practice} from "../apps/web/src/features/practice/engine"
+import {demo} from "@utantill/core/music"
+import {averageRoll,suggestions,totals} from "../apps/web/src/features/scoring/pitchSummary"
+import {accuracy,bias,deviation,type Take} from "@utantill/core/take"
 
 function recording(cents:number[],part="Soprano",song=demo.id){
  const take:Take={recorded:true,segments:[{beat:0,bpm:60,at:0,duration:cents.length}],

@@ -2,11 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { unzipSync, zipSync, strToU8, strFromU8 } from "fflate";
-import { inspectZip } from "../backend/importer";
-import { frequency, tuned } from "../src/music";
-import { Practice } from "../src/engine";
-import { passages, pitchRoll } from "../src/take";
-const archive = readFileSync("public/example-choir.zip");
+import { inspectZip } from "../apps/api/src/features/library/importer";
+import { frequency, tuned } from "@utantill/core/music";
+import { Practice } from "../apps/web/src/features/practice/engine";
+import { passages, pitchRoll } from "@utantill/core/take";
+const archive = readFileSync("apps/web/public/example-choir.zip");
 const files = unzipSync(archive);
 const score = files["Evening Bells.musicxml"];
 test("ZIP imports independent tracks without MIDI, also from MXL", async () => {

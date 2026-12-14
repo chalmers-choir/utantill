@@ -1,0 +1,36 @@
+import { keyName, cMajor } from "@utantill/core/keySignature";
+import { Link } from "@tanstack/react-router";
+import { ArrowLeft, Play } from "lucide-react";
+import { Button } from "../../shared/ui/button";
+import { type Song } from "@utantill/core/music";
+
+export function Back() {
+  return (
+    <Link className="back" to="/library">
+      <ArrowLeft />
+      Song library
+    </Link>
+  );
+}
+export type Summary = Omit<Song, "tracks">;
+export function SongInfo({ song: s }: { song: Summary }) {
+  return (
+    <div className="songInfo">
+      <b>{s.title}</b>
+      <p>
+        {s.composer || "Unknown composer"} · {s.voicing ?? "SATB"} · {keyName(s.key ?? cMajor)} ·{" "}
+        {s.meter.join("/")} · {s.boundaries.length - 1} measures · {s.bpm} BPM
+      </p>
+    </div>
+  );
+}
+export function PracticeLink({ song }: { song: Song | Summary }) {
+  return (
+    <Button asChild>
+      <Link to="/" search={{ song: song.id }}>
+        <Play size={16} />
+        Practice
+      </Link>
+    </Button>
+  );
+}

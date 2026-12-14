@@ -1,6 +1,42 @@
 # Utantill
 
-Run `pnpm install` and `pnpm dev` with Node 22 and pnpm 10. Open http://127.0.0.1:5173/ or the address printed by Vite. The API listens on 127.0.0.1 port 4174. After `pnpm build`, `pnpm start` serves the UI and API together on that port. Run `pnpm test` for timing, pitch and scoring tests.
+## Development
+
+Install Bun 1.4.5 and Docker with Compose. From the repository root run
+
+```sh
+bun install --frozen-lockfile
+bun run dev
+```
+
+Open http://127.0.0.1:5173. Vite forwards /api to Hono on port 4174. Development starts PostgreSQL 17 on 127.0.0.1:55432 with its own persistent volume. It ignores deployment database credentials. Stop the app with Ctrl+C and stop PostgreSQL with `bun run db:down`. To serve the production build locally, run `bun run build` followed by `bun run start` and open http://127.0.0.1:4174.
+
+- `bun test` runs the timing, pitch, scoring and import tests.
+- `bun run test:integration` starts local PostgreSQL and tests the API in a disposable schema.
+- `bun run build` type-checks all workspaces and tests, then builds both apps.
+
+### Repository layout
+
+- `apps/web/src/app` owns the React shell. The router in `main.tsx` loads screens from `features/practice`, `features/library` and `features/scoring`. Reusable audio and UI utilities live in `shared`.
+- `apps/api/src/features` contains the library and practice routes, persistence and business logic. `app.ts` wires them together. Local, container and Vercel entry points share that app.
+- `packages/core` contains music, tuning, pitch filtering, take analysis and report schemas used by both apps. It has no dependency on either app.
+- `tests` covers behavior across workspaces. PostgreSQL integration checks live in `apps/api/test`.
+
+### Previous local databases
+
+The old PGlite directory `.data` stays on disk. For a one-time import, stop the old server, back up that directory and run `sh scripts/import-legacy.sh` from the root with Node 22 installed. This reads a temporary copy, installs the legacy reader in that temporary directory, and imports songs and sessions into fresh development PostgreSQL. It refuses to replace imported songs, edited demo data or existing sessions. Keep the same browser origin to retain access to recordings.
+
+## Deployment
+
+### Docker Compose
+
+Copy `.env.example` to `.env`. Use separate outputs of `openssl rand -hex 32` for POSTGRES_PASSWORD and ADMIN_TOKEN. Use hex so the password works in the connection URL. Run `docker compose up --build -d --wait`. The app listens on 127.0.0.1:4174 by default. Set APP_PORT to change the host port. Put an HTTPS proxy in front for remote microphone access. The app initializes PostgreSQL on startup. Back up the postgres volume and avoid `docker compose down -v` when keeping data.
+
+### Vercel
+
+Import the repository root as a single project. The root vercel.json builds both apps with Bun, serves Vite assets and routes API requests to the Node function in api/index.mjs. Set DATABASE_URL to a pooled PostgreSQL connection and ADMIN_TOKEN to a strong random value. Use separate databases and tokens for preview and production. Before the first deployment and on schema changes, run `bun run db:migrate` with DATABASE_URL set to the target database. This idempotent command creates tables, seeds the example and backfills older imports. The function does not run migrations.
+
+Check /api/health and /api/songs after deploying. [Vercel function limits](https://vercel.com/docs/functions/limitations) apply to uploads and downloads. The default 4.5 MB request limit includes multipart overhead. Use Compose for larger archives.
 
 ## Rehearsal
 
@@ -22,7 +58,7 @@ The local demo permits editing by default. Set ADMIN_TOKEN before launch to requ
 
 ## Data
 
-Hono serves an OpenAPI description at /api/openapi.json. Drizzle stores session summaries in PGlite under .data by default. Set DATABASE_URL to connect to a PostgreSQL server instead. A random browser identifier provides separate histories for the demo. This identifier does not authenticate users.
+Hono serves an OpenAPI description at /api/openapi.json. Drizzle stores songs and practice sessions in PostgreSQL. A random browser identifier provides separate histories for the demo. This identifier does not authenticate users.
 
 ## Recording and intonation
 
