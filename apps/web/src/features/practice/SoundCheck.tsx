@@ -1,35 +1,51 @@
+import { preference } from "../../app/auth";
 import { useState, useEffect } from "react";
 import { Volume2 } from "lucide-react";
 import { Button } from "../../shared/ui/button";
 import { output, selectedDevice } from "../../shared/audio/output";
 import type { Practice } from "./engine";
 
-export function SoundCheck({ engine: e }: { engine: Practice }) {
+export function SoundCheck({ engine: e, calibrating }: { engine: Practice; calibrating: boolean }) {
+  const [inputStatus, inputMessage] = useState("");
+  const [listing, setListing] = useState(false);
   const [devices, list] = useState<MediaDeviceInfo[]>([]);
   const [selected, select] = useState(selectedDevice);
   const [status, report] = useState("");
   const [testing, wait] = useState(false);
   useEffect(() => {
     const media = navigator.mediaDevices;
-    if (!media) return;
-    const refresh = () =>
-      void media
-        .enumerateDevices()
-        .then((items) =>
-          list(
-            items.filter(
-              (d) =>
-                d.kind === "audiooutput" &&
-                d.deviceId &&
-                d.deviceId !== "default",
-            ),
-          ),
-        )
-        .catch(() => {});
+    if (!media?.enumerateDevices) return;
+    let active = true;
+    const refresh = () => void media.enumerateDevices()
+      .then(items => { if (active) list(items); })
+      .catch(() => {});
     refresh();
     media.addEventListener?.("devicechange", refresh);
-    return () => media.removeEventListener?.("devicechange", refresh);
+    return () => {
+      active = false;
+      media.removeEventListener?.("devicechange", refresh);
+    };
   }, [e.stream]);
+  const named = devices.filter(d => d.deviceId && d.deviceId !== "default");
+  const inputs = named.filter(d => d.kind === "audioinput");
+  const outputs = named.filter(d => d.kind === "audiooutput");
+  async function showInputs() {
+    setListing(true);
+    inputMessage("");
+    try {
+      const temporary = await navigator.mediaDevices.getUserMedia({ audio: true });
+      try {
+        list(await navigator.mediaDevices.enumerateDevices());
+      } finally {
+        temporary.getTracks().forEach(track => track.stop());
+      }
+    } catch {
+      inputMessage("Allow microphone access in your browser to list inputs.");
+    } finally {
+      setListing(false);
+    }
+  }
+  const locked = e.pending || e.recording || calibrating || listing;
   async function test() {
     wait(true);
     report("Playing three notes…");
@@ -71,6 +87,31 @@ export function SoundCheck({ engine: e }: { engine: Practice }) {
   return (
     <div className="delayTest">
       <div className="row">
+        <label htmlFor="mic-input"><strong>Microphone input</strong></label>
+        {!e.stream && !inputs.some(d => d.label) && (
+          <Button variant="outline" disabled={locked} onClick={showInputs}>
+            Show microphones
+          </Button>
+        )}
+      </div>
+      <select id="mic-input" value={e.inputId} disabled={locked}
+        onChange={async event => {
+          const id = event.target.value;
+          if (await e.chooseInput(id)) {
+            localStorage[preference("microphone")] = id;
+            inputMessage("Microphone saved for this browser. Check the timing compensation for this input.");
+          } else inputMessage(e.error || "Could not change microphone.");
+        }}>
+        <option value="">System default</option>
+        {e.inputId && !inputs.some(d => d.deviceId === e.inputId) &&
+          <option value={e.inputId}>Saved microphone (not listed)</option>}
+        {inputs.map((d, i) => (
+          <option key={d.deviceId} value={d.deviceId}>{d.label || "Microphone " + (i + 1)}</option>
+        ))}
+      </select>
+      {e.recording ? <p>Pause recording to change microphones.</p> :
+        inputStatus && <p role="status">{inputStatus}</p>}
+      <div className="row">
         <strong>Audio output</strong>
         <Button variant="outline" disabled={testing} onClick={test}>
           <Volume2 />
@@ -95,7 +136,7 @@ export function SoundCheck({ engine: e }: { engine: Practice }) {
           }}
         >
           <option value="">System default</option>
-          {devices.map((d, i) => (
+          {outputs.map((d, i) => (
             <option key={d.deviceId} value={d.deviceId}>
               {d.label || "Output " + (i + 1)}
             </option>

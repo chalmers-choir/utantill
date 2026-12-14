@@ -27,9 +27,9 @@ export function SongInfo({ song: s }: { song: Summary }) {
 export function PracticeLink({ song }: { song: Song | Summary }) {
   return (
     <Button asChild>
-      <Link to="/" search={{ song: song.id }}>
+      <Link to="/" search={{ song: song.id }} aria-label={`Practice ${song.title}`} title="Practice">
         <Play size={16} />
-        Practice
+        <span>Practice</span>
       </Link>
     </Button>
   );

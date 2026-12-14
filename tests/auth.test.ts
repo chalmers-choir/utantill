@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createAuthenticatedApp } from "../apps/api/src/auth/routes";
-import { readHubConfig } from "../apps/api/src/auth/hub";
+import { hasEditingRole, readHubConfig } from "../apps/api/src/auth/hub";
 
 const origin = "http://127.0.0.1:5173";
 const path = "/api/auth/dev/sign-in";
@@ -37,4 +37,11 @@ test("local sign-in issues distinct sessions and rejects unknown singers and ori
   const alice = await account("alice");
   assert.equal(alice, await account("alice"));
   assert.notEqual(alice, await account("bob"));
+});
+
+test("only an exact Utantill admin role in the Hub role list grants editing", () => {
+  const claim = "https://chalmerssangkor.se/claims/utantill-roles";
+  assert.equal(hasEditingRole({ [claim]: ["singer", "utantill-admin"] }), true);
+  for (const roles of [undefined, null, true, "utantill-admin", [], ["admin"], ["utantill-admin-extra"]])
+    assert.equal(hasEditingRole({ [claim]: roles, roles: ["utantill-admin"] }), false);
 });

@@ -5,10 +5,13 @@ import { calibrate } from "./calibration";
 import { Button } from "../../shared/ui/button";
 import { countInBeats, recommend, singTest } from "./singingTest";
 
-export function DelayTest({ engine: e }: { engine: Practice }) {
+export function DelayTest({ engine: e, busy, setBusy }: {
+  engine: Practice;
+  busy: boolean;
+  setBusy: (busy: boolean) => void;
+}) {
   const [message, setMessage] = useState("");
   const [result, setResult] = useState<number>();
-  const [busy, setBusy] = useState(false);
   const [live, setLive] = useState(true);
   const [beat, setBeat] = useState(-1);
   const [delays, setDelays] = useState<(number | null)[]>([]);

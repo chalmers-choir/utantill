@@ -112,7 +112,13 @@ function Playback({ mix }: { mix: Mix }) {
       {error && <p role="alert">Could not play all four recordings. Reload to check browser storage.</p>}
       <details className="reviewHint">
         <summary>Recordings in this mix</summary>
-        {tracks.map(track => <p key={track.id}>{track.part} · {new Date(track.played).toLocaleString()}</p>)}
+        <p>Each part uses its highest-scoring compatible recording in this browser.</p>
+        {tracks.map(track => (
+          <p key={track.id}>
+            {track.part} · {track.accuracy === null ? "Unscored" : track.accuracy + "%"} ·{" "}
+            {new Date(track.played).toLocaleString()}
+          </p>
+        ))}
       </details>
     </>
   );

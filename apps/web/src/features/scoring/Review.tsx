@@ -92,12 +92,10 @@ export function Review({
     }
     for (const p of sequence) {
       if (p.end <= at) continue;
-      const osc = ac.createOscillator(),
-        env = ac.createGain();
-      osc.type = "triangle";
-      osc.frequency.value = frequency(
-        p.voice ? tuned(p.voice) : notes[p.index].voices[part].midi,
-      );
+      const pitches = p.voice
+        ? [tuned(p.voice), ...(p.voice.extra ?? []).map(n => n.midi)]
+        : [notes[p.index].voices[part].midi];
+      const env = ac.createGain();
       const a = zero + Math.max(at, p.at),
         b = zero + p.end,
         r = Math.min(0.02, (b - a) / 3);
@@ -106,10 +104,16 @@ export function Review({
         .linearRampToValueAtTime(1, a + r)
         .setValueAtTime(1, b - r)
         .linearRampToValueAtTime(0, b);
-      osc.connect(env).connect(g);
-      osc.start(a);
-      osc.stop(b);
-      sources.push(osc);
+      env.connect(g);
+      for (const midi of pitches) {
+        const osc = ac.createOscillator();
+        osc.type = "triangle";
+        osc.frequency.value = frequency(midi);
+        osc.connect(env);
+        osc.start(a);
+        osc.stop(b);
+        sources.push(osc);
+      }
     }
     let frame = 0;
     stop.current = () => {
@@ -187,7 +191,9 @@ export function Review({
                   (current.voice?.bar ??
                     Math.floor(notes[current.index].start / 4))}{" "}
                 ·{" "}
-                {current.voice?.name ?? notes[current.index].voices[part].name}
+                {current.voice
+                ? [current.voice, ...(current.voice.extra ?? [])].map(n => n.name).join(" / ")
+                : notes[current.index].voices[part].name}
               </>
             )}{" "}
             {point && (

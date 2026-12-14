@@ -5,7 +5,7 @@ import { deleteCookie, getSignedCookie, setSignedCookie } from "hono/cookie";
 import { hubCallbackPath, type HubSignIn, type SignInTransaction } from "./hub";
 
 const lifetime = 12 * 60 * 60;
-type Session = { singer: string; expires: number };
+type Session = { singer: string; expires: number; canEdit?: boolean };
 
 export type SignIn =
   | HubSignIn
@@ -55,6 +55,8 @@ export function createAuthenticatedApp(hub?: SignIn) {
 
     const user = await read<Session>(c, session);
     if (!user) return c.json({ message: "Sign in with CSK Hub." }, 401);
+    if (path.startsWith("/api/songs/") && method !== "GET" && user.canEdit !== true)
+      return c.json({ message: "Editing the song library requires utantill-admin." }, 403);
     // A stale tab must never read or save another account's takes after a switch.
     if (path.startsWith("/api/practice/") && path.split("/")[3] !== user.singer)
       return c.json({ message: "This history belongs to another account." }, 403);
@@ -66,11 +68,11 @@ export function createAuthenticatedApp(hub?: SignIn) {
     return c.json({ enabled: !!hub, local, user: user ?? null });
   });
 
-  async function signIn(c: Context, issuer: string, subject: string) {
+  async function signIn(c: Context, issuer: string, subject: string, canEdit: boolean) {
     const singer = createHash("sha256")
       .update(JSON.stringify([issuer, subject]))
       .digest("hex");
-    const user = { singer, expires: Date.now() + lifetime * 1000 };
+    const user = { singer, canEdit, expires: Date.now() + lifetime * 1000 };
     await setSignedCookie(c, session, JSON.stringify(user), key(session), {
       ...options,
       maxAge: lifetime,
@@ -82,7 +84,7 @@ export function createAuthenticatedApp(hub?: SignIn) {
     app.post("/api/auth/dev/sign-in", async (c) => {
       const { singer } = await c.req.parseBody();
       if (singer !== "alice" && singer !== "bob") return c.text("Choose a local singer.", 400);
-      return signIn(c, hub.issuer, singer);
+      return signIn(c, hub.issuer, singer, singer === "alice");
     });
   }
 
@@ -111,8 +113,8 @@ export function createAuthenticatedApp(hub?: SignIn) {
     deleteCookie(c, login, options);
     if (!hub || local || !transaction) return c.redirect("/?login=failed");
     try {
-      const subject = await hub.finish(new URL(c.req.url).search, transaction);
-      return await signIn(c, hub.issuer, subject);
+      const { subject, canEdit } = await hub.finish(new URL(c.req.url).search, transaction);
+      return await signIn(c, hub.issuer, subject, canEdit);
     } catch {
       return c.redirect("/?login=failed");
     }

@@ -1,5 +1,58 @@
-import { notes, tuned, type VoiceNote } from "./music";
-export type Frame = [time: number, cents: number];
+import { noteIndex, notes, tuned, type Song, type VoiceNote } from "./music";
+// Stored frames are relative to the primary pitch. In memory, keep the
+// matched split offset so a corrected score still plots at the sung pitch.
+export type Frame = [time: number, cents: number, splitOffset?: number];
+
+export function closestPitch(note: VoiceNote, cents: number) {
+  let pitch: Pick<VoiceNote, "name" | "line" | "midi"> = note;
+  let offset = 0;
+  for (const candidate of note.extra ?? []) {
+    const delta = (candidate.midi - note.midi) * 100 - note.cents;
+    if (Math.abs(cents - delta) < Math.abs(cents - offset)) {
+      offset = delta;
+      pitch = candidate;
+    }
+  }
+  return { pitch, offset };
+}
+
+export function matchSplit(note: VoiceNote | undefined, frame: Frame): Frame {
+  if (!note?.extra?.length || frame[2] !== undefined) return frame;
+  const [time, raw] = frame;
+  const { offset } = closestPitch(note, raw);
+  return offset ? [time, raw - offset, offset] : frame;
+}
+
+// Independently timed divisi are separate playback lines. Split only the
+// scoring snapshot at their boundaries, keeping the engraved score unchanged.
+export function scoringTrack(song: Song, part: number) {
+  const main = song.tracks[part];
+  const splits = song.backing?.filter(line => line.channel === part) ?? [];
+  if (!splits.length) return main;
+  const lines = [main, ...splits.map(line => line.notes)];
+  const edges = new Set<number>();
+  for (const line of lines) for (const n of line) {
+    edges.add(n.start);
+    edges.add(n.start + n.duration);
+  }
+  const times = [...edges].sort((a, b) => a - b);
+  const result: VoiceNote[] = [];
+  for (let i = 0; i + 1 < times.length; i++) {
+    const start = times[i], duration = times[i + 1] - start;
+    if (duration < 0.00001) continue;
+    const active = lines.map(line => line[noteIndex(line, start)])
+      .filter(n => n && n.start <= start + 1e-7);
+    const [first, ...others] = active;
+    if (!first) continue;
+    const extra = [...(first.extra ?? [])];
+    for (const n of others) {
+      extra.push({ name: n.name, line: n.line, midi: n.midi }, ...(n.extra ?? []));
+    }
+    result.push({ ...first, start, duration, extra });
+  }
+  return result;
+}
+
 export type Segment = {
   at: number;
   beat: number;
@@ -91,10 +144,14 @@ export function pitchRoll(
   for (const p of targets) {
     low = Math.min(low, p.midi);
     high = Math.max(high, p.midi);
+    for (const pitch of p.voice?.extra ?? []) {
+      low = Math.min(low, pitch.midi);
+      high = Math.max(high, pitch.midi);
+    }
   }
   const trace: { time: number; midi: number; cents: number }[] = [];
   let i = 0;
-  for (const [j, [time, raw]] of frames.entries()) {
+  for (const [j, [time, raw, offset]] of frames.entries()) {
     while (i < targets.length && targets[i].end <= time) i++;
     const target = targets[i];
     if (!target || time < target.at) continue;
@@ -105,6 +162,7 @@ export function pitchRoll(
     const smooth =
       prev &&
       next &&
+      prev[2] === offset && next[2] === offset &&
       prev[0] >= target.at &&
       next[0] < target.end &&
       time - prev[0] < 0.065 &&
@@ -112,7 +170,7 @@ export function pitchRoll(
       Math.abs(prev[1] - raw) < 60 &&
       Math.abs(next[1] - raw) < 60;
     const cents = smooth ? Math.round((prev[1] + 4 * raw + next[1]) / 6) : raw;
-    const midi = target.midi + cents / 100;
+    const midi = target.midi + ((offset ?? 0) + cents) / 100;
     low = Math.min(low, midi);
     high = Math.max(high, midi);
     trace.push({ time, midi, cents });

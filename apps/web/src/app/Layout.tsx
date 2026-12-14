@@ -16,6 +16,7 @@ export function Layout() {
         practice.seconds,
         practice.pending,
         practice.stream,
+        practice.inputId,
         practice.midi,
         practice.level,
         practice.error,

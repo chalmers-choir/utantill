@@ -164,6 +164,12 @@ export function PitchRoll({ roll, position, duration, jump, averages }: Props) {
                     {(p.voice?.bar ?? n.start / 4) + 1}
                   </text>
                 )}
+                {!averages && p.voice?.extra?.map((pitch, index) => (
+                  <rect key={index} x={Math.min(2, w * 0.1)} y={y(pitch.midi) - h / 2}
+                    width={Math.max(1, w - 4)} height={h} rx={Math.min(6, h / 3)}
+                    fill={selected ? "#ffc38c" : "#ffdfbf"}
+                    stroke={selected ? "#d6541f" : "#eaa368"} />
+                ))}
                 <rect
                   x={Math.min(2, w * 0.1)}
                   y={y(p.midi) - h / 2}

@@ -49,6 +49,11 @@ export function readHubConfig(env: NodeJS.ProcessEnv) {
 export type HubConfig = NonNullable<ReturnType<typeof readHubConfig>>;
 export type SignInTransaction = { verifier: string; state: string; nonce: string };
 
+export function hasEditingRole(info: Record<string, unknown>) {
+  const roles = info["https://chalmerssangkor.se/claims/utantill-roles"];
+  return Array.isArray(roles) && roles.includes("utantill-admin");
+}
+
 export function createHubSignIn(settings: HubConfig) {
   const redirectUri = new URL(hubCallbackPath, settings.origin).href;
   let discovery: Promise<oidc.Configuration> | undefined;
@@ -92,7 +97,7 @@ export function createHubSignIn(settings: HubConfig) {
     return { authorization, transaction };
   }
 
-  async function finish(search: string, transaction: SignInTransaction): Promise<string> {
+  async function finish(search: string, transaction: SignInTransaction) {
     const callback = new URL(redirectUri);
     callback.search = search;
     const config = await discover();
@@ -103,7 +108,12 @@ export function createHubSignIn(settings: HubConfig) {
     });
     const claims = tokens.claims();
     if (!claims?.sub) throw new Error("Missing Hub subject");
-    return claims.sub;
+    // Hub releases roles via UserInfo. Bind the response to the verified ID token.
+    // The ID token establishes singer identity even if role lookup is unavailable.
+    const canEdit = await oidc.fetchUserInfo(config, tokens.access_token, claims.sub)
+      .then(hasEditingRole)
+      .catch(() => false);
+    return { subject: claims.sub, canEdit };
   }
 
   return {

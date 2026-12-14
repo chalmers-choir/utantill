@@ -77,9 +77,11 @@
   margin-left: auto;
   flex-shrink: 0;
 }
+.songTitle,
 .songInfo {
   overflow-wrap: anywhere;
 }
+.songTitle,
 .songInfo b {
   font: 600 23px var(--font-serif);
   letter-spacing: -0.5px;
@@ -349,11 +351,31 @@
     padding: 22px 0 44px;
   }
   .catalogRow {
-    flex-wrap: wrap;
     gap: 12px;
+    padding-block: 12px;
   }
-  .catalogRow .songInfo {
-    flex: 1;
+  .catalogRow .book,
+  .songLibrary [data-slot="button"] > span {
+    display: none;
+  }
+  .songLibrary [data-slot="button"] {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+  }
+  .songLibrary [data-slot="button"] svg {
+    width: 19px;
+    height: 19px;
+  }
+  .songLibrary .actions {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+  .songTitle {
+    min-width: 0;
+    font-size: clamp(16px, 4.5vw, 19px);
+    line-height: 1.2;
+    letter-spacing: -0.3px;
   }
   .metaFields {
     grid-template-columns: 1fr 112px;
@@ -404,10 +426,6 @@
   }
   .catalog .check span {
     white-space: normal;
-  }
-  .catalog .book {
-    width: 46px;
-    height: 57px;
   }
 }
 @media (max-width: 365px) {

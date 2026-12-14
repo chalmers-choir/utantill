@@ -1,7 +1,7 @@
 type Session = {
   enabled: boolean;
   local: boolean;
-  user: { singer: string; expires: number } | null;
+  user: { singer: string; expires: number; canEdit?: boolean } | null;
 };
 
 async function session(): Promise<Session> {
@@ -14,6 +14,7 @@ async function session(): Promise<Session> {
 // takes, cached scores and microphone state before rendering another account.
 export let auth: Session = { enabled: false, local: false, user: null };
 export let singer: string | undefined;
+export const canEdit = () => auth.user?.canEdit === true;
 export const preference = (name: string) => `utantill:${singer ?? "guest"}:${name}`;
 
 export async function initializeAuth() {
@@ -22,7 +23,7 @@ export async function initializeAuth() {
   if (auth.user) setTimeout(() => location.reload(), Math.max(0, auth.user.expires - Date.now()));
   async function refresh() {
     const current = await session().catch(() => null);
-    if (current && current.user?.singer !== singer) location.reload();
+    if (current && (current.user?.singer !== singer || current.user?.canEdit !== auth.user?.canEdit)) location.reload();
   }
   window.addEventListener("focus", refresh);
   window.addEventListener("pageshow", (event) => {

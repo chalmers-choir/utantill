@@ -1,10 +1,10 @@
 import { useState, useEffect } from "react";
 import { Link } from "@tanstack/react-router";
-import { Music2, Pencil, Plus } from "lucide-react";
+import { Download, Music2, Pencil, Plus } from "lucide-react";
 import { Button } from "../../shared/ui/button";
-import { Summary, SongInfo, PracticeLink } from "./SongInfo";
+import { Summary, PracticeLink } from "./SongInfo";
 import { request } from "./client";
-import { singer } from "../../app/auth";
+import { canEdit, singer } from "../../app/auth";
 
 export function Library() {
   const [list, setList] = useState<Summary[]>();
@@ -19,14 +19,14 @@ export function Library() {
     (s.title + " " + s.composer).toLowerCase().includes(query.trim().toLowerCase()),
   );
   return (
-    <main className="wrap catalog">
+    <main className="wrap catalog songLibrary">
       <div className="row heading">
         <h1>Song library</h1>
-        {singer && (
+        {canEdit() && (
           <Button asChild>
-            <Link to="/library/import">
+            <Link to="/library/import" aria-label="Import song" title="Import song">
               <Plus />
-              Import song
+              <span>Import song</span>
             </Link>
           </Button>
         )}
@@ -51,14 +51,21 @@ export function Library() {
                     <div className={"book book" + (i % 4)}>
                       <Music2 />
                     </div>
-                    <SongInfo song={s} />
+                    <b className="songTitle">{s.title}</b>
                     <div className="actions">
-                      {singer && (
+                      {canEdit() && (
                         <Button variant="outline" asChild>
-                          <Link to="/library/$id" params={{ id: s.id }}>
+                          <Link to="/library/$id" params={{ id: s.id }} aria-label={`Edit ${s.title}`} title="Edit">
                             <Pencil />
-                            Edit
+                            <span>Edit</span>
                           </Link>
+                        </Button>
+                      )}
+                      {singer && !canEdit() && s.assets.length > 0 && (
+                        <Button variant="outline" asChild>
+                          <a download aria-label={`Download original ZIP for ${s.title}`} title="Download original ZIP" href={"/api/songs/" + s.id + "/archive"}>
+                            <Download /> <span>Original ZIP</span>
+                          </a>
                         </Button>
                       )}
                       <PracticeLink song={s} />

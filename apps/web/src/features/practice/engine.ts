@@ -13,7 +13,7 @@ import {
   type Song,
 } from "@utantill/core/music";
 
-import { accuracy, empty, tally, type Tally, type Take } from "@utantill/core/take";
+import { accuracy, closestPitch, empty, matchSplit, scoringTrack, tally, type Tally, type Take } from "@utantill/core/take";
 import { prepare, Recording, type Clip } from "../../shared/audio/capture";
 
 export type Result = {
@@ -25,15 +25,20 @@ export type Result = {
 export class Practice {
   song = demo;
   private spelling=notation(demo.key)
-  get targetName(){
-    const note=this.target
-    return note?this.spelling.spell(note).name:"Rest"
+  get targetName() {
+    const note = this.target;
+    if (!note) return "Rest";
+    const cents = this.midi === null ? 0 : (this.midi - tuned(note)) * 100;
+    return this.spelling.spell(closestPitch(note, cents).pitch).name;
   }
   get parts() {
     return voiceNames(this.song);
   }
+  private targets?: { song: Song; part: number; track: ReturnType<typeof scoringTrack> };
   get track() {
-    return this.song.tracks[this.part];
+    if (this.targets?.song !== this.song || this.targets.part !== this.part)
+      this.targets = { song: this.song, part: this.part, track: scoringTrack(this.song, this.part) };
+    return this.targets.track;
   }
   get bars() {
     return this.song.boundaries.length - 1;
@@ -65,6 +70,7 @@ export class Practice {
   master?: GainNode;
   wave?: PeriodicWave;
   channels: GainNode[] = [];
+  inputId = "";
   stream?: MediaStream;
   analyser?: AnalyserNode;
   samples = new Float32Array(2048);
@@ -99,8 +105,13 @@ export class Practice {
   recorder = new Recording();
   take: Take = { segments: [], frames: [], recorded: false };
   private filter = new PitchFilter((i, frame) => {
-    this.take.frames.push(frame);
-    tally((this.scores[i] ??= empty()), frame[1]);
+    // Preserve the original two-value wire format for existing and new takes.
+    this.take.frames.push([frame[0], frame[1] + (frame[2] ?? 0)]);
+    const main = this.song.tracks[this.part];
+    const start = this.track[i].start;
+    const index = this.track === main ? i : noteIndex(main, start);
+    if (main[index]?.start <= start)
+      tally((this.scores[index] ??= empty()), frame[1]);
     tally(this.total, frame[1]);
   });
   get recording() {
@@ -396,33 +407,51 @@ export class Practice {
   }
   async mic() {
     if (this.stream) return this.disconnect();
+    await this.openInput(this.inputId);
+  }
+  async chooseInput(id: string) {
+    if (this.pending || this.recording) return false;
+    if (this.stream) return this.openInput(id);
+    this.inputId = id;
+    this.error = "";
+    return true;
+  }
+  private async openInput(id: string) {
     const request = ++this.micRequest;
     this.pending = true;
     this.error = "";
+    let stream: MediaStream | undefined;
     try {
       const ctx = this.audio();
-      const stream = await navigator.mediaDevices.getUserMedia({
+      stream = await navigator.mediaDevices.getUserMedia({
         audio: {
+          ...(id && { deviceId: { exact: id } }),
           echoCancellation: false,
           autoGainControl: false,
           noiseSuppression: false,
         },
       });
-      if (request !== this.micRequest) {
-        stream.getTracks().forEach((track) => track.stop());
-        return;
-      }
-      this.stream = stream;
-      stream.getAudioTracks()[0].onended = () => this.disconnect();
-      const analyser = (this.analyser = ctx.createAnalyser());
+      if (request !== this.micRequest || this.recording) return false;
+      const analyser = ctx.createAnalyser();
       analyser.fftSize = this.samples.length;
       ctx.createMediaStreamSource(stream).connect(analyser);
+      const previous = this.stream;
+      stream.getAudioTracks()[0].onended = () => {
+        if (this.stream === stream) this.disconnect();
+      };
+      this.stream = stream;
+      this.analyser = analyser;
+      this.inputId = id;
+      previous?.getTracks().forEach(track => track.stop());
+      return true;
     } catch {
-      if (request !== this.micRequest) return;
-      this.disconnect();
-      this.error =
-        "Microphone unavailable. Allow microphone access in your browser or open this page in Chrome or Safari. You can still listen and practise.";
+      if (request === this.micRequest)
+        this.error = this.stream
+          ? "Could not switch microphones. Your previous microphone is still active."
+          : "Microphone unavailable. Allow microphone access or choose another input in Practice settings.";
+      return false;
     } finally {
+      if (stream && this.stream !== stream) stream.getTracks().forEach(track => track.stop());
       if (request === this.micRequest) this.pending = false;
     }
   }
@@ -483,11 +512,12 @@ export class Practice {
       b >= this.last
     )
       return;
-    this.cents = Math.round(100 * (this.midi - tuned(note)));
-    if (b - note.start < 0.09 || note.start + note.duration - b < 0.04) return;
     const t = this.seconds + elapsed;
+    const frame = matchSplit(note, [t, Math.round(100 * (this.midi - tuned(note)))]);
+    this.cents = frame[1];
+    if (b - note.start < 0.09 || note.start + note.duration - b < 0.04) return;
     if (t <= (this.take.frames.at(-1)?.[0] ?? -1)) return;
-    this.cents = this.filter.push(i, [t, this.cents]);
-    this.midi = tuned(note) + this.cents / 100;
+    this.cents = this.filter.push(i, frame);
+    this.midi = tuned(note) + ((frame[2] ?? 0) + this.cents) / 100;
   }
 }

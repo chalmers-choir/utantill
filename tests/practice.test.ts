@@ -9,9 +9,11 @@ import {
   tally,
   passages,
   pitchRoll,
+  matchSplit,
 } from "@utantill/core/take";
 import {
   notes,
+  pitch,
   currentNote,
   beats,
   frequency,
@@ -381,5 +383,104 @@ test("count-in follows the written meter at the song or loop start, including pi
   } finally {
     if (original) Object.defineProperty(globalThis, "window", original);
     else Reflect.deleteProperty(globalThis, "window");
+  }
+});
+
+test("split notes score against the nearest pitch live and in saved reviews", () => {
+  const e = new Practice(() => {});
+  const song = structuredClone(e.song);
+  const first = song.tracks[0][0];
+  first.cents = 15;
+  first.extra = [pitch("C4"), pitch("G4")];
+  e.song = song;
+  e.running = true;
+  e.bpm = 60;
+  e.offset = 0;
+  const ctx = { currentTime: 0.2, sampleRate: 48000 };
+  e.context = ctx as AudioContext;
+  let midi = 60;
+  e.analyser = {
+    getFloatTimeDomainData(buf: Float32Array) {
+      for (let i = 0; i < buf.length; i++)
+        buf[i] = 0.18 * Math.sin((i * 2 * Math.PI * frequency(midi)) / ctx.sampleRate);
+    },
+  } as AnalyserNode;
+  for (const value of [60, 64.15, 67]) {
+    midi = value;
+    ctx.currentTime += 0.1;
+    e.tick();
+    assert.equal(e.score, 100);
+    assert.equal(e.targetName, noteName(value));
+  }
+  assert.deepEqual(e.take.frames.map(f => f[1]), [-415, 0, 285]);
+  const take: Take = {
+    ...e.take,
+    segments: [{ at: 0, duration: 1, beat: 0, bpm: 60 }],
+    score: { ...song, track: e.track },
+  };
+  const review = cleanSession({ take, accuracy: 33 });
+  assert.equal(review.accuracy, 100);
+  const roll = pitchRoll(passages(review.take), review.take.frames, 0);
+  assert.deepEqual(roll.trace.map(p => Math.round(p.midi * 100)), [6000, 6415, 6700]);
+  assert.equal(accuracy(roll.targets[0].score), 100);
+  assert.equal(take.frames[0][1], -415);
+});
+
+test("independent divisi count only during their sounding beats and in their own part", () => {
+  const e = new Practice(() => {});
+  const song = structuredClone(e.song);
+  const first = song.tracks[0][0];
+  song.backing = [{ channel: 0, notes: [
+    { ...first, ...pitch("G4"), start: 0.25, duration: 0.5 },
+  ] }];
+  e.song = song;
+  assert.deepEqual(e.track.slice(0, 3).map(n => [n.start, n.duration, matchSplit(n, [0, 305])[1]]),
+    [[0, .25, 305], [.25, .5, 5], [.75, .25, 305]]);
+  assert.equal(first.extra, undefined);
+  e.select(1);
+  assert.equal(e.track, song.tracks[1]);
+});
+
+test("input changes preserve the active mic on failure and release it on success", async () => {
+  const old = Object.getOwnPropertyDescriptor(navigator, "mediaDevices");
+  const requests: MediaTrackConstraints[] = [];
+  let stopped = 0;
+  const track = { stop() { stopped++; } };
+  const devices = {
+    async getUserMedia({ audio }: { audio: MediaTrackConstraints }) {
+      requests.push(audio);
+      if (requests.length === 2) throw Error("Unavailable");
+      return { getAudioTracks: () => [track], getTracks: () => [track] };
+    },
+  };
+  Object.defineProperty(navigator, "mediaDevices", { value: devices, configurable: true });
+  try {
+    const e = new Practice(() => {});
+    e.context = {
+      state: "running", createAnalyser: () => ({}),
+      createMediaStreamSource: () => ({ connect() {} }),
+    } as unknown as AudioContext;
+    assert.ok(await e.chooseInput("usb"));
+    assert.equal(requests.length, 0);
+    await e.mic();
+    assert.deepEqual(requests[0].deviceId, { exact: "usb" });
+    const original = e.stream;
+    assert.ok(original);
+    assert.equal(await e.chooseInput("missing"), false);
+    assert.equal(e.inputId, "usb");
+    assert.equal(e.stream, original);
+    assert.equal(stopped, 0);
+    assert.ok(await e.chooseInput(""));
+    assert.equal(requests[2].deviceId, undefined);
+    assert.equal(stopped, 1);
+    e.armed = e.running = true;
+    assert.equal(await e.chooseInput("usb"), false);
+    assert.equal(requests.length, 3);
+    e.armed = e.running = false;
+    e.disconnect();
+    assert.equal(stopped, 2);
+  } finally {
+    if (old) Object.defineProperty(navigator, "mediaDevices", old);
+    else Reflect.deleteProperty(navigator, "mediaDevices");
   }
 });

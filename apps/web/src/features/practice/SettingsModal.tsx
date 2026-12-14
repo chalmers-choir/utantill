@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { preference } from "../../app/auth";
 import { SoundCheck } from "./SoundCheck";
 import { Dialog } from "radix-ui";
@@ -8,6 +9,7 @@ import { Range } from "./Controls";
 import { practice } from "./session";
 
 export function SettingsModal() {
+  const [calibrating, setCalibrating] = useState(false);
   return (
     <Dialog.Root>
       <Dialog.Trigger asChild>
@@ -33,7 +35,7 @@ export function SettingsModal() {
             Use headphones so the microphone hears your voice clearly. Wired headphones give the
             shortest delay.
           </Dialog.Description>
-          <SoundCheck engine={practice} />
+          <SoundCheck engine={practice} calibrating={calibrating} />
           <label className="row">
             Count-in with starting pitch
             <input
@@ -55,11 +57,11 @@ export function SettingsModal() {
               localStorage[preference("delay")] = String(v);
             }}
           />
-          <DelayTest engine={practice} />
+          <DelayTest key={practice.inputId} engine={practice} busy={calibrating} setBusy={setCalibrating} />
           <details>
             <summary>How scoring works</summary>
             <p>
-              Each cent away from the written pitch costs one point, down to zero at a semitone. The
+              When a part splits, the closest written pitch counts. Each cent away costs one point, down to zero at a semitone. The
               score averages detected pitches, skipping silence and note transitions. Green is
               within 15 cents. Negative is flat and positive is sharp.
             </p>

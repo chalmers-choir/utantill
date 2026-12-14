@@ -3,13 +3,14 @@ import { sql } from "drizzle-orm";
 import type { Database } from "../../db/connection";
 import type { Take } from "@utantill/core/take";
 import { parts, men } from "@utantill/core/music";
+type StoredTake = Omit<Take, "frames"> & { frames: [number, number][] };
 export const sessions = pgTable("practice_sessions", {
   id: serial().primaryKey(),
   singer: text().notNull(),
   part: text({ enum: [...parts, ...men] as const }).notNull(),
   seconds: integer().notNull(),
   accuracy: integer(),
-  take: jsonb().$type<Take>(),
+  take: jsonb().$type<StoredTake>(),
   played: timestamp({ withTimezone: true, mode: "string" }).defaultNow().notNull(),
 });
 export async function initializePractice(db: Database) {

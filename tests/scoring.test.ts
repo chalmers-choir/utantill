@@ -117,7 +117,23 @@ test("mix timing accepts a pause but excludes seeks and tempo changes", () => {
   ])
 })
 
-test("mixes use local takes covering the longest shared passage, newest first", () => {
+test("mixes prioritize each part's best local score over recency and length", () => {
+  const { add, result } = scoringReport()
+  for (const [id, part, cents] of [
+    [9, "Soprano", 0], [8, "Soprano", 20], [7, "Alto", 15], [6, "Tenor", null],
+    [5, "Bass", null], [4, "Soprano", 5], [3, "Alto", 30], [2, "Tenor", 100],
+  ] as const) {
+    const row = recording(Array(id === 4 ? 1 : 4).fill(cents ?? 0), part)
+    if (cents === null) row.take.frames = []
+    add({ ...row, id })
+  }
+  const [mix] = findMixes(result.recordings, new Set([8, 7, 6, 5, 4, 3, 2]))
+  assert.deepEqual(mix.tracks.map(t => t.id), [4, 7, 2, 5])
+  assert.deepEqual(mix.tracks.map(t => t.accuracy), [95, 85, 0, null])
+  assert.equal(mix.duration, 1)
+})
+
+test("equal scores favor the longest shared passage, then the newest local take", () => {
   const { add, result } = scoringReport()
   for (const [id, part, length] of [
     [9, "Soprano", 1], [8, "Soprano", 4], [7, "Soprano", 3], [6, "Soprano", 4],

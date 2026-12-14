@@ -2,6 +2,7 @@ import {
   accuracy,
   empty,
   passages,
+  matchSplit,
   tally,
   type Frame,
   type Take,
@@ -60,13 +61,17 @@ export function cleanSession<
   const filter = new PitchFilter((_, frame) => frames.push(frame));
   const sequence = passages(take);
   let cursor = 0;
+  let adjusted = false;
   for (const frame of take.frames) {
     while (cursor < sequence.length && frame[0] >= sequence[cursor].end)
       cursor++;
-    filter.push(cursor, frame);
+    const current = sequence[cursor];
+    const matched = current && frame[0] >= current.at ? matchSplit(current.voice, frame) : frame;
+    if (matched !== frame) adjusted = true;
+    filter.push(cursor, matched);
   }
   filter.flush();
-  if (frames.length === take.frames.length) return session;
+  if (!adjusted && frames.length === take.frames.length) return session;
   const score = empty();
   for (const [, c] of frames) tally(score, c);
   return { ...session, take: { ...take, frames }, accuracy: accuracy(score) };

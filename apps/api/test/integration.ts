@@ -28,7 +28,8 @@ try {
     },
     async finish(search, transaction) {
       assert.equal(transaction.state, "state");
-      return new URLSearchParams(search).get("code")!;
+      const subject = new URLSearchParams(search).get("code")!;
+      return { subject, canEdit: subject === "alice" };
     },
   });
   async function signIn(code: string) {
@@ -62,6 +63,10 @@ try {
     (await app.request("/api/songs/import", { method: "POST", headers: { origin } })).status,
     401,
   );
+  assert.equal(
+    (await app.request("/api/songs/import", { method: "POST", headers: bob.headers })).status,
+    403,
+  );
   const form = new FormData();
   form.append("file", new File([await readFile("apps/web/public/example-choir.zip")], "score.zip"));
   form.append("mode", "save");
@@ -73,6 +78,8 @@ try {
   assert.equal(imported.status, 200);
   const { id } = await imported.json();
   assert.equal((await app.request("/api/songs/" + id + "/archive", { headers })).status, 200);
+  assert.equal((await app.request("/api/songs/" + id + "/archive", { headers: bob.headers })).status, 200);
+  assert.equal((await app.request("/api/songs/" + id, { method: "PUT", headers: bob.headers })).status, 403);
   await sql`DELETE FROM songs WHERE id = 'ode-to-joy'`;
   await initialize(db);
   const remaining = await (await app.request("/api/songs")).json();

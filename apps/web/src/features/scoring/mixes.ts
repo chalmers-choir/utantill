@@ -29,11 +29,16 @@ export function findMixes(rows: Row[], local: ReadonlySet<IDBValidKey>, song?: s
     const voices = names.map(name => group.filter(row => row.part === name));
     if (voices.some(takes => !takes.length)) continue;
 
-    // Maximize the shared passage, then prefer the newest take covering it.
-    const duration = Math.min(...voices.map(takes =>
+    // A scored 0% beats an unscored take. Keep ties in newest-first report order.
+    const best = voices.map(takes => {
+      const score = takes.reduce((max, row) => Math.max(max, row.accuracy ?? -1), -1);
+      return takes.filter(row => (row.accuracy ?? -1) === score);
+    });
+    // Break ties by maximizing the passage all four voices can sing together.
+    const duration = Math.min(...best.map(takes =>
       takes.reduce((max, row) => Math.max(max, row.mix!.duration), 0),
     ));
-    const tracks = voices.map(takes => takes.find(row => row.mix!.duration >= duration)!);
+    const tracks = best.map(takes => takes.find(row => row.mix!.duration >= duration)!);
     mixes.push({ key, title: group[0].title, ...group[0].mix!, duration, tracks });
   }
   return mixes;
