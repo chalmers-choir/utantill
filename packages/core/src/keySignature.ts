@@ -20,7 +20,7 @@ export function signatureSteps(fifths:number,bass:boolean){
 type WrittenPitch=Pick<VoiceNote,'line'|'name'|'midi'>
 const letters='CDEFGAB'
 const natural=[0,2,4,5,7,9,11]
-const signs=['♭','','♯']
+export const signs=['𝄫','♭','','♯','𝄪']
 export function notation(key:KeySignature){
  const order=key.fifths<0?'BEADGCF':'FCGDAEB'
  const alterations=Array.from(letters,letter=>order.indexOf(letter)<Math.abs(key.fifths)?Math.sign(key.fifths):0)
@@ -29,10 +29,11 @@ export function notation(key:KeySignature){
    // Prefer the diatonic equivalent when a pitch is in the selected key.
    // Preserve the source spelling of chromatic tones.
    const degree=pitchClasses.indexOf(note.midi%12)
-   if(degree<0)return {line:note.line,name:note.name,alter:signs.indexOf(note.name.slice(1,-1))-1}
+   const sourceAlter=signs.indexOf(note.name.slice(1,-1))-2
+   if(degree<0 || Math.abs(sourceAlter)===2)return {line:note.line,name:note.name,alter:sourceAlter}
    const alter=alterations[degree]
    const octave=(note.midi-natural[degree]-alter)/12-1
-   return {line:octave*7+degree,name:letters[degree]+signs[alter+1]+octave,alter}
+   return {line:octave*7+degree,name:letters[degree]+signs[alter+2]+octave,alter}
  }
  function staff(track:VoiceNote[]){
    // Accidentals last to the barline, on this staff and in this octave only.
@@ -41,7 +42,7 @@ export function notation(key:KeySignature){
      const {line,alter,name}=spell(note)
      const before=current.get(line)??alterations[line%7]
      current.set(line,alter)
-     return {line,name,accidental:before===alter?'':signs[alter+1]||'♮'}
+     return {line,name,accidental:before===alter?'':signs[alter+2]||'♮'}
    }
    return track.map((n,i)=>{
      if(n.bar!==track[i-1]?.bar)current.clear()

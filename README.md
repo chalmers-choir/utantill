@@ -48,13 +48,24 @@ The demo uses a custom SATB setting of Beethoven’s Ode to Joy with the first v
 
 Choose **Library → Import song**. Upload a ZIP with exactly one score-partwise MusicXML file (.musicxml, .xml or .mxl). An example ZIP is linked on the import page. The server keeps the original ZIP and a normalized JSONB score. Limits are 64 MB compressed, 128 MB unpacked and 12 MB for the XML.
 
-Use four single-note vocal lines with a fixed meter and tempo (40–160 quarter notes per minute, default 88). Named SATB parts are reordered. Other lines follow staff and voice order. Two-staff tenor and bass arrangements use TTBB. The importer expands simple repeats and first and second endings. Bar numbers refer to the expanded timeline, including a pickup. Notes beginning together can share a lyric. Extra pitches on a chord play in the backing track. Scoring and tuning use its main note. The practice notation is simplified. Check the original for more complex rhythm, articulation, divisi and verse assignments.
+Use four single-note vocal lines with a fixed tempo (40–160 quarter notes per minute, default 88). Meter changes and double accidentals are supported. Short extra voices on the same staff (up to 10% of measures, minimum one) must overlap a main voice. Matching rhythms appear as chord tones. Independent rhythms play in the backing only. Named SATB parts are reordered. Other lines follow staff and voice order. Two-staff tenor and bass arrangements use TTBB. The importer expands simple repeats and first and second endings. Bar numbers refer to the expanded timeline, including a pickup. Notes beginning together can share a lyric. Extra pitches on a chord play in the backing track. Scoring and tuning use its main note. The practice notation is simplified. Check the original for more complex rhythm, articulation, divisi and verse assignments.
 
 Optional MIDI files are compared with the combined score or individual lines. At least 95% of notes must agree in pitch, start (within 0.08 quarter notes) and duration (within 25% or 0.1 quarter notes). Explicit tempo events must agree within 1 BPM. Audio duration is compared with score length with a tolerance of 2% or one second. PDF metadata provides a title check. Partial and unknown matches require acknowledgement. Remove or fix mismatches before import. Optional assets are archived for reference. Practice playback always uses the synthesized score.
 
 Choose **Edit** to change title, composer, tempo or individual note offsets from −100 to +100 cents. Presets are rounded deviations from equal temperament relative to an unadjusted chord root. Audition a note or chord, then save. Changes apply to cue, synthesis, pitch scoring and review. Each new take includes its own part and tuning snapshot. Existing reviews retain their original targets.
 
 The local demo permits editing by default. Set ADMIN_TOKEN before launch to require a bearer token for imports and edits. This does not restrict reads. Use access controls and HTTPS before sharing a deployment.
+
+### Batch import
+
+Set DATABASE_URL to the target PostgreSQL database. Supply a JSON object mapping each reviewed filename to its lowercase SHA-256 hex digest. Files outside the manifest are ignored. Run without `--apply` to validate and count pending songs.
+
+```sh
+bun apps/api/src/db/import-musicxml.ts /path/to/scores /path/to/manifest.json
+bun apps/api/src/db/import-musicxml.ts /path/to/scores /path/to/manifest.json --apply
+```
+
+The script checks every file before writing and inserts the batch in one transaction. IDs use the source file hash, so reruns preserve edits. Changed file contents produce a new ID. Check for previous manual imports separately because the web UI assigns random IDs.
 
 ## Data
 

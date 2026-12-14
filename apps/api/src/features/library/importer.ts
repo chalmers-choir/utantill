@@ -1,4 +1,4 @@
-import { cMajor,type KeySignature } from "@utantill/core/keySignature";
+import { signs, cMajor,type KeySignature } from "@utantill/core/keySignature";
 import { DOMParser, type Element } from "@xmldom/xmldom";
 import { unzipSync, strFromU8 } from "fflate";
 import { parseMidi } from "midi-file";
@@ -84,6 +84,50 @@ function readKey(root:Element):KeySignature{
   if(!Number.isInteger(fifths)||Math.abs(fifths)>7)return cMajor
   return {fifths,mode:text(key,"mode")==="minor"?"minor":"major"}
 }
+type Line = { name: string; staff: string; notes: VoiceNote[] };
+function separateDivisi(lines: Line[], measureCount: number) {
+  // A short split must share a staff with a longer line. Never discard
+  // a separate solo staff or resolve a tie between possible main voices.
+  const splits: { host: Line; notes: VoiceNote[] }[] = [];
+  let divisi = 0;
+  if (lines.length > 4) {
+    const bars = (l: Line) => new Set(l.notes.map(n => n.bar)).size;
+    const limit = Math.max(1, Math.floor(measureCount / 10));
+    const main = new Set(lines.filter(l => bars(l) > limit));
+    const staves = new Set([...main].map(l => l.staff));
+    const candidates = lines.filter(l => !main.has(l) && staves.has(l.staff));
+    if (lines.length - candidates.length === 4) {
+      const primary = lines.filter(l => main.has(l) || !staves.has(l.staff));
+      lines.splice(0, lines.length, ...primary);
+      const byBar = Array.from({ length: measureCount }, () => [] as { host: Line; n: VoiceNote }[]);
+      for (const host of primary)
+        for (const n of host.notes) byBar[n.bar].push({ host, n });
+      for (const line of candidates) {
+        const groups = new Map<Line, VoiceNote[]>();
+        for (const note of line.notes) {
+          const matches = byBar[note.bar].filter(({ host, n }) =>
+            host.staff === line.staff && n.start < note.start + note.duration &&
+            note.start < n.start + n.duration);
+          check(matches.length, "Extra voice outside a split in measure " + (note.bar + 1));
+          const aligned = matches.filter(({ n }) => n.start === note.start && n.duration === note.duration);
+          const [{ host, n }] = (aligned.length ? aligned : matches).sort((a, b) =>
+            Math.abs(a.n.midi - note.midi) - Math.abs(b.n.midi - note.midi));
+          if (aligned.length) {
+            const { name, midi, line } = note;
+            (n.extra ??= []).push({ name, midi, line }, ...(note.extra ?? []));
+            divisi++;
+          } else {
+            if (!groups.has(host)) groups.set(host, []);
+            groups.get(host)!.push(note);
+          }
+        }
+        for (const [host, notes] of groups) splits.push({ host, notes });
+      }
+    }
+  }
+  return { splits, divisi };
+}
+
 export function readScore(file: string, bytes: Uint8Array): Song {
   const root = scoreRoot(file, bytes);
   check(
@@ -116,17 +160,31 @@ export function readScore(file: string, bytes: Uint8Array): Song {
     bpm >= 40 && bpm <= 160 && tempos.every((t) => Math.round(t) === bpm),
     "Use one fixed tempo from 40 to 160 BPM.",
   );
-  const meter: [number, number] = [
-    Number(text(root, "beats") || 4),
-    Number(text(root, "beat-type") || 4),
-  ];
-  check(
-    Number.isInteger(meter[0]) &&
-      meter[0] >= 1 &&
-      meter[0] <= 12 &&
-      [2, 4, 8].includes(meter[1]),
-    "Unsupported time signature.",
-  );
+  const scoreParts = children(root, "part");
+  check(scoreParts.length > 0, "The score contains no parts.");
+  const measures = children(scoreParts[0], "measure");
+  // A shared signature may only be printed in one part.
+  const changes = new Map<number, Song["meter"]>();
+  for (const part of scoreParts) {
+    children(part, "measure").forEach((m, bar) => {
+      for (const attr of children(m, "attributes")) {
+        for (const time of children(attr, "time")) {
+          const beats = Number(text(time, "beats"));
+          const unit = Number(text(time, "beat-type"));
+          check(children(time, "beats").length === 1 && Number.isInteger(beats) &&
+            beats >= 1 && beats <= 12 && [2, 4, 8].includes(unit),
+            "Unsupported time signature in measure " + (bar + 1));
+          const prev = changes.get(bar);
+          check(!prev || (prev[0] === beats && prev[1] === unit),
+            "Conflicting time signatures in measure " + (bar + 1));
+          changes.set(bar, [beats, unit]);
+        }
+      }
+    });
+  }
+  let active: Song["meter"] = [4, 4];
+  const writtenMeters = measures.map((_, bar) => active = changes.get(bar) ?? active);
+  const meter = writtenMeters[0];
   const lengths: number[] = [];
   const instruments = Array.from(root.getElementsByTagName("score-part")).map(
     (n) => text(n, "instrument-name") || text(n, "part-name"),
@@ -137,9 +195,7 @@ export function readScore(file: string, bytes: Uint8Array): Song {
     instruments.length === 2;
   const sibelius = /sibelius/i.test(text(root, "software"));
   let divisi = 0;
-  const lines: { name: string; notes: VoiceNote[] }[] = [];
-  const scoreParts = children(root, "part");
-  check(scoreParts.length > 0, "The score contains no parts.");
+  const lines: Line[] = [];
   for (const part of scoreParts) {
     const name = names.get(part.getAttribute("id")) || "";
     const measures = children(part, "measure");
@@ -178,12 +234,6 @@ export function readScore(file: string, bytes: Uint8Array): Song {
           )
             transpose = 0;
           check(transpose % 12 === 0, "Export parts in concert pitch.");
-          check(
-            !text(item, "beats") ||
-              (+text(item, "beats") === meter[0] &&
-                +text(item, "beat-type") === meter[1]),
-            "Changing time signatures are unsupported.",
-          );
           continue;
         }
         if (!["forward", "backup", "note"].includes(item.localName ?? ""))
@@ -208,13 +258,13 @@ export function readScore(file: string, bytes: Uint8Array): Song {
         check(
           /^[A-G]$/.test(step) &&
             /^[0-8]$/.test(octave) &&
-            [-1, 0, 1].includes(alter),
+            Number.isInteger(alter) && Math.abs(alter) <= 2,
           "Unsupported pitch in measure " + (bar + 1),
         );
         const sounding = String(Number(octave) + transpose / 12);
         const n = pitch(step + sounding);
         n.name =
-          step + (alter === 1 ? "♯" : alter === -1 ? "♭" : "") + sounding;
+          step + signs[alter + 2] + sounding;
         n.midi += alter;
         if (simultaneous) {
           check(prior, "Chord missing primary note.");
@@ -252,9 +302,11 @@ export function readScore(file: string, bytes: Uint8Array): Song {
         prior = track.at(-1);
         voices.set(key, track);
       }
-      const length = round(end || (meter[0] * 4) / meter[1]);
+      const [beats, unit] = writtenMeters[bar];
+      const capacity = beats * 4 / unit;
+      const length = round(end || capacity);
       check(
-        length <= (meter[0] * 4) / meter[1] + 0.00001,
+        length <= capacity + 0.00001,
         "Overfull measure " + (bar + 1),
       );
       check(
@@ -263,11 +315,13 @@ export function readScore(file: string, bytes: Uint8Array): Song {
       );
       lengths[bar] = length;
     });
-    for (const [, track] of [...voices].sort(([a], [b]) =>
+    for (const [key, track] of [...voices].sort(([a], [b]) =>
       a.localeCompare(b, undefined, { numeric: true }),
     ))
-      lines.push({ name, notes: track });
+      lines.push({ name, notes: track, staff: scoreParts.indexOf(part) + ":" + key.split(":")[0] });
   }
+  const { splits, divisi: aligned } = separateDivisi(lines, measures.length);
+  divisi += aligned;
   check(
     lines.length === 4,
     "Found " +
@@ -276,7 +330,6 @@ export function readScore(file: string, bytes: Uint8Array): Song {
   );
   const indexes = lines.map((l) => partNumber(l.name));
   const named = indexes.every((n) => n >= 0) && new Set(indexes).size === 4;
-  const measures = children(scoreParts[0], "measure");
   const order: number[] = [];
   let repeatStart = 0,
     ending = -1;
@@ -317,20 +370,20 @@ export function readScore(file: string, bytes: Uint8Array): Song {
   const boundaries = [0];
   for (const index of order)
     boundaries.push(round(boundaries.at(-1)! + lengths[index]));
-  const byBar = lines.map((l) => {
-    const result = measures.map(() => [] as VoiceNote[]);
-    for (const n of l.notes) result[n.bar].push(n);
-    return result;
-  });
-  const tracks = parts.map((_, i) =>
-    order.flatMap((written, bar) =>
-      byBar[named ? indexes.indexOf(i) : i][written].map((n) => ({
-        ...n,
-        bar,
-      })),
-    ),
-  );
-  for (const track of tracks) {
+  const meters = order.map(i => writtenMeters[i]);
+  const expand = (notes: VoiceNote[]) => {
+    const byBar = measures.map(() => [] as VoiceNote[]);
+    for (const n of notes) byBar[n.bar].push(n);
+    return order.flatMap((written, bar) =>
+      byBar[written].map(n => ({ ...n, bar })));
+  };
+  const primary = parts.map((_, i) => lines[named ? indexes.indexOf(i) : i]);
+  const tracks = primary.map(line => expand(line.notes));
+  const backing = splits.map(({ host, notes }) => ({
+    channel: primary.indexOf(host), notes: expand(notes),
+  }));
+  const allTracks = [...tracks, ...backing.map(b => b.notes)];
+  for (const track of allTracks) {
     let end = 0;
     for (const n of track) {
       n.start = round(n.start + boundaries[n.bar]);
@@ -343,7 +396,7 @@ export function readScore(file: string, bytes: Uint8Array): Song {
       end = n.start + n.duration;
     }
   }
-  check(tracks.flat().length <= 30000, "Score exceeds 30,000 notes.");
+  check(allTracks.flat().length <= 30000, "Score exceeds 30,000 notes.");
   // Share lyric syllables printed on just one staff at identical attacks.
   const lyrics = new Map<number, Set<string>>();
   for (const n of tracks.flat())
@@ -377,6 +430,7 @@ export function readScore(file: string, bytes: Uint8Array): Song {
             divisi +
             " chord tones in accompaniment, primary pitches scored"
           : "") +
+        (backing.length ? " · independent divisi in accompaniment" : "") +
         (tempos.length || text(root, "per-minute") ? "" : " · assumed 88 BPM"),
     },
   ];
@@ -389,6 +443,8 @@ export function readScore(file: string, bytes: Uint8Array): Song {
     composer,
     bpm,
     meter,
+    ...(meters.some(m => m[0] !== meter[0] || m[1] !== meter[1]) ? { meters } : {}),
+    ...(backing.length ? { backing } : {}),
     boundaries,
     tracks,
     assets,
@@ -439,7 +495,11 @@ function midiCheck(song: Song, file: string, data: Uint8Array): AssetCheck {
   const options = hint >= 0 ? [hint] : [4, 0, 1, 2, 3];
   const best = options
     .map((i) => {
-      const expected = i === 4 ? song.tracks.flat() : song.tracks[i];
+      const primary = i === 4 ? song.tracks.flat() : song.tracks[i];
+      const backing = (song.backing ?? []).filter(b => i === 4 || b.channel === i);
+      const expected = [...primary, ...backing.flatMap(b => b.notes)].flatMap(n => [
+        n, ...(n.extra ?? []).map(p => ({ midi: p.midi, start: n.start, duration: n.duration })),
+      ]);
       const byPitch = new Map<number, typeof events>();
       for (const n of events) {
         const list = byPitch.get(n.midi) ?? [];

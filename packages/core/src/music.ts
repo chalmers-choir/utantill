@@ -101,6 +101,8 @@ export type Song = {
   composer: string;
   bpm: number;
   meter: [number, number];
+  meters?: [number, number][];
+  backing?: { channel: number; notes: VoiceNote[] }[];
   boundaries: number[];
   tracks: VoiceNote[][];
   assets: AssetCheck[];

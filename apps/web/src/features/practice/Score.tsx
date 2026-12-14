@@ -11,7 +11,20 @@ const clefs = ["\ue050", "\ue050", "\ue052", "\ue062"];
 const gap = 9;
 const lineY = (step: number) => 18 - (step * gap) / 2;
 
-const glyphs:Record<string,string>={"♭":"\ue260","♮":"\ue261","♯":"\ue262"}
+const glyphs:Record<string,string>={"♭":"\ue260","♮":"\ue261","♯":"\ue262","𝄪":"\ue263","𝄫":"\ue264"}
+
+function TimeSignature({ meter, x }: { meter: [number, number]; x: number }) {
+  return (
+    <g fontFamily="Bravura" fontSize="36" textAnchor="middle">
+      {meter.map((value, i) => (
+        <text key={i} x={x} y={i ? 9 : -9}>
+          {Array.from(String(value), digit => String.fromCodePoint(0xe080 + Number(digit))).join("")}
+        </text>
+      ))}
+    </g>
+  );
+}
+
 function Note({
   extra,
   accidental,
@@ -141,7 +154,7 @@ export function Score({ engine: e }: { engine: Practice }) {
     ? 76
     : Math.max(75, Math.min(100, (width - initial) / 12));
   const pos = e.position;
-  const { at, rests } = useMemo(
+  const { at, rests, meterChanges } = useMemo(
     () => layoutScore(e.song, spacing),
     [e.song, spacing],
   );
@@ -224,15 +237,7 @@ export function Score({ engine: e }: { engine: Practice }) {
                 {signatureSteps(key.fifths,staff(i)===3).map((step,j)=>(
                   <text key={j} x={label+37+j*10} y={lineY(step)}>{glyphs[key.fifths<0?"♭":"♯"]}</text>
                 ))}
-                <text x={label + keyWidth + 37} y="-9">
-                  {String(e.song.meter[0])
-                    .split("")
-                    .map((v) => String.fromCodePoint(0xe080 + Number(v)))
-                    .join("")}
-                </text>
-                <text x={label + keyWidth + 37} y="9">
-                  {String.fromCodePoint(0xe080 + e.song.meter[1])}
-                </text>
+                <TimeSignature meter={e.song.meters?.[e.measure] ?? e.song.meter} x={label + keyWidth + 45} />
               </g>
             </g>
           );
@@ -243,11 +248,17 @@ export function Score({ engine: e }: { engine: Practice }) {
         />
         <g clipPath="url(#rolling)">
           {Array.from({ length: bars + 1 }, (_, i) => {
+            const change = meterChanges.has(e.song.boundaries[i]) && e.song.meters?.[i];
             const dx =
-              x(e.song.boundaries[i]) -
+              x(e.song.boundaries[i]) - (change ? 34 : 0) -
               (i === bars ? 0 : Math.min(24, spacing * 0.32));
             return (
               <g key={i} transform={`translate(${dx} 0)`}>
+                {change && parts.map((part, row) => (
+                  <g key={part} transform={`translate(0 ${center(row)})`} fill="#292825">
+                    <TimeSignature meter={change} x={17} />
+                  </g>
+                ))}
                 {i < bars && (
                   <text
                     y="16"

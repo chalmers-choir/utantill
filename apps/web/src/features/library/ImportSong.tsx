@@ -111,8 +111,8 @@ export function ImportSong() {
       <section className="instructions">
         <h2>Preparing your score</h2>
         <p>
-          Export one .musicxml, .xml or .mxl with four SATB or TTBB vocal lines. Use a fixed meter
-          and tempo. Simple repeats and first and second endings are expanded.
+          Export one .musicxml, .xml or .mxl with four SATB or TTBB vocal lines. Use a fixed tempo.
+          Meter changes and brief splits on the same staff are supported. Simple repeats and first and second endings are expanded.
         </p>
         <p>
           Everything else is optional. MIDI is checked against pitches and timing. Audio is checked

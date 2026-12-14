@@ -34,13 +34,18 @@ export function layoutScore(song: Song, spacing: number) {
     }
     return gaps;
   });
+  const meterChanges = new Set<number>();
+  song.meters?.forEach(([beats, unit], bar, meters) => {
+    if (bar && (beats !== meters[bar - 1][0] || unit !== meters[bar - 1][1]))
+      meterChanges.add(song.boundaries[bar]);
+  });
   const times = [...grid.keys()].sort((a, b) => a - b);
   const offsets = [0];
   for (let i = 1; i < times.length; i++) {
     const prev = times[i - 1],
       t = times[i];
     const room = Math.max(34, ((grid.get(prev) ?? 0) + (grid.get(t) ?? 0)) / 2);
-    offsets.push(offsets[i - 1] + Math.max(room, (t - prev) * spacing));
+    offsets.push(offsets[i - 1] + Math.max(room, (t - prev) * spacing) + (meterChanges.has(t) ? 34 : 0));
   }
   function at(t: number) {
     let lo = 0,
@@ -55,5 +60,5 @@ export function layoutScore(song: Song, spacing: number) {
       ((offsets[hi] - offsets[lo]) * (t - times[lo])) / (times[hi] - times[lo])
     );
   }
-  return { at, rests };
+  return { at, rests, meterChanges };
 }

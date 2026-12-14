@@ -219,18 +219,29 @@ export class Practice {
       const b = this.scheduled,
         at = this.origin + (b - this.startBeat) * step;
       if (at > ctx.currentTime + 0.16) break;
-      if (Number.isInteger(b) && (this.click || b < this.startBeat))
-        this.tone(4, b % 4 ? 950 : 1450, at, 0.062);
+      // Keep the count-in in quarter notes. Restart the click at each
+      // downbeat, including after pickups and odd eighth-note measures.
+      let next: number;
+      if (b < this.startBeat) {
+        const lead = this.startBeat - b;
+        this.tone(4, lead === 4 ? 1450 : 950, at, 0.062);
+        next = Math.min(this.startBeat, b + 1);
+      } else {
+        const bar = barAt(this.song, b);
+        const start = this.song.boundaries[bar];
+        const offset = b - start;
+        if (this.click && Math.abs(offset - Math.round(offset)) < 1e-7)
+          this.tone(4, offset < 1e-7 ? 1450 : 950, at, 0.062);
+        next = Math.min(this.song.boundaries[bar + 1], start + Math.floor(offset + 1e-7) + 1);
+      }
       if (b === this.startBeat - 4) {
         // The cue follows master volume even when practising with the part muted.
         const cue = this.track[noteIndex(this.track, this.startBeat)];
         if (cue && cue.start < this.last)
           this.tone(5, frequency(tuned(cue)), at, 2 * step);
       }
-      let next = Math.floor(b) + 1;
-      if (b < this.startBeat) next = Math.min(next, this.startBeat);
-      else
-        this.song.tracks.forEach((track, channel) => {
+      if (b >= this.startBeat) {
+        const scheduleTrack = (track: Song["tracks"][number], channel: number) => {
           let index = noteIndex(track, b);
           const n = track[index];
           if (!n) return;
@@ -249,7 +260,10 @@ export class Practice {
             index++;
           }
           if (track[index]) next = Math.min(next, track[index].start);
-        });
+        };
+        this.song.tracks.forEach(scheduleTrack);
+        for (const { notes, channel } of this.song.backing ?? []) scheduleTrack(notes, channel);
+      }
       this.scheduled = next;
     }
   }

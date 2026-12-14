@@ -1,5 +1,5 @@
 import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { songs } from "./storage";
 import { bodyLimit } from "hono/body-limit";
 import { randomUUID } from "node:crypto";
@@ -17,12 +17,14 @@ const metadata = z.object({
   composer: z.string().max(300),
   bpm: z.number().int().min(40).max(160),
 });
-const schema = metadata.extend({
+export const schema = metadata.extend({
   key: keySchema,
   voicing: z.enum(["SATB", "TTBB"]).optional(),
   id: z.string(),
   revision: z.number().int(),
   meter: z.tuple([z.number(), z.number()]),
+  meters: z.array(z.tuple([z.number(), z.number()])).optional(),
+  backing: z.array(z.object({ channel: z.number().int().min(0).max(3), notes: z.array(voiceSchema) })).optional(),
   boundaries: z.array(z.number()),
   tracks: z.array(z.array(voiceSchema)),
   assets: z.array(
@@ -40,6 +42,12 @@ const json = <T extends z.ZodType>(schema: T) => ({
   content: { "application/json": { schema } },
 });
 const path = "/api/songs/{id}";
+const titles = new Intl.Collator("sv", { numeric: true });
+export function compareTitles(a: { title: string }, b: { title: string }) {
+  const number = (title: string) => Number(/^\s*(\d+)\./.exec(title)?.[1] ?? Infinity);
+  return number(a.title) - number(b.title) || titles.compare(a.title, b.title);
+}
+
 export function registerSongs(api: OpenAPIHono, db: Database, token?: string) {
   api.use("/api/songs/*", async (c, next) => {
     if (token && c.req.method !== "GET" && c.req.header("Authorization") !== "Bearer " + token)
@@ -51,11 +59,13 @@ export function registerSongs(api: OpenAPIHono, db: Database, token?: string) {
     createRoute({
       method: "get",
       path: "/api/songs",
-      responses: { 200: json(z.array(schema.omit({ tracks: true }))) },
+      responses: { 200: json(z.array(schema.omit({ tracks: true, backing: true }))) },
     }),
     async (c) => {
-      const rows = await db.select({ score: songs.score }).from(songs).orderBy(songs.id);
-      return c.json(rows.map(({ score: { tracks, ...info } }) => info));
+      const rows = await db.select({
+        info: sql<Omit<Song, "tracks" | "backing">>`${songs.score} - 'tracks' - 'backing'`,
+      }).from(songs);
+      return c.json(rows.map(row => row.info).sort(compareTitles));
     },
   );
   api.openapi(

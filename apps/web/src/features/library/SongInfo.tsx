@@ -12,14 +12,14 @@ export function Back() {
     </Link>
   );
 }
-export type Summary = Omit<Song, "tracks">;
+export type Summary = Omit<Song, "tracks" | "backing">;
 export function SongInfo({ song: s }: { song: Summary }) {
   return (
     <div className="songInfo">
       <b>{s.title}</b>
       <p>
         {s.composer || "Unknown composer"} · {s.voicing ?? "SATB"} · {keyName(s.key ?? cMajor)} ·{" "}
-        {s.meter.join("/")} · {s.boundaries.length - 1} measures · {s.bpm} BPM
+        {s.meters ? "Mixed meter" : s.meter.join("/")} · {s.boundaries.length - 1} measures · {s.bpm} BPM
       </p>
     </div>
   );
