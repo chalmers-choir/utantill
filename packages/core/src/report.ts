@@ -35,6 +35,12 @@ const row = z.object({
   part: z.string(),
   title: z.string(),
   song: z.string(),
+  mix: z.object({
+    revision: z.number(),
+    bpm: z.number(),
+    beat: z.number(),
+    duration: z.number(),
+  }).nullable(),
   accuracy: z.number().nullable(),
 });
 export const reportSchema = z.object({ groups: z.array(group), recordings: z.array(row) });

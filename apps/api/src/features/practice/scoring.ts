@@ -18,6 +18,24 @@ function count(t: ReturnType<typeof blank>, cents: number) {
   else if (cents < -15) t.flat++;
 }
 
+// Pauses leave the score timeline intact. Seeks, loops and tempo changes can
+// move a voice out of sync, even when the rounded session lengths match.
+function mixTiming(take: Take) {
+  const first = take.segments[0];
+  if (!first) return null;
+  const { bpm, beat } = first;
+  let duration = 0;
+  for (const segment of take.segments) {
+    if (
+      segment.bpm !== bpm ||
+      Math.abs(segment.at - duration) > 0.001 ||
+      Math.abs((segment.beat - beat) * 60 / bpm - duration) > 0.001
+    ) return null;
+    duration += segment.duration;
+  }
+  return { revision: take.score?.revision ?? demo.revision, bpm, beat, duration };
+}
+
 // Rows arrive newest first. Use the most recent spelling for display. Each
 // measured error is already relative to the tuning in its own recording.
 export function scoringReport() {
@@ -51,7 +69,7 @@ export function scoringReport() {
       count(group.total, c);
       tally(total, c);
     }
-    result.recordings.push({ id, played, seconds, part, title, song, accuracy: accuracy(total) });
+    result.recordings.push({ id, played, seconds, part, title, song, mix: mixTiming(take), accuracy: accuracy(total) });
     // Match through the transport segments, even for a seek, tempo change
     // or repeated bar. Repeating a note within one take is still one attempt.
     const heard = new Map<number, Tally>();

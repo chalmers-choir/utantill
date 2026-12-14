@@ -2,7 +2,8 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import {since,scoringReport} from "../apps/api/src/features/practice/scoring"
 import {Practice} from "../apps/web/src/features/practice/engine"
-import {demo} from "@utantill/core/music"
+import {findMixes,playMix} from "../apps/web/src/features/scoring/mixes"
+import {demo,men} from "@utantill/core/music"
 import {averageRoll,suggestions,totals} from "../apps/web/src/features/scoring/pitchSummary"
 import {accuracy,bias,deviation,type Take} from "@utantill/core/take"
 
@@ -99,4 +100,68 @@ test("recurring misses rank above a one-off and very short observations are skip
  assert.equal(picks.length,1)
  assert.equal(picks[0].attempts,45)
  assert.equal(picks[0].note.bar,0)
+})
+
+test("mix timing accepts a pause but excludes seeks and tempo changes", () => {
+  const { add, result } = scoringReport()
+  for (const [beat, bpm] of [[5, 120], [4, 120], [5, 90]]) {
+    const row = recording([0, 0])
+    row.take.segments = [
+      { at: 0, beat: 3, bpm: 120, duration: 1 },
+      { at: 1, beat, bpm, duration: 1 },
+    ]
+    add(row)
+  }
+  assert.deepEqual(result.recordings.map(row => row.mix), [
+    { revision: 1, bpm: 120, beat: 3, duration: 2 }, null, null,
+  ])
+})
+
+test("mixes use local takes covering the longest shared passage, newest first", () => {
+  const { add, result } = scoringReport()
+  for (const [id, part, length] of [
+    [9, "Soprano", 1], [8, "Soprano", 4], [7, "Soprano", 3], [6, "Soprano", 4],
+    [5, "Alto", 3], [4, "Tenor", 4], [3, "Bass", 4],
+  ] as const) add({ ...recording(Array(length).fill(0), part), id })
+  const ids = new Set([9, 7, 6, 5, 4, 3])
+  const rows = result.recordings
+  const [mix] = findMixes(rows, ids)
+  assert.equal(mix.duration, 3)
+  assert.deepEqual(mix.tracks.map(t => t.id), [7, 5, 4, 3])
+  assert.deepEqual(findMixes(rows, ids, "another song"), [])
+  ids.delete(3)
+  assert.deepEqual(findMixes(rows, ids), [])
+})
+
+test("TTBB mixes require the same song, revision, start and tempo", () => {
+  const { add, result } = scoringReport()
+  men.forEach((part, id) => add({ ...recording([0], part), id }))
+  const ids = new Set([0, 1, 2, 3])
+  const [first, ...rest] = result.recordings
+  assert.equal(findMixes(result.recordings, ids).length, 1)
+  for (const change of [{ revision: 2 }, { beat: 1 }, { bpm: 61 }]) {
+    const mix = { ...first.mix!, ...change }
+    assert.deepEqual(findMixes([{ ...first, mix }, ...rest], ids), [])
+  }
+  assert.deepEqual(findMixes([{ ...first, song: "different" }, ...rest], ids), [])
+})
+
+test("seeking schedules every voice on one clock and stops them together", () => {
+  const starts: number[][] = []
+  let stops = 0
+  const gain = { gain: { value: 0 }, connect() {}, disconnect() {} }
+  const ctx = {
+    currentTime: 10,
+    createGain: () => gain,
+    createBufferSource: () => ({
+      connect() {},
+      start(...args: number[]) { starts.push(args) },
+      stop() { stops++ },
+    }),
+  } as unknown as AudioContext
+  const playback = playMix(ctx, Array(4).fill({}), 2, 7)
+  assert.deepEqual(starts, Array(4).fill([10.04, 2, 5]))
+  assert.equal(gain.gain.value, 0.25)
+  playback.stop()
+  assert.equal(stops, 4)
 })

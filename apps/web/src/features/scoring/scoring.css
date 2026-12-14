@@ -55,3 +55,4 @@
 .recordings .record{gap:6px;grid-template-columns:34px 1fr 1fr 1fr 1fr}
 .recordings .soundIcon{width:34px;height:34px}
 }
+.scoring .combined.replay .timeline {margin:14px 0}

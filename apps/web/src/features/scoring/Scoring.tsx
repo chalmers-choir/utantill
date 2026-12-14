@@ -1,3 +1,4 @@
+import {MixPlayer} from "./MixPlayer"
 import {time} from "../../shared/time";
 import {useEffect,useMemo,useState} from "react"
 import {Link} from "@tanstack/react-router"
@@ -138,6 +139,7 @@ export function Scoring({url,waitForSave}:{url:string;waitForSave:()=>Promise<vo
           <AveragePitch key={JSON.stringify([chart.song,chart.part])} group={chart}/>
         </details>:data.groups.length>1&&<p className="chartHint">Select a song and part above to see its average pitch on the piano roll.</p>}
       <h2>Recordings</h2>
+      <MixPlayer rows={data.recordings} song={group?.song}/>
       <section className="paper recordings">
         {rows.slice(0,count).map(r=>
           <button key={r.id} className="record" disabled={!!loading} onClick={()=>void view(r.id)}>

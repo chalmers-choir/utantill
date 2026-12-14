@@ -87,6 +87,8 @@ Hono serves an OpenAPI description at /api/openapi.json. Drizzle stores songs an
 
 Choose **Record** and then Play to store the microphone locally. Pause and choose **Save & review**, or open History directly. Finishing the piece, restarting, switching parts or completing a loop also saves the current take. Closing a tab with an unfinished take can lose it. Record stays armed across takes until toggled off, mic disconnection or leaving practice.
 
+In **Scoring → Recordings**, use **All parts** to play your four voices together. Record each part of the same score revision from the same starting beat at a steady, matching tempo. Pauses are fine. Takes with skips or tempo changes are excluded. The mix uses the longest passage covered by all four parts in this browser and the selected period, choosing the newest qualifying take for each part. Expand **Recordings in this mix** to see which takes are playing.
+
 The browser stores mono PCM in a separate IndexedDB database per singer at this origin. Use separate browser profiles on shared devices because anyone with direct access to browser storage can inspect local audio. Changing browser profiles, hostnames or ports will not carry recordings across. Clearing browser storage can remove them. The trash button in a review removes local audio while retaining the score. The server receives signed pitch errors and timing segments, never voice audio. Earlier summary-only sessions cannot be reconstructed.
 
 The pitch detector checks isolated octave jumps against adjacent readings on the same note. A single octave glitch that immediately returns to the previous pitch is skipped. Sustained octave changes still count. The tuner and review line lightly smooth small fluctuations for display only.

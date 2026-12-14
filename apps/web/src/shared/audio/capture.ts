@@ -67,12 +67,7 @@ export class Recording {
   }
 }
 
-export async function voice(
-  singer: string,
-  id: number,
-  action: "load" | "delete" | "save",
-  clip?: Clip,
-) {
+async function withVoices<T>(singer: string, run: (db: IDBDatabase) => Promise<T>) {
   const db = await new Promise<IDBDatabase>((resolve, reject) => {
     const req = indexedDB.open("utantill-recordings-" + singer, 1);
     req.onupgradeneeded = () => req.result.createObjectStore("voices");
@@ -80,7 +75,28 @@ export async function voice(
     req.onsuccess = () => resolve(req.result);
   });
   try {
-    return await new Promise<Clip | undefined>((resolve, reject) => {
+    return await run(db);
+  } finally {
+    db.close();
+  }
+}
+
+export function localVoiceIds(singer: string) {
+  return withVoices(singer, (db) => new Promise<Set<IDBValidKey>>((resolve, reject) => {
+    const request = db.transaction("voices").objectStore("voices").getAllKeys();
+    request.onsuccess = () => resolve(new Set(request.result));
+    request.onerror = () => reject(request.error);
+  }));
+}
+
+export function voice(
+  singer: string,
+  id: number,
+  action: "load" | "delete" | "save",
+  clip?: Clip,
+) {
+  return withVoices(singer, (db) =>
+    new Promise<Clip | undefined>((resolve, reject) => {
       const tx = db.transaction(
         "voices",
         action === "load" ? "readonly" : "readwrite",
@@ -94,8 +110,13 @@ export async function voice(
             : store.get(id);
       tx.oncomplete = () => resolve(action === "load" ? req.result : undefined);
       tx.onabort = () => reject(tx.error);
-    });
-  } finally {
-    db.close();
-  }
+    }),
+  );
+}
+
+export function audioBuffer(ctx: AudioContext, clip: Clip) {
+  const buffer = ctx.createBuffer(1, clip.samples.length, clip.rate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = clip.samples[i] / 32768;
+  return buffer;
 }

@@ -5,7 +5,7 @@ import { useState, useEffect, useMemo, useRef } from "react";
 import { ArrowLeft, Play, Pause, Trash2 } from "lucide-react";
 import { PitchRoll, pitchColor as color } from "./PitchRoll";
 import { Button } from "../../shared/ui/button";
-import { voice, type Clip } from "../../shared/audio/capture";
+import { audioBuffer, voice, type Clip } from "../../shared/audio/capture";
 import { parts, notes, frequency, tuned } from "@utantill/core/music";
 import {
   pitchRoll,
@@ -26,13 +26,6 @@ export type Session = Omit<Result, "take"> & {
   id: number;
   played: string;
 };
-
-function audioBuffer(ctx: AudioContext, clip: Clip) {
-  const buffer = ctx.createBuffer(1, clip.samples.length, clip.rate);
-  const data = buffer.getChannelData(0);
-  for (let i = 0; i < data.length; i++) data[i] = clip.samples[i] / 32768;
-  return buffer;
-}
 
 export function Review({
   session,
