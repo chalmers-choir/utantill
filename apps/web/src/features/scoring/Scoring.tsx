@@ -1,3 +1,4 @@
+import { recordingNotice } from "../../shared/recordingNotice";
 import {MixPlayer} from "./MixPlayer"
 import {time} from "../../shared/time";
 import {useEffect,useMemo,useState} from "react"
@@ -115,6 +116,7 @@ export function Scoring({url,waitForSave}:{url:string;waitForSave:()=>Promise<vo
         {periods.map(([value,name])=><button key={value} disabled={!!loading} aria-pressed={range===value} onClick={()=>{period(value);show(20)}}>{name}</button>)}
       </div>
     </div>
+    <p className="recordingNotice">{recordingNotice}</p>
     {error && <p role="alert" className="problem">{error}</p>}
     {!data?!error&&<p>Loading scores…</p>:!rows.length?
       <section className="paper"><div className="empty">

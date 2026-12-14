@@ -1,3 +1,4 @@
+import { recordingNotice } from "../../shared/recordingNotice";
 import { Link } from "@tanstack/react-router";
 import { MicOff, Mic, Maximize, Minimize, AudioLines, Target } from "lucide-react";
 import { Button } from "../../shared/ui/button";
@@ -24,7 +25,8 @@ function RecordingControls() {
         className={"mic recordButton " + (practice.armed ? "armed" : "")}
         disabled={practice.pending}
         aria-pressed={practice.armed}
-        title="Record microphone during playback in this browser"
+        title={recordingNotice}
+        aria-describedby={practice.armed ? "recording-notice" : undefined}
         onClick={() => void practice.arm()}
       >
         <i />

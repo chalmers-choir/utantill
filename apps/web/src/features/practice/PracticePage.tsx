@@ -1,3 +1,4 @@
+import { recordingNotice } from "../../shared/recordingNotice";
 import { preference } from "../../app/auth";
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { useSearch, Link } from "@tanstack/react-router";
@@ -84,6 +85,9 @@ export function PracticePage() {
       {!focus && <Title />}
       <section className="player">
         <Feedback focus={focus} toggle={() => setFocus(!focus)} />
+        {practice.armed && (
+          <p className="recordingNotice" id="recording-notice">{recordingNotice}</p>
+        )}
         {practice.error && (
           <div className="error" role="alert">
             {practice.error}
