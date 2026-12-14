@@ -1,3 +1,4 @@
+import { preference } from "../../app/auth";
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { useSearch, Link } from "@tanstack/react-router";
 import { X } from "lucide-react";
@@ -18,7 +19,7 @@ export function PracticePage() {
     part?: string;
     bar?: number;
   };
-  const saved = useMemo(() => song || localStorage.utantillSong, [song]);
+  const saved = useMemo(() => song || localStorage[preference("song")], [song]);
   const key = saved && saved !== "ode-to-joy" ? saved : "";
   const [loaded, ready] = useState<string>();
   const [error, fail] = useState("");
@@ -44,7 +45,7 @@ export function PracticePage() {
             practice.seek(practice.first);
           }
         }
-        localStorage.utantillSong = data.id;
+        localStorage[preference("song")] = data.id;
         ready(key);
       })
       .catch((err) => {

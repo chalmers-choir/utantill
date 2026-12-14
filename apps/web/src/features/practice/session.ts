@@ -1,13 +1,13 @@
 import { voice } from "../../shared/audio/capture";
 import { Practice } from "./engine";
+import { singer } from "../../app/auth";
 
-const singer = (localStorage.utantillId ??= crypto.randomUUID());
-export const url = "/api/practice/" + singer;
+export const practiceUrl = () => "/api/practice/" + singer;
 let saving = Promise.resolve();
 export const practice = new Practice((data, clip) => {
   saving = saving
     .then(async () => {
-      const response = await fetch(url, {
+      const response = await fetch(practiceUrl(), {
         method: "POST",
         body: JSON.stringify(data),
         headers: { "Content-Type": "application/json" },
@@ -16,7 +16,7 @@ export const practice = new Practice((data, clip) => {
       const { id } = await response.json();
       if (clip) {
         try {
-          await voice(id, "save", clip);
+          await voice(singer!, id, "save", clip);
         } catch {
           practice.error =
             "Score saved, but the recording could not be stored. Check browser storage space.";
@@ -27,5 +27,5 @@ export const practice = new Practice((data, clip) => {
       practice.error = "Could not save this session. Check your connection.";
     });
 });
-practice.offset = Number(localStorage.utantillDelay ?? 100);
+
 export const waitForSave = () => saving;

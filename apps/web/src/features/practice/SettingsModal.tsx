@@ -1,3 +1,4 @@
+import { preference } from "../../app/auth";
 import { SoundCheck } from "./SoundCheck";
 import { Dialog } from "radix-ui";
 import { Settings, X } from "lucide-react";
@@ -51,7 +52,7 @@ export function SettingsModal() {
             value={practice.offset}
             set={(v) => {
               practice.offset = v;
-              localStorage.utantillDelay = String(v);
+              localStorage[preference("delay")] = String(v);
             }}
           />
           <DelayTest engine={practice} />

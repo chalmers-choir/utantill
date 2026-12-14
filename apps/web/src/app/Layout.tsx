@@ -36,6 +36,9 @@ export function Layout() {
   return (
     <div onClick={update} onChange={update}>
       <Header />
+      {new URLSearchParams(location.search).get("login") === "failed" && (
+        <p role="alert" className="wrap problem">Couldn’t sign in with CSK Hub. Please try again.</p>
+      )}
       <Version.Provider value={version}>
         <Outlet />
       </Version.Provider>

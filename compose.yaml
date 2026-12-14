@@ -20,7 +20,10 @@ services:
     restart: unless-stopped
     environment:
       DATABASE_URL: postgres://utantill:${POSTGRES_PASSWORD}@db:5432/utantill
-      ADMIN_TOKEN: ${ADMIN_TOKEN:?Set ADMIN_TOKEN in .env}
+      UTANTILL_ORIGIN: ${UTANTILL_ORIGIN:-}
+      UTANTILL_HUB_ISSUER: ${UTANTILL_HUB_ISSUER:-}
+      UTANTILL_HUB_CLIENT_ID: ${UTANTILL_HUB_CLIENT_ID:-}
+      UTANTILL_HUB_CLIENT_SECRET: ${UTANTILL_HUB_CLIENT_SECRET:-}
     depends_on:
       db:
         condition: service_healthy

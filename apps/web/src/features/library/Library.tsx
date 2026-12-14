@@ -4,6 +4,7 @@ import { Music2, Pencil, Plus } from "lucide-react";
 import { Button } from "../../shared/ui/button";
 import { Summary, SongInfo, PracticeLink } from "./SongInfo";
 import { request } from "./client";
+import { singer } from "../../app/auth";
 
 export function Library() {
   const [list, setList] = useState<Summary[]>();
@@ -21,12 +22,14 @@ export function Library() {
     <main className="wrap catalog">
       <div className="row heading">
         <h1>Song library</h1>
-        <Button asChild>
-          <Link to="/library/import">
-            <Plus />
-            Import song
-          </Link>
-        </Button>
+        {singer && (
+          <Button asChild>
+            <Link to="/library/import">
+              <Plus />
+              Import song
+            </Link>
+          </Button>
+        )}
       </div>
       <div className="row searchLine">
         <p>{list && list.length + " " + (list.length === 1 ? "song" : "songs")}</p>
@@ -50,12 +53,14 @@ export function Library() {
                     </div>
                     <SongInfo song={s} />
                     <div className="actions">
-                      <Button variant="outline" asChild>
-                        <Link to="/library/$id" params={{ id: s.id }}>
-                          <Pencil />
-                          Edit
-                        </Link>
-                      </Button>
+                      {singer && (
+                        <Button variant="outline" asChild>
+                          <Link to="/library/$id" params={{ id: s.id }}>
+                            <Pencil />
+                            Edit
+                          </Link>
+                        </Button>
+                      )}
                       <PracticeLink song={s} />
                     </div>
                   </div>

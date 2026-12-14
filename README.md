@@ -11,6 +11,8 @@ bun run dev
 
 Open http://127.0.0.1:5173. Vite forwards /api to Hono on port 4174. Development starts PostgreSQL 17 on 127.0.0.1:55432 with its own persistent volume. It ignores deployment database credentials. Stop the app with Ctrl+C and stop PostgreSQL with `bun run db:down`. To serve the production build locally, run `bun run build` followed by `bun run start` and open http://127.0.0.1:4174.
 
+Use **Dev login** to choose Local Alice or Local Bob. Both can edit the shared library, record and score. Sign out to switch accounts or check guest playback. Only the loopback entry point used by `bun run dev` and `bun run start` enables these fake accounts. It uses the fixed development database and a fresh session key on each server start.
+
 - `bun test` runs the timing, pitch, scoring and import tests.
 - `bun run test:integration` starts local PostgreSQL and tests the API in a disposable schema.
 - `bun run build` type-checks all workspaces and tests, then builds both apps.
@@ -24,23 +26,35 @@ Open http://127.0.0.1:5173. Vite forwards /api to Hono on port 4174. Development
 
 ### Previous local databases
 
-The old PGlite directory `.data` stays on disk. For a one-time import, stop the old server, back up that directory and run `sh scripts/import-legacy.sh` from the root with Node 22 installed. This reads a temporary copy, installs the legacy reader in that temporary directory, and imports songs and sessions into fresh development PostgreSQL. It refuses to replace imported songs, edited demo data or existing sessions. Keep the same browser origin to retain access to recordings.
+The old PGlite directory `.data` stays on disk. For a one-time import, stop the old server, back up that directory and run `sh scripts/import-legacy.sh` from the root with Node 22 installed. This reads a temporary copy, installs the legacy reader in that temporary directory, and imports songs and sessions into fresh development PostgreSQL. It refuses to replace imported songs, edited demo data or existing sessions. Imported anonymous histories remain unassigned.
 
 ## Deployment
 
+### CSK Hub sign-in
+
+Guests can browse and play songs, choose parts, mix voices and loop measures. Every signed-in user can import and edit shared songs, download source archives and use the microphone. Each singer can only access their own scores and takes.
+
+Register a Hub Login Client with the `openid` scope, client secret basic authentication and callback `https://utantill.vercel.app/api/auth/callback`. No claim group is needed. Set these server-side variables together for each deployment.
+
+- `UTANTILL_ORIGIN` is the public app origin, e.g. `https://utantill.vercel.app`. Register the matching origin plus `/api/auth/callback` in Hub.
+- `UTANTILL_HUB_ISSUER` is `https://csk-hub.vercel.app/api/auth`.
+- `UTANTILL_HUB_CLIENT_ID` and `UTANTILL_HUB_CLIENT_SECRET` come from Hub.
+
+Without Hub configuration, deployed apps allow guest playback only. Sessions last 12 hours. Signing out clears the Utantill session. Rotating the client secret invalidates existing sessions.
+
 ### Docker Compose
 
-Copy `.env.example` to `.env`. Use separate outputs of `openssl rand -hex 32` for POSTGRES_PASSWORD and ADMIN_TOKEN. Use hex so the password works in the connection URL. Run `docker compose up --build -d --wait`. The app listens on 127.0.0.1:4174 by default. Set APP_PORT to change the host port. Put an HTTPS proxy in front for remote microphone access. The app initializes PostgreSQL on startup. Back up the postgres volume and avoid `docker compose down -v` when keeping data.
+Copy `.env.example` to `.env`. Use `openssl rand -hex 32` for POSTGRES_PASSWORD. Use hex so the password works in the connection URL. Run `docker compose up --build -d --wait`. The app listens on 127.0.0.1:4174 by default. Set APP_PORT to change the host port. Put an HTTPS proxy in front for remote microphone access. The app initializes PostgreSQL on startup. Back up the postgres volume and avoid `docker compose down -v` when keeping data.
 
 ### Vercel
 
-Import the repository root as a single project. The root vercel.json builds both apps with Bun, serves Vite assets and routes API requests to the Node function in api/index.mjs. Set DATABASE_URL to a pooled PostgreSQL connection and ADMIN_TOKEN to a strong random value. Use separate databases and tokens for preview and production. Before the first deployment and on schema changes, run `bun run db:migrate` with DATABASE_URL set to the target database. This idempotent command creates tables, seeds the example in an empty library and backfills older imports. The function does not run migrations.
+Import the repository root as a single project. The root vercel.json builds both apps with Bun, serves Vite assets and routes API requests to the Node function in api/index.mjs. Set DATABASE_URL to a pooled PostgreSQL connection and configure CSK Hub as above. Use separate databases and clients for preview and production. Before the first deployment and on schema changes, run `bun run db:migrate` with DATABASE_URL set to the target database. This idempotent command creates tables, seeds the example in an empty library and backfills older imports. The function does not run migrations.
 
 Check /api/health and /api/songs after deploying. [Vercel function limits](https://vercel.com/docs/functions/limitations) apply to uploads and downloads. The default 4.5 MB request limit includes multipart overhead. Use Compose for larger archives.
 
 ## Rehearsal
 
-Choose your part, put on headphones, enable the microphone and press Play. The four-beat count-in plays your starting pitch over the first two clicks, even if your part is muted in the mixer. The final two clicks leave room to breathe. Use the mixer to learn your part in isolation and then practise with the remaining voices. Click a note or use the timeline to seek. Scroll the mouse wheel, swipe horizontally or drag the score and review roll to move the playback scrubber. Restart clears the score. Settings include timing compensation for delayed headphone audio. Microphone access requires localhost or HTTPS and a host browser that grants capture permission.
+Choose your part, put on headphones, enable the microphone and press Play. The count-in lasts one full measure in the starting time signature, including at a loop start. For example, 3/4 gives three quarter-note clicks and 6/8 gives six eighth-note clicks. Your starting pitch sounds on the first click even if your part is muted in the mixer. Use the mixer to learn your part in isolation and then practise with the remaining voices. Click a note or use the timeline to seek. Scroll the mouse wheel, swipe horizontally or drag the score and review roll to move the playback scrubber. Restart clears the score. Settings include timing compensation for delayed headphone audio. Microphone access requires localhost or HTTPS and a host browser that grants capture permission.
 
 The demo uses a custom SATB setting of Beethoven’s Ode to Joy with the first verse of Henry van Dyke’s Joyful, Joyful, We Adore Thee. The score, synthesizer, and pitch detector share one timeline.
 
@@ -53,8 +67,6 @@ Use four single-note vocal lines with a fixed tempo (40–160 quarter notes per 
 Optional MIDI files are compared with the combined score or individual lines. At least 95% of notes must agree in pitch, start (within 0.08 quarter notes) and duration (within 25% or 0.1 quarter notes). Explicit tempo events must agree within 1 BPM. Audio duration is compared with score length with a tolerance of 2% or one second. PDF metadata provides a title check. Partial and unknown matches require acknowledgement. Remove or fix mismatches before import. Optional assets are archived for reference. Practice playback always uses the synthesized score.
 
 Choose **Edit** to change title, composer, tempo or individual note offsets from −100 to +100 cents. Presets are rounded deviations from equal temperament relative to an unadjusted chord root. Audition a note or chord, then save. Changes apply to cue, synthesis, pitch scoring and review. Each new take includes its own part and tuning snapshot. Existing reviews retain their original targets.
-
-The local demo permits editing by default. Set ADMIN_TOKEN before launch to require a bearer token for imports and edits. This does not restrict reads. Use access controls and HTTPS before sharing a deployment.
 
 ### Batch import
 
@@ -69,13 +81,13 @@ The script checks every file before writing and inserts the batch in one transac
 
 ## Data
 
-Hono serves an OpenAPI description at /api/openapi.json. Drizzle stores songs and practice sessions in PostgreSQL. A random browser identifier provides separate histories for the demo. This identifier does not authenticate users.
+Hono serves an OpenAPI description at /api/openapi.json. Drizzle stores songs and practice sessions in PostgreSQL. The server checks ownership using the verified Hub issuer and subject. Old anonymous scores and audio remain stored separately and cannot be claimed by signing in.
 
 ## Recording and intonation
 
 Choose **Record** and then Play to store the microphone locally. Pause and choose **Save & review**, or open History directly. Finishing the piece, restarting, switching parts or completing a loop also saves the current take. Closing a tab with an unfinished take can lose it. Record stays armed across takes until toggled off, mic disconnection or leaving practice.
 
-The browser stores mono PCM in IndexedDB at this origin. Changing browser profiles, hostnames or ports will not carry recordings across. Clearing browser storage can remove them. The trash button in a review removes local audio while retaining the score. The server receives signed pitch errors and timing segments, never voice audio. Earlier summary-only sessions cannot be reconstructed.
+The browser stores mono PCM in a separate IndexedDB database per singer at this origin. Use separate browser profiles on shared devices because anyone with direct access to browser storage can inspect local audio. Changing browser profiles, hostnames or ports will not carry recordings across. Clearing browser storage can remove them. The trash button in a review removes local audio while retaining the score. The server receives signed pitch errors and timing segments, never voice audio. Earlier summary-only sessions cannot be reconstructed.
 
 The pitch detector checks isolated octave jumps against adjacent readings on the same note. A single octave glitch that immediately returns to the previous pitch is skipped. Sustained octave changes still count. The tuner and review line lightly smooth small fluctuations for display only.
 
@@ -83,6 +95,6 @@ The piano roll shows orange target bars and your detected pitch on a shared chro
 
 ## Delay test
 
-Pause playback. Open **Practice settings → Sing on the beat** and start the test while wearing headphones. Listen to four bars of four clicks at 75 BPM. Sing four short “da” syllables on the next four clicks. Follow the sound and leave a gap after each syllable. The app checks for at least three consistent voiced attacks and suggests their median timing offset. The estimate assumes you sing on the beat, so your own timing affects it. Choose **Use** to save it for this browser. The mic samples used by the test stay in memory only during calibration.
+Pause playback. Open **Practice settings → Sing on the beat** and start the test while wearing headphones. Listen to one bar of four clicks at 75 BPM. Sing four short “da” syllables on the next four clicks. Follow the sound and leave a gap after each syllable. The app checks for at least three consistent voiced attacks and suggests their median timing offset. The estimate assumes you sing on the beat, so your own timing affects it. Choose **Use** to save it for this browser. The mic samples used by the test stay in memory only during calibration.
 
 For a separate acoustic measurement, select **Earpiece test**. Take off the headphones, hold one earpiece next to the active mic and choose Test delay. The app correlates three short sweeps with the input. It accepts results within 15 ms of one another and offers the median as a saved setting. The 0–600 ms estimate includes playback and capture latency. Retest after changing devices or audio routing. If isolation or processing suppresses the sweeps, use the manual adjustment.

@@ -48,12 +48,7 @@ export function compareTitles(a: { title: string }, b: { title: string }) {
   return number(a.title) - number(b.title) || titles.compare(a.title, b.title);
 }
 
-export function registerSongs(api: OpenAPIHono, db: Database, token?: string) {
-  api.use("/api/songs/*", async (c, next) => {
-    if (token && c.req.method !== "GET" && c.req.header("Authorization") !== "Bearer " + token)
-      return c.json({ message: "An admin token is required." }, 401);
-    await next();
-  });
+export function registerSongs(api: OpenAPIHono, db: Database) {
   api.use("/api/songs/import", bodyLimit({ maxSize: 65 * 1024 * 1024 }));
   api.openapi(
     createRoute({

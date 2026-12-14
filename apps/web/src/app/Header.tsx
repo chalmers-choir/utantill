@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
-import { Headphones } from "lucide-react";
+import { auth, singer } from "./auth";
+import { Headphones, LogOut, LogIn } from "lucide-react";
 import { SettingsModal } from "../features/practice/SettingsModal";
 
 export function Header() {
@@ -15,13 +16,50 @@ export function Header() {
             Practice
           </Link>
           <Link to="/library">Library</Link>
-          <Link to="/scoring">Scoring</Link>
+          {singer && <Link to="/scoring">Scoring</Link>}
         </nav>
         <div className="tip">
           <Headphones size={17} />
           Headphones recommended
         </div>
-        <SettingsModal />
+        {singer ? (
+          <>
+            <SettingsModal />
+            <form action="/api/auth/logout" method="post">
+              <button className="account" aria-label="Sign out" title="Sign out">
+                <LogOut size={17} />
+                <span>Sign out</span>
+              </button>
+            </form>
+          </>
+        ) : auth.local ? (
+          <details className="devLogin">
+            <summary className="account" aria-label="Dev login">
+              <LogIn size={17} />
+              <span>Dev login</span>
+            </summary>
+            <form action="/api/auth/dev/sign-in" method="post">
+              <button name="singer" value="alice">
+                Local Alice
+              </button>
+              <button name="singer" value="bob">
+                Local Bob
+              </button>
+            </form>
+          </details>
+        ) : (
+          auth.enabled && (
+            <a
+              className="account"
+              href="/api/auth/login"
+              aria-label="Sign in with CSK Hub"
+              title="Sign in with CSK Hub"
+            >
+              <LogIn size={17} />
+              <span>Sign in with CSK Hub</span>
+            </a>
+          )
+        )}
       </div>
     </header>
   );

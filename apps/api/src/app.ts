@@ -1,11 +1,17 @@
-import { OpenAPIHono } from "@hono/zod-openapi";
+import { createHubSignIn, readHubConfig } from "./auth/hub";
+import { createAuthenticatedApp, type SignIn } from "./auth/routes";
 import type { Database } from "./db/connection";
 import { registerSongs } from "./features/library/routes";
 import { registerPractice } from "./features/practice/routes";
 
-export function createApp(db: Database, adminToken?: string) {
-  const app = new OpenAPIHono();
-  registerSongs(app, db, adminToken);
+function configuredHub() {
+  const settings = readHubConfig(process.env);
+  return settings && createHubSignIn(settings);
+}
+
+export function createApp(db: Database, hub: SignIn | undefined = configuredHub()) {
+  const app = createAuthenticatedApp(hub);
+  registerSongs(app, db);
   registerPractice(app, db);
   app.doc("/api/openapi.json", {
     openapi: "3.1.0",
@@ -17,10 +23,4 @@ export function createApp(db: Database, adminToken?: string) {
   });
   app.all("/api/*", (c) => c.json({ message: "Not found" }, 404));
   return app;
-}
-
-export function adminToken() {
-  const token = process.env.ADMIN_TOKEN;
-  if (!token?.trim()) throw new Error("ADMIN_TOKEN is required");
-  return token;
 }

@@ -4,7 +4,7 @@ import { copyBlock, listen, prepare } from "../../shared/audio/capture";
 // 800 ms leaves room for the full 0–600 ms calibration range without
 // assigning an early syllable to the previous click.
 export const beatSeconds = 0.8;
-const count = 16;
+export const countInBeats = 4;
 const median = (values: number[]) => {
   const sorted = values.slice().sort((a, b) => a - b);
   const i = Math.floor(sorted.length / 2);
@@ -95,18 +95,19 @@ export async function singTest(
   signal.throwIfAborted();
   const rate = ctx.sampleRate;
   const start = ctx.currentTime + 0.3;
-  const first = start + count * beatSeconds;
-  // Keep only the final count-in bar for measuring room noise.
-  const origin = Math.round((first - 4 * beatSeconds) * rate);
-  const samples = new Float32Array(Math.ceil(8.5 * beatSeconds * rate));
+  const first = start + countInBeats * beatSeconds;
+  const totalBeats = countInBeats + 4;
+  // Use the count-in to measure room noise before the first syllable.
+  const origin = Math.round(start * rate);
+  const samples = new Float32Array(Math.ceil((totalBeats + 0.5) * beatSeconds * rate));
   const stop = listen(ctx, input, (block) => copyBlock(block, origin, samples));
-  const clicks = Array.from({ length: count + 4 }, (_, i) => {
+  const clicks = Array.from({ length: totalBeats }, (_, i) => {
     const t = start + i * beatSeconds;
     const osc = ctx.createOscillator(),
       vol = ctx.createGain();
     osc.frequency.value = i % 4 ? 1320 : 1760;
     vol.gain.setValueAtTime(0, t);
-    vol.gain.linearRampToValueAtTime(i < count ? 0.13 : 0.08, t + 0.002);
+    vol.gain.linearRampToValueAtTime(i < countInBeats ? 0.13 : 0.08, t + 0.002);
     vol.gain.exponentialRampToValueAtTime(0.0001, t + 0.04);
     osc.connect(vol).connect(ctx.destination);
     osc.start(t);
@@ -119,7 +120,7 @@ export async function singTest(
       let last = -1;
       timer = window.setInterval(() => {
         const beat = Math.floor((ctx.currentTime - start) / beatSeconds);
-        if (beat !== last && beat >= 0 && beat < count + 4) {
+        if (beat !== last && beat >= 0 && beat < totalBeats) {
           last = beat;
           onBeat(beat);
         }

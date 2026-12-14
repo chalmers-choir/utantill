@@ -40,7 +40,7 @@ export function registerPractice(api: OpenAPIHono, db: Database) {
     accuracy: z.number().int().min(0).max(100).nullable(),
   });
   const path = "/api/practice/{singer}";
-  const params = z.object({ singer: z.uuid() });
+  const params = z.object({ singer: z.string().regex(/^[a-f0-9]{64}$/) });
   const recorded = (singer: string) =>
     and(eq(sessions.singer, singer), sql`${sessions.take}->'recorded' = 'true'::jsonb`);
   api.openapi(

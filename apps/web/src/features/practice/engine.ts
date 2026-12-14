@@ -153,10 +153,16 @@ export class Practice {
   get position() {
     return Math.max(this.startBeat, this.beat);
   }
+  private get countInTiming() {
+    const [beats, denominator] =
+      this.song.meters?.[barAt(this.song, this.startBeat)] ?? this.song.meter;
+    // The playback clock uses quarter notes, even for half- and eighth-note meters.
+    const unit = 4 / denominator;
+    return { unit, length: beats * unit };
+  }
   get count() {
-    return this.running
-      ? Math.min(4, Math.max(0, Math.ceil(this.startBeat - this.beat)))
-      : 0;
+    if (!this.running || this.beat >= this.startBeat) return 0;
+    return Math.ceil((this.startBeat - this.beat) / this.countInTiming.unit);
   }
   get score() {
     return accuracy(this.total);
@@ -219,51 +225,48 @@ export class Practice {
       const b = this.scheduled,
         at = this.origin + (b - this.startBeat) * step;
       if (at > ctx.currentTime + 0.16) break;
-      // Keep the count-in in quarter notes. Restart the click at each
-      // downbeat, including after pickups and odd eighth-note measures.
-      let next: number;
       if (b < this.startBeat) {
-        const lead = this.startBeat - b;
-        this.tone(4, lead === 4 ? 1450 : 950, at, 0.062);
-        next = Math.min(this.startBeat, b + 1);
-      } else {
-        const bar = barAt(this.song, b);
-        const start = this.song.boundaries[bar];
-        const offset = b - start;
-        if (this.click && Math.abs(offset - Math.round(offset)) < 1e-7)
-          this.tone(4, offset < 1e-7 ? 1450 : 950, at, 0.062);
-        next = Math.min(this.song.boundaries[bar + 1], start + Math.floor(offset + 1e-7) + 1);
+        const { unit, length } = this.countInTiming;
+        const first = b === this.startBeat - length;
+        this.tone(4, first ? 1450 : 950, at, 0.062);
+        if (first) {
+          // Leave room to breathe even in short measures.
+          const cue = this.track[noteIndex(this.track, this.startBeat)];
+          if (cue && cue.start < this.last)
+            this.tone(5, frequency(tuned(cue)), at, Math.min(2 * unit, length / 2) * step);
+        }
+        this.scheduled = b + unit >= this.startBeat - 1e-7 ? this.startBeat : b + unit;
+        continue;
       }
-      if (b === this.startBeat - 4) {
-        // The cue follows master volume even when practising with the part muted.
-        const cue = this.track[noteIndex(this.track, this.startBeat)];
-        if (cue && cue.start < this.last)
-          this.tone(5, frequency(tuned(cue)), at, 2 * step);
-      }
-      if (b >= this.startBeat) {
-        const scheduleTrack = (track: Song["tracks"][number], channel: number) => {
-          let index = noteIndex(track, b);
-          const n = track[index];
-          if (!n) return;
-          if (n.start <= b + 1e-7) {
-            if (b === this.startBeat || Math.abs(b - n.start) < 1e-7) {
-              const length = Math.min(this.last, n.start + n.duration) - b;
-              this.tone(channel, frequency(tuned(n)), at, length * step * 0.94);
-              for (const extra of n.extra ?? [])
-                this.tone(
-                  channel,
-                  frequency(extra.midi),
-                  at,
-                  length * step * 0.94,
-                );
-            }
-            index++;
+      const bar = barAt(this.song, b);
+      const start = this.song.boundaries[bar];
+      const offset = b - start;
+      if (this.click && Math.abs(offset - Math.round(offset)) < 1e-7)
+        this.tone(4, offset < 1e-7 ? 1450 : 950, at, 0.062);
+      let next = Math.min(this.song.boundaries[bar + 1], start + Math.floor(offset + 1e-7) + 1);
+
+      const scheduleTrack = (track: Song["tracks"][number], channel: number) => {
+        let index = noteIndex(track, b);
+        const n = track[index];
+        if (!n) return;
+        if (n.start <= b + 1e-7) {
+          if (b === this.startBeat || Math.abs(b - n.start) < 1e-7) {
+            const length = Math.min(this.last, n.start + n.duration) - b;
+            this.tone(channel, frequency(tuned(n)), at, length * step * 0.94);
+            for (const extra of n.extra ?? [])
+              this.tone(
+                channel,
+                frequency(extra.midi),
+                at,
+                length * step * 0.94,
+              );
           }
-          if (track[index]) next = Math.min(next, track[index].start);
-        };
-        this.song.tracks.forEach(scheduleTrack);
-        for (const { notes, channel } of this.song.backing ?? []) scheduleTrack(notes, channel);
-      }
+          index++;
+        }
+        if (track[index]) next = Math.min(next, track[index].start);
+      };
+      this.song.tracks.forEach(scheduleTrack);
+      for (const { notes, channel } of this.song.backing ?? []) scheduleTrack(notes, channel);
       this.scheduled = next;
     }
   }
@@ -272,7 +275,7 @@ export class Practice {
     if (this.position >= this.last || this.position < this.first)
       this.seek(this.first);
     this.startBeat = this.position;
-    const lead = count && this.countIn ? 4 : 0;
+    const lead = count && this.countIn ? this.countInTiming.length : 0;
     this.beat = this.scheduled = this.startBeat - lead;
     this.origin = ctx.currentTime + 0.025 + (lead * 60) / this.bpm;
     this.channels = Array.from({ length: 6 }, () => {

@@ -1,3 +1,4 @@
+import { singer as accountId } from "../../app/auth";
 import {time} from "../../shared/time";
 import { output } from "../../shared/audio/output";
 import { useState, useEffect, useMemo, useRef } from "react";
@@ -66,7 +67,7 @@ export function Review({
   const [confirm, setConfirm] = useState(false);
   useEffect(() => {
     if (take.recorded)
-      void voice(session.id, "load")
+      void voice(accountId!, session.id, "load")
         .then((c) => {
           setClip(c);
           setStatus(c ? "" : "Recording unavailable in this browser.");
@@ -275,7 +276,7 @@ export function Review({
                   onClick={async () => {
                     pause();
                     try {
-                      await voice(session.id, "delete");
+                      await voice(accountId!, session.id, "delete");
                       setClip(undefined);
                       cached.current = undefined;
                       setStatus("Recording deleted.");

@@ -5,6 +5,7 @@ import "./app/style.css";
 import "./features/library/library.css";
 import { createRoot } from "react-dom/client";
 import {
+  redirect,
   createRootRoute,
   createRoute,
   createRouter,
@@ -13,6 +14,12 @@ import {
 } from "@tanstack/react-router";
 import { Layout } from "./app/Layout";
 import { PracticePage } from "./features/practice/PracticePage";
+import { practice } from "./features/practice/session";
+import { initializeAuth, preference, singer } from "./app/auth";
+
+function requireLogin() {
+  if (!singer) throw redirect({ to: "/library" });
+}
 
 const ScoringPage = lazyRouteComponent(
   () => import("./features/scoring/ScoringPage"),
@@ -29,11 +36,13 @@ const router = createRouter({
     createRoute({
       getParentRoute: () => root,
       path: "/library/import",
+      beforeLoad: requireLogin,
       component: lazyRouteComponent(() => import("./features/library/ImportSong"), "ImportSong"),
     }),
     createRoute({
       getParentRoute: () => root,
       path: "/library/$id",
+      beforeLoad: requireLogin,
       component: lazyRouteComponent(() => import("./features/library/EditSong"), "EditSong"),
     }),
     createRoute({
@@ -52,13 +61,18 @@ const router = createRouter({
     createRoute({
       getParentRoute: () => root,
       path: "/scoring",
+      beforeLoad: requireLogin,
       component: ScoringPage,
     }),
     createRoute({
       getParentRoute: () => root,
       path: "/history",
+      beforeLoad: requireLogin,
       component: ScoringPage,
     }),
   ]),
 });
-createRoot(document.getElementById("root")!).render(<RouterProvider router={router} />);
+void initializeAuth().then(() => {
+  practice.offset = Number(localStorage[preference("delay")] ?? 100);
+  createRoot(document.getElementById("root")!).render(<RouterProvider router={router} />);
+});

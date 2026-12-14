@@ -1,8 +1,9 @@
+import { preference } from "../../app/auth";
 import { useEffect, useRef, useState } from "react";
 import type { Practice } from "./engine";
 import { calibrate } from "./calibration";
 import { Button } from "../../shared/ui/button";
-import { recommend, singTest } from "./singingTest";
+import { countInBeats, recommend, singTest } from "./singingTest";
 
 export function DelayTest({ engine: e }: { engine: Practice }) {
   const [message, setMessage] = useState("");
@@ -85,19 +86,19 @@ export function DelayTest({ engine: e }: { engine: Practice }) {
       {live ? (
         <>
           <p>
-            Wear your headphones. Listen for four bars at 75 BPM. In bar five,
-            sing a short “da” on each click at any comfortable pitch. Leave gaps
-            between notes.
+            Wear your headphones. Listen to four clicks at 75 BPM. Sing a short
+            “da” on each of the next four clicks at any comfortable pitch. Leave
+            gaps between notes.
           </p>
           <div
-            className={"countGuide " + (busy && beat >= 16 ? "singNow" : "")}
+            className={"countGuide " + (busy && beat >= countInBeats ? "singNow" : "")}
           >
             <strong>
               {busy
                 ? beat < 0
                   ? "Get ready"
-                  : beat < 16
-                    ? "Listen · Bar " + (Math.floor(beat / 4) + 1) + " of 4"
+                  : beat < countInBeats
+                    ? "Listen"
                     : "Sing now"
                 : delays.length
                   ? "Your timing"
@@ -110,7 +111,7 @@ export function DelayTest({ engine: e }: { engine: Practice }) {
                     ? delays[i] === null
                       ? "—"
                       : delays[i] + " ms"
-                    : busy && beat < 16
+                    : busy && beat < countInBeats
                       ? i + 1
                       : "da"}
                 </span>
@@ -148,7 +149,7 @@ export function DelayTest({ engine: e }: { engine: Practice }) {
           <Button
             onClick={() => {
               e.offset = result;
-              localStorage.utantillDelay = String(result);
+              localStorage[preference("delay")] = String(result);
               setMessage("Saved " + result + " ms for this browser.");
               setResult(undefined);
             }}

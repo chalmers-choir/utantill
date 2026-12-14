@@ -1,0 +1,127 @@
+import { createHash } from "node:crypto";
+import { OpenAPIHono } from "@hono/zod-openapi";
+import type { Context } from "hono";
+import { deleteCookie, getSignedCookie, setSignedCookie } from "hono/cookie";
+import { hubCallbackPath, type HubSignIn, type SignInTransaction } from "./hub";
+
+const lifetime = 12 * 60 * 60;
+type Session = { singer: string; expires: number };
+
+export type SignIn =
+  | HubSignIn
+  | {
+      local: true;
+      issuer: "local";
+      origin: string;
+      cookieSecret: string;
+    };
+
+export function createAuthenticatedApp(hub?: SignIn) {
+  const app = new OpenAPIHono();
+  const local = !!hub && "local" in hub;
+  const secure = hub?.origin.startsWith("https:") ?? false;
+  const options = { httpOnly: true, secure, sameSite: "Lax", path: "/" } as const;
+  const prefix = secure ? "__Host-utantill-" : "utantill-";
+  const session = prefix + "session";
+  const login = prefix + "login";
+  // Bind signatures to the cookie purpose and client configuration.
+  const key = (name: string) => JSON.stringify([name, hub?.origin, hub?.issuer, hub?.cookieSecret]);
+
+  async function read<T extends { expires: number }>(c: Context, name: string) {
+    if (!hub) return;
+    const value = await getSignedCookie(c, key(name), name);
+    if (!value) return;
+    const data = JSON.parse(value) as T;
+    return data.expires > Date.now() ? data : undefined;
+  }
+
+  app.use("/api/*", async (c, next) => {
+    const { path, method } = c.req;
+    if (
+      method === "GET" &&
+      (/^\/api\/songs(?:\/[^/]+)?$/.test(path) ||
+        path === "/api/health" ||
+        path === "/api/openapi.json")
+    )
+      return next();
+
+    c.header("Cache-Control", "private, no-store");
+    const origin = c.req.header("Origin");
+    const vite =
+      local && (origin === "http://127.0.0.1:5173" || origin === "http://localhost:5173");
+    if (method !== "GET" && hub && origin !== hub.origin && !vite)
+      return c.json({ message: "Invalid request origin." }, 403);
+    if (path.startsWith("/api/auth/")) return next();
+
+    const user = await read<Session>(c, session);
+    if (!user) return c.json({ message: "Sign in with CSK Hub." }, 401);
+    // A stale tab must never read or save another account's takes after a switch.
+    if (path.startsWith("/api/practice/") && path.split("/")[3] !== user.singer)
+      return c.json({ message: "This history belongs to another account." }, 403);
+    return next();
+  });
+
+  app.get("/api/auth/session", async (c) => {
+    const user = await read<Session>(c, session);
+    return c.json({ enabled: !!hub, local, user: user ?? null });
+  });
+
+  async function signIn(c: Context, issuer: string, subject: string) {
+    const singer = createHash("sha256")
+      .update(JSON.stringify([issuer, subject]))
+      .digest("hex");
+    const user = { singer, expires: Date.now() + lifetime * 1000 };
+    await setSignedCookie(c, session, JSON.stringify(user), key(session), {
+      ...options,
+      maxAge: lifetime,
+    });
+    return c.redirect("/");
+  }
+
+  if (local) {
+    app.post("/api/auth/dev/sign-in", async (c) => {
+      const { singer } = await c.req.parseBody();
+      if (singer !== "alice" && singer !== "bob") return c.text("Choose a local singer.", 400);
+      return signIn(c, hub.issuer, singer);
+    });
+  }
+
+  app.get("/api/auth/login", async (c) => {
+    if (!hub || local) return c.text("CSK Hub login is not configured.", 503);
+    try {
+      const { authorization, transaction } = await hub.begin();
+      await setSignedCookie(
+        c,
+        login,
+        JSON.stringify({
+          ...transaction,
+          expires: Date.now() + 600_000,
+        }),
+        key(login),
+        { ...options, maxAge: 600 },
+      );
+      return c.redirect(authorization.href);
+    } catch {
+      return c.redirect("/?login=failed");
+    }
+  });
+
+  app.get(hubCallbackPath, async (c) => {
+    const transaction = await read<SignInTransaction & { expires: number }>(c, login);
+    deleteCookie(c, login, options);
+    if (!hub || local || !transaction) return c.redirect("/?login=failed");
+    try {
+      const subject = await hub.finish(new URL(c.req.url).search, transaction);
+      return await signIn(c, hub.issuer, subject);
+    } catch {
+      return c.redirect("/?login=failed");
+    }
+  });
+
+  app.post("/api/auth/logout", (c) => {
+    deleteCookie(c, session, options);
+    deleteCookie(c, login, options);
+    return c.redirect("/", 303);
+  });
+  return app;
+}

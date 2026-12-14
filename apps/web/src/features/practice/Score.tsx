@@ -158,12 +158,13 @@ export function Score({ engine: e }: { engine: Practice }) {
     () => layoutScore(e.song, spacing),
     [e.song, spacing],
   );
-  // Let the playhead cross the opening notes before the paper starts rolling.
+  // On portrait phones, start scrolling just past the fixed staff markings.
+  const portrait = window.matchMedia("(max-width: 720px) and (orientation: portrait)").matches;
   const cursor =
     initial +
     Math.min(
       at(pos),
-      spacing * 1.95,
+      spacing * (portrait ? 0.25 : 1.95),
       Math.max(0, width - initial - 1.65 * spacing),
     );
   const x = (beat: number) => cursor + at(beat) - at(pos);

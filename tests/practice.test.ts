@@ -183,12 +183,13 @@ test("pitch roll uses the selected part and correct visit after a seek", () => {
   assert.equal(pitchRoll(passages(take), [], 1).trace.length, 0);
 });
 
-import { recommend, singingDelays, beatSeconds } from "../apps/web/src/features/practice/singingTest";
+import { recommend, singingDelays, beatSeconds, countInBeats } from "../apps/web/src/features/practice/singingTest";
 test("singing test measures four onsets and ignores background and click bleed", () => {
   for (const rate of [44100, 48000]) {
-    const first = rate * 3;
+    const first = Math.round(rate * countInBeats * beatSeconds);
+    assert.equal(first, rate * 3.2);
     const samples = Float32Array.from(
-      { length: rate * 7 },
+      { length: Math.ceil(rate * 8.5 * beatSeconds) },
       (_, i) => 0.0005 * Math.sin(i * 0.424),
     );
     const offsets = [180, 195, 170, 185];
@@ -317,4 +318,68 @@ test("count-in cues the selected opening or loop note once, with the last two be
       assert.equal(calls.filter((c) => c[0] === 4).length, 4);
       assert.equal(calls.length, 5);
     }
+});
+
+test("count-in follows the written meter at the song or loop start, including pickups", () => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, "window");
+  Object.defineProperty(globalThis, "window", {
+    configurable: true,
+    value: { setInterval: () => 0 },
+  });
+  try {
+    for (const [beats, denominator, loop] of [
+      [3, 4, false],
+      [2, 2, false],
+      [6, 8, true],
+      [5, 8, true],
+      [1, 4, true],
+    ] as const) {
+      const e = new Practice(() => {});
+      const unit = 4 / denominator;
+      const length = beats * unit;
+      e.song = {
+        ...e.song,
+        meter: loop ? [4, 4] : [beats, denominator],
+        meters: loop ? [[4, 4], [beats, denominator]] : undefined,
+        boundaries: [0, 0.5, 0.5 + length],
+      };
+      e.loop = loop;
+      e.from = e.to = 2;
+      e.seek(e.first);
+      e.bpm = 60;
+      const clock = {
+        currentTime: 0,
+        state: "running",
+        createGain: () => ({ connect() {}, gain: { setTargetAtTime() {} } }),
+      };
+      e.context = clock as unknown as AudioContext;
+      const clicks: number[][] = [];
+      const cues: number[] = [];
+      e.tone = (channel, hz, time, duration) => {
+        if (channel === 4) clicks.push([hz, time]);
+        if (channel === 5) cues.push(duration);
+      };
+      e.toggle();
+      assert.equal(e.origin, 0.025 + length);
+      assert.equal(e.count, beats);
+      for (let i = 0; i < beats; i++) {
+        clock.currentTime = 0.025 + (i + 0.1) * unit;
+        e.tick();
+        e.schedule();
+        assert.equal(e.count, beats - i);
+        assert.equal(clicks[i][0], i === 0 ? 1450 : 950);
+        assert.ok(Math.abs(clicks[i][1] - (0.025 + i * unit)) < 1e-7);
+      }
+      clock.currentTime = e.origin;
+      e.tick();
+      e.schedule();
+      assert.equal(e.count, 0);
+      assert.equal(clicks.length, beats);
+      assert.equal(cues.length, 1);
+      assert.ok(cues[0] < length);
+    }
+  } finally {
+    if (original) Object.defineProperty(globalThis, "window", original);
+    else Reflect.deleteProperty(globalThis, "window");
+  }
 });

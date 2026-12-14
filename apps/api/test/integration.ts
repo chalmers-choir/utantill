@@ -15,32 +15,100 @@ try {
   const db = drizzle(sql);
   await initialize(db);
   await initialize(db);
-  const app = createApp(db, "test-token");
+  const origin = "https://utantill.example";
+  const app = createApp(db, {
+    origin,
+    issuer: "https://hub.example",
+    cookieSecret: randomUUID(),
+    async begin() {
+      return {
+        authorization: new URL("https://hub.example/login"),
+        transaction: { verifier: "verifier", state: "state", nonce: "nonce" },
+      };
+    },
+    async finish(search, transaction) {
+      assert.equal(transaction.state, "state");
+      return new URLSearchParams(search).get("code")!;
+    },
+  });
+  async function signIn(code: string) {
+    const start = await app.request("/api/auth/login");
+    const login = start.headers.get("set-cookie")!.split(";")[0];
+    const callback = await app.request("/api/auth/callback?code=" + code, {
+      headers: { cookie: login },
+    });
+    assert.equal(callback.headers.get("location"), "/");
+    const cookie = callback.headers
+      .getSetCookie()
+      .find((c) => c.startsWith("__Host-utantill-session="))!
+      .split(";")[0];
+    const headers = { cookie, origin };
+    const { user } = await (await app.request("/api/auth/session", { headers })).json();
+    return { headers, path: "/api/practice/" + user.singer };
+  }
+  const { headers, path } = await signIn("alice");
+  const bob = await signIn("bob");
+  assert.notEqual(bob.path, path);
+  assert.equal((await signIn("alice")).path, path);
+  assert.equal(
+    (await app.request("/api/auth/callback?code=alice")).headers.get("location"),
+    "/?login=failed",
+  );
   const songs = await app.request("/api/songs");
   assert.equal(songs.status, 200);
   assert.equal((await songs.json()).length, 1);
-  assert.equal((await app.request("/api/missing")).status, 404);
-  assert.equal((await app.request("/api/songs/import", { method: "POST" })).status, 401);
+  assert.equal((await app.request("/api/missing", { headers })).status, 404);
+  assert.equal(
+    (await app.request("/api/songs/import", { method: "POST", headers: { origin } })).status,
+    401,
+  );
   const form = new FormData();
   form.append("file", new File([await readFile("apps/web/public/example-choir.zip")], "score.zip"));
   form.append("mode", "save");
   const imported = await app.request("/api/songs/import", {
     method: "POST",
     body: form,
-    headers: { Authorization: "Bearer test-token" },
+    headers,
   });
   assert.equal(imported.status, 200);
   const { id } = await imported.json();
-  assert.equal((await app.request("/api/songs/" + id + "/archive")).status, 200);
+  assert.equal((await app.request("/api/songs/" + id + "/archive", { headers })).status, 200);
   await sql`DELETE FROM songs WHERE id = 'ode-to-joy'`;
   await initialize(db);
   const remaining = await (await app.request("/api/songs")).json();
-  assert.deepEqual(remaining.map((s: { id: string }) => s.id), [id]);
+  assert.deepEqual(
+    remaining.map((s: { id: string }) => s.id),
+    [id],
+  );
   assert.ok(!("tracks" in remaining[0]) && !("backing" in remaining[0]));
-  const path = "/api/practice/" + randomUUID();
+  assert.equal((await app.request("/api/songs/" + id)).status, 200);
+  assert.equal((await app.request("/api/songs/" + id + "/archive")).status, 401);
+  assert.equal(
+    (await app.request("/api/songs/" + id, { method: "PUT", headers: { origin } })).status,
+    401,
+  );
+  assert.equal(
+    (
+      await app.request("/api/songs/import", {
+        method: "POST",
+        headers: { ...headers, origin: "https://other.example" },
+      })
+    ).status,
+    403,
+  );
+  for (const target of [path, path + "/scoring"]) {
+    assert.equal((await app.request(target)).status, 401);
+    assert.equal((await app.request(target, { headers: bob.headers })).status, 403);
+    assert.equal(
+      (await app.request(target, { headers: { cookie: headers.cookie + "bad" } })).status,
+      401,
+    );
+  }
+  assert.equal((await app.request(path, { method: "POST", headers: bob.headers })).status, 403);
+  assert.equal((await app.request(path, { method: "POST", headers: { origin } })).status, 401);
   const saved = await app.request(path, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { ...headers, "Content-Type": "application/json" },
     body: JSON.stringify({
       part: "Soprano",
       seconds: 1,
@@ -49,7 +117,25 @@ try {
     }),
   });
   assert.equal(saved.status, 201);
-  assert.equal((await (await app.request(path + "/scoring")).json()).recordings.length, 1);
+  assert.equal(
+    (await (await app.request(path + "/scoring", { headers })).json()).recordings.length,
+    1,
+  );
+  const take = await saved.json();
+  const detail = "?id=" + take.id;
+  assert.equal((await (await app.request(path + detail, { headers })).json()).length, 1);
+  assert.deepEqual(
+    await (await app.request(bob.path + detail, { headers: bob.headers })).json(),
+    [],
+  );
+  assert.equal(
+    (await (await app.request(bob.path + "/scoring", { headers: bob.headers })).json()).recordings
+      .length,
+    0,
+  );
+  const logout = await app.request("/api/auth/logout", { method: "POST", headers });
+  assert.equal(logout.status, 303);
+  assert.match(logout.headers.get("set-cookie")!, /Max-Age=0/i);
   console.log("PostgreSQL integration checks passed");
 } finally {
   await sql`DROP SCHEMA IF EXISTS ${sql(schema)} CASCADE`;

@@ -4,10 +4,11 @@ import { Button } from "../../shared/ui/button";
 import { signed, tuning } from "@utantill/core/take";
 import { noteName } from "@utantill/core/music";
 import { practice } from "./session";
+import { singer } from "../../app/auth";
 
-export function Feedback({ focus, toggle }: { focus: boolean; toggle: () => void }) {
+function RecordingControls() {
   return (
-    <div className="feedback">
+    <>
       <Button
         disabled={practice.pending}
         onClick={() => void practice.mic()}
@@ -64,6 +65,14 @@ export function Feedback({ focus, toggle }: { focus: boolean; toggle: () => void
           Save &amp; review
         </Link>
       )}
+    </>
+  );
+}
+
+export function Feedback({ focus, toggle }: { focus: boolean; toggle: () => void }) {
+  return (
+    <div className="feedback">
+      {singer && <RecordingControls />}
       <div className="measure">
         Measure <b>{practice.measure + 1}</b> / {practice.bars}
       </div>

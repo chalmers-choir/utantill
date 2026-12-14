@@ -68,12 +68,13 @@ export class Recording {
 }
 
 export async function voice(
+  singer: string,
   id: number,
   action: "load" | "delete" | "save",
   clip?: Clip,
 ) {
   const db = await new Promise<IDBDatabase>((resolve, reject) => {
-    const req = indexedDB.open("utantill-recordings", 1);
+    const req = indexedDB.open("utantill-recordings-" + singer, 1);
     req.onupgradeneeded = () => req.result.createObjectStore("voices");
     req.onerror = () => reject(req.error);
     req.onsuccess = () => resolve(req.result);
