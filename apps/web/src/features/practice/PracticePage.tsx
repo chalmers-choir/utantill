@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { useSearch, Link } from "@tanstack/react-router";
 import { X } from "lucide-react";
 import { Score } from "./Score";
@@ -18,13 +18,20 @@ export function PracticePage() {
     part?: string;
     bar?: number;
   };
-  const key = song || localStorage.utantillSong || "ode-to-joy";
-  const [loaded, ready] = useState("");
+  const saved = useMemo(() => song || localStorage.utantillSong, [song]);
+  const key = saved && saved !== "ode-to-joy" ? saved : "";
+  const [loaded, ready] = useState<string>();
   const [error, fail] = useState("");
   useEffect(() => {
     let active = true;
     fail("");
-    request<Song>("/" + encodeURIComponent(key))
+    async function loadSong() {
+      // Old links and saved preferences can still point to the removed demo.
+      const id = key || (await request<{ id: string }[]>(""))[0]?.id;
+      if (!id) throw new Error("The song library is empty.");
+      return request<Song>("/" + encodeURIComponent(id));
+    }
+    loadSong()
       .then((data) => {
         if (!active) return;
         practice.load(data);

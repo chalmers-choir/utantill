@@ -34,7 +34,7 @@ Copy `.env.example` to `.env`. Use separate outputs of `openssl rand -hex 32` fo
 
 ### Vercel
 
-Import the repository root as a single project. The root vercel.json builds both apps with Bun, serves Vite assets and routes API requests to the Node function in api/index.mjs. Set DATABASE_URL to a pooled PostgreSQL connection and ADMIN_TOKEN to a strong random value. Use separate databases and tokens for preview and production. Before the first deployment and on schema changes, run `bun run db:migrate` with DATABASE_URL set to the target database. This idempotent command creates tables, seeds the example and backfills older imports. The function does not run migrations.
+Import the repository root as a single project. The root vercel.json builds both apps with Bun, serves Vite assets and routes API requests to the Node function in api/index.mjs. Set DATABASE_URL to a pooled PostgreSQL connection and ADMIN_TOKEN to a strong random value. Use separate databases and tokens for preview and production. Before the first deployment and on schema changes, run `bun run db:migrate` with DATABASE_URL set to the target database. This idempotent command creates tables, seeds the example in an empty library and backfills older imports. The function does not run migrations.
 
 Check /api/health and /api/songs after deploying. [Vercel function limits](https://vercel.com/docs/functions/limitations) apply to uploads and downloads. The default 4.5 MB request limit includes multipart overhead. Use Compose for larger archives.
 

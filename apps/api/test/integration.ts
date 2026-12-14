@@ -32,6 +32,11 @@ try {
   assert.equal(imported.status, 200);
   const { id } = await imported.json();
   assert.equal((await app.request("/api/songs/" + id + "/archive")).status, 200);
+  await sql`DELETE FROM songs WHERE id = 'ode-to-joy'`;
+  await initialize(db);
+  const remaining = await (await app.request("/api/songs")).json();
+  assert.deepEqual(remaining.map((s: { id: string }) => s.id), [id]);
+  assert.ok(!("tracks" in remaining[0]) && !("backing" in remaining[0]));
   const path = "/api/practice/" + randomUUID();
   const saved = await app.request(path, {
     method: "POST",
