@@ -1,15 +1,17 @@
 import { recordingNotice } from "../../shared/recordingNotice";
 import { preference } from "../../app/auth";
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useState, useLayoutEffect } from "react";
 import { useNavigate, useSearch, Link } from "@tanstack/react-router";
 import { X } from "lucide-react";
 import { Score } from "./Score";
-import { type Song } from "@utantill/core/music";
+import { useQuery } from "@tanstack/react-query";
+import { library, score } from "../../app/queries";
+import { Loading } from "../../shared/ui/Loading";
 import { Title } from "./Title";
 import { Feedback } from "./Feedback";
 import { Transport } from "./Transport";
+import { rememberPractice } from "./history";
 import { practice } from "./session";
-import { request } from "../library/client";
 
 export const Version = createContext(0);
 export function PracticePage() {
@@ -21,49 +23,30 @@ export function PracticePage() {
     bar?: number;
   };
   const navigate = useNavigate();
-  const key = useMemo(() => song || localStorage[preference("song")], [song]);
-  const [loaded, ready] = useState<{ key?: string; id: string }>();
-  const [error, fail] = useState("");
-  const isReady = loaded && (loaded.key === key || loaded.id === key);
-  useEffect(() => {
-    fail("");
-    if (isReady) return;
-    let active = true;
-    async function loadSong() {
-      // Old links and saved preferences can still point to the removed demo.
-      let id = key;
-      if (!id || id === "ode-to-joy") {
-        const songs = await request<{ id: string }[]>("");
-        id = songs.find(s => s.id === key)?.id ?? songs[0]?.id;
-      }
-      if (!id) throw new Error("The song library is empty.");
-      try{
-        return await request<Song>("/" + encodeURIComponent(id));
-      } catch(err) {
-        if(song || !key) throw err;
-        const songs=await request<{id:string}[]>("");
-        if(!songs.length || songs.some(s=>s.id===id))throw err;
-        return request<Song>("/"+encodeURIComponent(songs[0].id));
-      }
-    }
-    loadSong()
-      .then((data) => {
-        if (!active) return;
-        practice.load(data);
-        localStorage[preference("song")] = data.id;
-        ready({ key, id: data.id });
-      })
-      .catch((err) => {
-        if (active) fail(err.message);
-      });
-    return () => {
-      active = false;
-    };
-  }, [key, isReady]);
+  const key = useMemo<string>(() => song || localStorage[preference("song")] || "", [song]);
+  const list = useQuery({ ...library, enabled: !song || key === "ode-to-joy" });
+  const id =
+    (!song || key === "ode-to-joy") && list.data
+      ? (list.data.find((item) => item.id === key)?.id ?? list.data[0]?.id)
+      : key;
+  const result = useQuery({ ...score(id ?? ""), enabled: !!id });
+  const [loaded, ready] = useState<typeof result.data>();
+  const isReady = !!loaded && loaded.id === id;
+  const error =
+    !isReady &&
+    (result.error?.message ||
+      (!id && (list.error?.message || (list.data && "The song library is empty."))));
+  useLayoutEffect(() => {
+    const data = result.data;
+    if (!data || (isReady && (practice.running || practice.armed || practice.seconds))) return;
+    practice.load(data);
+    localStorage[preference("song")] = data.id;
+    ready(data);
+  }, [result.data, isReady]);
 
   useEffect(() => {
     if (!isReady) return;
-    const index = practice.parts.findIndex(name => name === part);
+    const index = practice.parts.findIndex((name) => name === part);
     if (index >= 0) practice.select(index);
     const selected = practice.parts[practice.part];
     if (song !== loaded.id || part !== selected) {
@@ -83,6 +66,11 @@ export function PracticePage() {
     practice.loop = true;
     practice.seek(practice.first);
   }, [isReady, loaded, bar]);
+
+  const playing = isReady && practice.running && !practice.count;
+  useEffect(() => {
+    if (playing) rememberPractice(practice.song.id, practice.song.title, practice.parts[practice.part]);
+  }, [playing, loaded, practice.part]);
 
   function selectPart(index: number) {
     practice.select(index);
@@ -116,14 +104,16 @@ export function PracticePage() {
         <Link to="/library">Choose another song</Link>
       </main>
     );
-  if (!isReady) return <main className="wrap catalog">Loading score…</main>;
+  if (!isReady) return <Loading>Loading score…</Loading>;
   return (
     <main className={"wrap " + (focus ? "focus" : "")}>
       {!focus && <Title selectPart={selectPart} />}
       <section className="player">
         <Feedback focus={focus} toggle={() => setFocus(!focus)} />
         {practice.armed && (
-          <p className="recordingNotice" id="recording-notice">{recordingNotice}</p>
+          <p className="recordingNotice" id="recording-notice">
+            {recordingNotice}
+          </p>
         )}
         {practice.error && (
           <div className="error" role="alert">

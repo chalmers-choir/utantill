@@ -73,6 +73,7 @@ try {
   const preview = await app.request("/api/songs/import", {method:"POST",body:form,headers});
   const draft = await preview.json();
   draft.tracks[0][0].word = "Draft";
+  draft.keyChanges = [{bar:1,key:{fifths:-1,mode:"major"}}];
   form.set("mode", "save");
   form.set("draft", JSON.stringify(draft));
   const imported = await app.request("/api/songs/import", {
@@ -84,6 +85,8 @@ try {
   const song = await imported.json();
   const { id } = song;
   assert.equal(song.tracks[0][0].word, "Draft");
+  assert.deepEqual(song.keyChanges, draft.keyChanges);
+  song.keyChanges[0].key = {fifths:2,mode:"minor"};
   song.tracks[0][0].word = "Revision";
   song.voices = ["S1","A","T","B","S2"];
   song.tracks.push(song.tracks[0]);
@@ -96,7 +99,11 @@ try {
   const loaded = await (await app.request("/api/songs/"+id)).json();
   assert.equal(loaded.tracks[4][0].word,"Revision");
   assert.deepEqual(loaded.tempos, song.tempos);
+  assert.deepEqual(loaded.keyChanges,song.keyChanges);
   song.revision = loaded.revision;
+  song.keyChanges[0].bar = song.boundaries.length - 1;
+  assert.equal((await update()).status,400);
+  song.keyChanges = [];
   song.tracks[0][0].duration = 20;
   assert.equal((await update()).status,400);
   assert.equal((await app.request("/api/songs/" + id + "/archive", { headers })).status, 200);

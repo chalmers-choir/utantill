@@ -329,7 +329,10 @@ test("count-in follows the written meter at the song or loop start, including pi
     value: { setInterval: () => 0 },
   });
   try {
-    for (const [beats, denominator, loop] of [
+    for (const [beats, denominator, loop, pickup = 0.5] of [
+      [4, 4, false, 1],
+      [4, 4, false],
+      [4, 4, false, 4],
       [3, 4, false],
       [2, 2, false],
       [6, 8, true],
@@ -343,7 +346,7 @@ test("count-in follows the written meter at the song or loop start, including pi
         ...e.song,
         meter: loop ? [4, 4] : [beats, denominator],
         meters: loop ? [[4, 4], [beats, denominator]] : undefined,
-        boundaries: [0, 0.5, 0.5 + length],
+        boundaries: [0, pickup, pickup + length],
       };
       e.loop = loop;
       e.from = e.to = 2;
@@ -362,13 +365,15 @@ test("count-in follows the written meter at the song or loop start, including pi
         if (channel === 5) cues.push(duration);
       };
       e.toggle();
-      assert.equal(e.origin, 0.025 + length);
-      assert.equal(e.count, beats);
-      for (let i = 0; i < beats; i++) {
+      const lead = loop || pickup === length ? length : length - pickup;
+      const clicksExpected = Math.ceil(lead / unit);
+      assert.equal(e.origin, 0.025 + lead);
+      assert.equal(e.count, clicksExpected);
+      for (let i = 0; i < clicksExpected; i++) {
         clock.currentTime = 0.025 + (i + 0.1) * unit;
         e.tick();
         e.schedule();
-        assert.equal(e.count, beats - i);
+        assert.equal(e.count, clicksExpected - i);
         assert.equal(clicks[i][0], i === 0 ? 1450 : 950);
         assert.ok(Math.abs(clicks[i][1] - (0.025 + i * unit)) < 1e-7);
       }
@@ -376,7 +381,7 @@ test("count-in follows the written meter at the song or loop start, including pi
       e.tick();
       e.schedule();
       assert.equal(e.count, 0);
-      assert.equal(clicks.length, beats);
+      assert.equal(clicks.length, clicksExpected);
       assert.equal(cues.length, 1);
       assert.ok(cues[0] < length);
     }
@@ -483,4 +488,19 @@ test("input changes preserve the active mic on failure and release it on success
     if (old) Object.defineProperty(navigator, "mediaDevices", old);
     else Reflect.deleteProperty(navigator, "mediaDevices");
   }
+});
+
+test("ending a recording saves once and returns Play to listening mode", () => {
+  let saves = 0;
+  const practice = new Practice(() => { saves++; });
+  practice.context = {sampleRate: 44100} as AudioContext;
+  practice.armed = true;
+  practice.seconds = 1;
+  practice.recorder.sections = [{origin:0,at:0,blocks:[{start:0,data:new Float32Array([0.1])}]}];
+  practice.toggle();
+  assert.equal(practice.completed, true);
+  assert.equal(practice.armed, false);
+  assert.equal(practice.running, false);
+  practice.finish();
+  assert.equal(saves, 1);
 });

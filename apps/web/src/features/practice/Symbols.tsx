@@ -1,3 +1,4 @@
+import { signatureSteps } from "@utantill/core/keySignature";
 import { signed } from "@utantill/core/take";
 export const bottom = [30, 30, 23, 18]; // E4, E4, E3, G2
 export const clefs = ["\ue050", "\ue050", "\ue052", "\ue062"];
@@ -169,3 +170,13 @@ export function Rest({ duration, whole }: { duration: number; whole: boolean }) 
   );
 }
 const dotted = (duration: number) => [0.1875, 0.375, 0.75, 1.5, 3, 6].includes(duration);
+
+export function Signature({ fifths, cancel = 0, bass, x }: { fifths: number; cancel?: number; bass: boolean; x: number }) {
+  return <g fontFamily="Bravura" fontSize="36">
+    {signatureSteps(fifths || cancel, bass).map((step, i) => (
+      <text key={step} x={x+i*11} y={lineY(step)}>
+        {glyphs[cancel ? "♮" : fifths < 0 ? "♭" : "♯"]}
+      </text>
+    ))}
+  </g>
+}

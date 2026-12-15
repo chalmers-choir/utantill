@@ -1,5 +1,5 @@
 import {tempoClock} from "@utantill/core/tempo";
-import {notation} from "@utantill/core/keySignature";
+import {keyAt, notation} from "@utantill/core/keySignature";
 import { output } from "../../shared/audio/output";
 import { PitchFilter } from "@utantill/core/pitchFilter";
 import { PitchDetector } from "pitchy";
@@ -25,12 +25,11 @@ export type Result = {
 };
 export class Practice {
   song = demo;
-  private spelling=notation(demo.key)
   get targetName() {
     const note = this.target;
     if (!note) return "Rest";
     const cents = this.midi === null ? 0 : (this.midi - tuned(note)) * 100;
-    return this.spelling.spell(closestPitch(note, cents).pitch).name;
+    return notation(keyAt(this.song, note.bar)).spell(closestPitch(note, cents).pitch).name;
   }
   get parts() {
     return voiceNames(this.song);
@@ -62,7 +61,6 @@ export class Practice {
     this.song = song;
     if (this.part >= this.parts.length) this.part = 0;
     this.levels = this.parts.map((_, i) => i === this.part ? 0.85 : 0.48);
-    this.spelling=notation(song.key);
     this.bpm = song.bpm;
     this.from = 1;
     this.to = Math.min(4, this.bars);
@@ -145,36 +143,35 @@ export class Practice {
       this.seconds,
     );
   }
-  // Keep mic-only practice out of a recording, including when toggled mid-song.
-  private setArmed(value:boolean){
-    const resume=this.running
-    const counting=this.count>0
-    this.finish()
-    this.reset()
-    this.armed=value
-    if(resume)this.play(counting)
-  }
+  private autoMic = false;
+  completed = false;
   get canSave(){
     return this.seconds>=0.15 && this.recorder.hasAudio
   }
-  async arm() {
+  async record() {
     if (this.preparing || this.pending) return;
-    if (this.armed) {
-      this.setArmed(false);
-      return;
-    }
-    if (!this.stream) await this.mic();
+    if (this.armed) return this.finish();
+    this.stop();
+    const song = this.song, part = this.part;
+    const automatic = !this.stream;
+    if (automatic) await this.mic();
     if (!this.stream) return;
     const input = this.stream;
     this.preparing = true;
     try {
       await prepare(this.audio());
-      if (this.stream !== input) return;
-      this.setArmed(true);
+      if (this.stream !== input || this.song !== song || this.part !== part || this.running) return;
+      this.finish();
+      this.reset();
+      this.autoMic = automatic;
+      this.armed = true;
+      this.play(this.position === this.first || this.position >= this.last);
     } catch {
-      this.error =
-        "Recording requires an AudioWorklet-capable browser on localhost or HTTPS.";
+      this.stop();
+      this.armed = this.autoMic = false;
+      this.error = "Recording requires an AudioWorklet-capable browser on localhost or HTTPS.";
     } finally {
+      if (automatic && !this.armed && this.stream === input) this.disconnect();
       this.preparing = false;
     }
   }
@@ -192,7 +189,10 @@ export class Practice {
       this.song.meters?.[barAt(this.song, this.startBeat)] ?? this.song.meter;
     // The playback clock uses quarter notes, even for half- and eighth-note meters.
     const unit = 4 / denominator;
-    return { unit, length: beats * unit };
+    const full = beats * unit;
+    const opening = this.song.boundaries[1];
+    const pickup = this.startBeat === 0 && opening < full - 1e-6 ? opening : 0;
+    return { unit, length: full - pickup };
   }
   get count() {
     if (!this.running || this.beat >= this.startBeat) return 0;
@@ -273,8 +273,10 @@ export class Practice {
         continue;
       }
       const bar = barAt(this.song, b);
-      const start = this.song.boundaries[bar];
-      const unit = 4 / (this.song.meters?.[bar] ?? this.song.meter)[1];
+      // Anchor the metronome to the next downbeat for a partial opening bar.
+      const [beats, denominator] = this.song.meters?.[bar] ?? this.song.meter;
+      const start = bar === 0 ? Math.min(0, this.song.boundaries[1] - beats * 4 / denominator) : this.song.boundaries[bar];
+      const unit = 4 / denominator;
       const offset = (b - start) / unit;
       if (this.click && Math.abs(offset - Math.round(offset)) < 1e-7)
         this.tone(this.parts.length, offset < 1e-7 ? 1450 : 950, at, 0.062);
@@ -320,6 +322,7 @@ export class Practice {
       return g;
     });
     this.mix();
+    this.completed = false;
     this.running = true;
     this.capture();
     this.schedule();
@@ -350,17 +353,23 @@ export class Practice {
     );
     setTimeout(() => old.forEach((g) => g.disconnect()), 60);
   }
-  finish() {
+  finish(keepMic = false) {
     this.stop();
+    this.armed = false;
+    if (this.autoMic && !keepMic) {
+      this.autoMic = false;
+      this.disconnect();
+    }
     const clip = this.canSave && this.context ? this.recorder.render(this.context.sampleRate,this.seconds) : undefined
     if (clip) {
+      this.completed = true;
       this.take.recorded = true;
       this.take.score = {
         title: this.song.title,
         id: this.song.id,
         revision: this.song.revision,
         track: this.track.map(n=>{
-          const {name,line}=this.spelling.spell(n)
+          const {name,line}=notation(keyAt(this.song, n.bar)).spell(n)
           return {...n,name,line}
         }),
         boundaries: this.song.boundaries,
@@ -394,6 +403,7 @@ export class Practice {
     if (resume) this.play();
   }
   reset() {
+    this.completed = false;
     this.scores = [];
     this.total = empty();
     this.cents = null;
@@ -407,6 +417,7 @@ export class Practice {
       Math.max(this.first, beat),
     );
     if (resume && this.position < this.last) this.play();
+    else if (resume && this.armed) this.finish();
   }
   restart() {
     this.finish();
@@ -414,14 +425,16 @@ export class Practice {
     this.seek(this.first);
   }
   toggle() {
-    if (this.running) this.stop();
+    if (this.pending || this.preparing) return;
+    if (this.armed) this.finish();
+    else if (this.running) this.stop();
     else {
       if (this.position >= this.last) this.restart();
       this.play(this.position === this.first);
     }
   }
   disconnect() {
-    if(this.armed)this.setArmed(false)
+    if (this.armed) this.finish();
     this.filter.flush();
     this.recorder.stop?.();
     this.micRequest++;
@@ -502,8 +515,10 @@ export class Practice {
       const endTime =
         this.origin + this.elapsed(this.last);
       if (this.beat >= this.last && ctx.currentTime >= endTime + tail) {
-        this.finish();
+        const recording = this.armed;
+        this.finish(this.loop);
         if (this.loop) {
+          this.armed = recording;
           this.reset();
           this.seek(this.first);
           this.play();

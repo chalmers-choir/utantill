@@ -1,58 +1,189 @@
 .scoring h2 {
-  font:600 20px/1.2 var(--font-serif);
-  letter-spacing:-.6px;
-  margin:18px 0 9px;
+  font: 600 20px/1.2 var(--font-serif);
+  letter-spacing: -0.6px;
+  margin: 18px 0 9px;
 }
-.scoring .searchLine {gap:10px;flex-wrap:wrap}
-.scoring .searchLine select {max-width:100%}
-.overview { display:grid; grid-template-columns:auto minmax(280px,1fr); gap:18px 7%; align-items:center}
-.overview .metrics {gap:clamp(24px,4vw,62px)}
-.overview .metrics b {font-size:26px;line-height:1.2;margin-bottom:4px}
-.overview p {grid-column:1/-1;border-top:1px solid #eeeae3;padding-top:14px}
-.distribution {font-size:14px;font-weight:600}
-.bands{display:flex;gap:2px;height:12px;border-radius:10px;overflow:hidden;margin-bottom:9px}
-.focusRow{display:grid;grid-template-columns:42px minmax(0,1fr) minmax(0,1.2fr) auto; gap:16px;align-items:center;overflow-wrap:anywhere}
-.noteBadge {font:600 21px var(--font-serif); display:grid;place-items:center; height:42px;background:color-mix(in srgb,currentColor 8%,white);border-radius:6px}
-.focusRow+.focusRow{border-top:1px solid #eeeae3;margin-top:10px;padding-top:10px}
-.focusRow p {margin-top:3px}
-.focusRow strong {font-weight:625}
-.scoring .combined{margin-top:16px;padding-block:16px}
-.combined summary {cursor:pointer;font-weight:625}
-.combined summary span{font-weight:400;font-size:14px;color:#746f68;margin-left:12px;overflow-wrap:anywhere}
-.averageChart>.row{margin:18px 0 12px;flex-wrap:wrap;gap:8px}
-.averageChart input{width:100%; margin:20px 0 6px}
-.chartHint {margin-top:14px}
-.scoring .recordings{padding-block:6px}
-.recordings .record div{overflow-wrap:anywhere;flex:1}
-.recordings .record p{margin-top:2px}
-.recordings .soundIcon {width:40px;height:40px;padding:9px;border-radius:50%;background:#fcf0e4;color:#b6451b}
-.recordings .accent{display:flex;align-items:center;justify-content:flex-end;gap:3px}
-.recordings .record span{width:12%}
-.recordings [data-slot]{margin:14px auto;display:flex}
-@media(max-width:880px){
-.overview{grid-template-columns:1fr}
-.overview .metrics{justify-content:space-between;gap:12px}
-.overview .metrics b{font-size:26px}
-.focusRow{grid-template-columns:48px 1fr auto;gap:8px 14px}
-.focusRow .advice{grid-column:2}
-.focusRow a{grid-column:3;grid-row:1/3}
+.scoring .searchLine {
+  gap: 10px;
+  flex-wrap: wrap;
 }
-@media(max-width:760px){
-.scoring .parts{width:auto;max-width:100%;grid-column:auto;margin:0}
-.scoring .parts button{padding:8px 12px}
-.recordings .record{grid-template-columns:40px 1fr 1fr 1fr 1fr}
-.recordings .record span{white-space:nowrap;width:auto}
-.recordings .record span:first-of-type{text-align:left}
+.scoring .searchLine select {
+  max-width: 100%;
 }
-@media(max-width:540px){
-.scoring .parts button{padding:8px 9px}
-.scoring .overview .metrics{gap:6px;font-size:12px}
-.overview .metrics b{font-size:23px}
-.focusRow{font-size:14px;gap:8px}
-.focusRow a{font-size:12px;padding:6px 9px;grid-row:1}
-.focusRow .advice{grid-column:2/-1}
-.focusRow p,.recordings .record p,.overview p,.distribution {font-size:13px}
-.recordings .record{gap:6px;grid-template-columns:34px 1fr 1fr 1fr 1fr}
-.recordings .soundIcon{width:34px;height:34px}
+
+.catalog.scoring {
+  max-width: 920px;
 }
-.scoring .combined.replay .timeline {margin:14px 0}
+.scoring h1 {
+  overflow-wrap: anywhere;
+}
+.focusRow {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr) auto;
+  gap: 16px;
+  align-items: center;
+  overflow-wrap: anywhere;
+  padding: 10px 0;
+}
+.barBadge {
+  font: 600 18px var(--font-serif);
+  text-align: center;
+  padding: 6px 0;
+  background: #f5f4ef;
+  border-radius: 5px;
+}
+.focusRow:first-child .barBadge {
+  background: #ffebdb;
+  color: #a33a13;
+}
+.focusRow + .focusRow {
+  border-top: 1px solid #eeeae3;
+}
+.focusRow p {
+  margin-top: 3px;
+}
+.focusRow strong {
+  font-weight: 625;
+}
+.scoring .nextBars {
+  padding-block: 4px;
+}
+.historyCount {
+  margin-left: auto;
+  text-align: right;
+  font-size: 14px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.songHistory a:hover .songInfo b {
+  color: #ac441d;
+}
+.scoring .clearAudio {
+  margin-top: 20px;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.scoring .chartHint {
+  margin: 10px 0;
+}
+.scoring .paper.recordings {
+  margin-top: 12px;
+  padding-block: 8px;
+}
+.scoring .recordings .record {
+  padding: 10px 0;
+  font-size: 14px;
+}
+.scoring .combined {
+  margin-top: 16px;
+  padding-block: 16px;
+}
+.combined summary {
+  cursor: pointer;
+  font-weight: 625;
+}
+.combined summary span {
+  font-weight: 400;
+  font-size: 14px;
+  color: #746f68;
+  margin-left: 12px;
+  overflow-wrap: anywhere;
+}
+.averageChart > .row {
+  margin: 18px 0 12px;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.averageChart input {
+  width: 100%;
+  margin: 20px 0 6px;
+}
+.chartHint {
+  margin-top: 14px;
+}
+.scoring .recordings {
+  padding-block: 6px;
+}
+.recordings .record div {
+  overflow-wrap: anywhere;
+  flex: 1;
+}
+.recordings .record p {
+  margin-top: 2px;
+}
+.recordings .soundIcon {
+  width: 40px;
+  height: 40px;
+  padding: 9px;
+  border-radius: 50%;
+  background: #fcf0e4;
+  color: #b6451b;
+}
+.recordings .accent {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
+}
+.recordings .record span {
+  width: 12%;
+}
+.recordings [data-slot] {
+  margin: 14px auto;
+  display: flex;
+}
+
+@media (max-width: 760px) {
+  .recordings .record {
+    grid-template-columns: 34px 1fr auto auto;
+    gap: 6px;
+  }
+  .recordings .record span {
+    white-space: nowrap;
+    width: auto;
+  }
+  .recordings .record span:first-of-type {
+    text-align: left;
+  }
+  .recordings .soundIcon {
+    width: 34px;
+    height: 34px;
+  }
+}
+@media (max-width: 540px) {
+  .scoring .paper {
+    padding-inline: 12px;
+  }
+  .focusRow {
+    font-size: 14px;
+    gap: 5px 10px;
+    grid-template-columns: 1fr auto;
+  }
+  .barBadge {
+    font-size: 16px;
+    justify-self: start;
+    padding: 3px 8px;
+  }
+  .focusRow > div:nth-child(2) {
+    grid-column: 1/-1;
+  }
+  .focusRow a {
+    font-size: 12px;
+    padding: 6px 9px;
+    grid-row: 1;
+    grid-column: 2;
+    height: 30px;
+  }
+  .historyCount {
+    font-size: 12px;
+  }
+  .songHistory .catalogRow {
+    gap: 8px;
+  }
+  .scoring .clearAudio button {
+    font-size: 13px;
+  }
+}
+.scoring .combined.replay .timeline {
+  margin: 14px 0;
+}

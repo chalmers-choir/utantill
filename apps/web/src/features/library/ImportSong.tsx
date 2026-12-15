@@ -145,7 +145,7 @@ export function ImportSong() {
       <section className="instructions">
         <h2>Preparing your score</h2>
         <p>
-          Export one .musicxml, .xml or .mxl with 1–16 vocal lines. Numeric tempo marks are imported. Meter
+          Export one .musicxml, .xml or .mxl with 1–16 vocal lines. Numeric tempo marks, key and meter
           changes and brief splits on the same staff are supported. Simple repeats and first and second
           endings are expanded.
         </p>

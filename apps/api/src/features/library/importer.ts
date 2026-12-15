@@ -383,6 +383,16 @@ export function readScore(file: string, bytes: Uint8Array): Song {
   const boundaries = [0];
   for (const index of order)
     boundaries.push(round(boundaries.at(-1)! + lengths[index]));
+  let activeKey = cMajor;
+  const writtenKeys = measures.map(m => {
+    if (m.getElementsByTagName("key").length) activeKey = readKey(m);
+    return activeKey;
+  });
+  const expandedKeys = order.map(i => writtenKeys[i]);
+  const keyChanges = expandedKeys.flatMap((key, bar) => {
+    const previous = expandedKeys[bar - 1];
+    return previous && (previous.mode !== key.mode || previous.fifths !== key.fifths) ? [{bar, key}] : [];
+  });
   const meters = order.map(i => writtenMeters[i]);
   const expand = (notes: VoiceNote[]) => {
     const byBar = measures.map(() => [] as VoiceNote[]);
@@ -478,7 +488,8 @@ export function readScore(file: string, bytes: Uint8Array): Song {
     },
   ];
   return {
-    key:readKey(root),
+    key: expandedKeys[0],
+    ...(keyChanges.length ? {keyChanges} : {}),
     ...(custom ? { voices, clefs } : {}),
     ...(tempos.length ? { tempos } : {}),
     voicing: ttbb ? "TTBB" : "SATB",

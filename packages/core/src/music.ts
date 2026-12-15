@@ -98,6 +98,7 @@ export type Song = {
   clefs?: number[];
   tempos?: import("./tempo").TempoChange[];
   key:KeySignature;
+  keyChanges?: { bar: number; key: KeySignature }[];
   voicing?: "SATB" | "TTBB";
   id: string;
   revision: number;

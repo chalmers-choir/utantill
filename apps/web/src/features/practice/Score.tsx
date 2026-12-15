@@ -1,4 +1,4 @@
-import { notation, signatureSteps, cMajor } from "@utantill/core/keySignature";
+import { keyAt, writtenStaff, signatureSteps } from "@utantill/core/keySignature";
 import { layoutScore, visible } from "./engraving";
 import { useMemo, useEffect, useRef, useState } from "react";
 import { useTransportScroll } from "../../shared/ui/useTransportScroll";
@@ -6,7 +6,7 @@ import { useTransportScroll } from "../../shared/ui/useTransportScroll";
 import type { Practice } from "./engine";
 import { accuracy, bias } from "@utantill/core/take";
 
-import { bottom, clefs, lineY, glyphs, Note, Rest, TimeSignature } from "./Symbols";
+import { bottom, clefs, lineY, glyphs, Signature, Note, Rest, TimeSignature } from "./Symbols";
 import { clefFor } from "@utantill/core/edit";
 import { tempoLabel } from "@utantill/core/tempo";
 
@@ -25,13 +25,13 @@ export function Score({ engine: e, selectPart }: { engine: Practice; selectPart:
     height = Math.max(h / scale, count * 118 + 32);
   const compact = w < 720;
   const label = compact ? 43 : 106;
-  const key = e.song.key ?? cMajor;
-  const written = useMemo(() => e.song.tracks.map(notation(key).staff), [e.song, key]);
+  const key = keyAt(e.song, e.measure);
+  const written = useMemo(() => e.song.tracks.map(track => writtenStaff(e.song, track)), [e.song]);
   const keyWidth = Math.abs(key.fifths) * 10 + (key.fifths ? 4 : 0);
   const baseWidth = label + keyWidth + (compact ? 96 : 116);
   const spacing = compact ? 76 : Math.max(75, Math.min(100, (width - baseWidth) / 12));
   const pos = e.position;
-  const { at, rests, meterChanges, notes, inset } = useMemo(
+  const { at, rests, signatures, meterChanges, notes, inset } = useMemo(
     () => layoutScore(e.song, spacing),
     [e.song, spacing],
   );
@@ -141,19 +141,22 @@ export function Score({ engine: e, selectPart }: { engine: Practice; selectPart:
               ),
           )}
           {Array.from({ length: bars + 1 }, (_, i) => {
+            const signature = signatures.get(e.song.boundaries[i]);
             const change = meterChanges.has(e.song.boundaries[i]) && e.song.meters?.[i];
             const dx =
               x(e.song.boundaries[i]) -
+              (signature?.width ?? 0) -
               (change ? 34 : 0) -
               (inset.get(e.song.boundaries[i]) ?? 0) -
               (i === bars ? 0 : Math.min(24, spacing * 0.32));
-            if (dx < left - 40 || dx > width + 40) return null;
+            if (dx < left - 140 || dx > width + 40) return null;
             return (
               <g key={i} transform={`translate(${dx} 0)`}>
-                {change &&
+                {(change || signature) &&
                   parts.map((part, row) => (
                     <g key={part} transform={`translate(0 ${center(row)})`} fill="#292825">
-                      <TimeSignature meter={change} x={17} />
+                      {signature && <Signature {...signature} bass={staff(row) === 3} x={7} />}
+                      {change && <TimeSignature meter={change} x={17 + (signature?.width ?? 0)} />}
                     </g>
                   ))}
                 {i < bars && (

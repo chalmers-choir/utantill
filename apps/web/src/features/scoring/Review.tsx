@@ -154,10 +154,10 @@ export function Review({
     ({ time }) => Math.abs(time - position) < 0.045,
   );
   return (
-    <main className="wrap review">
+    <section className="review">
       <button className="back" onClick={back}>
         <ArrowLeft />
-        Scoring
+        Song recordings
       </button>
       <div className="row reviewTitle">
         <div>
@@ -299,6 +299,6 @@ export function Review({
             ))}
         </div>
       </section>
-    </main>
+    </section>
   );
 }

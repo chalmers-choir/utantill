@@ -1,6 +1,10 @@
+import { useQuery } from "@tanstack/react-query";
+import { rememberScore, score } from "../../app/queries";
+import { Loading } from "../../shared/ui/Loading";
+import { Dialog } from "radix-ui";
 import { Lyrics } from "./Lyrics";
 import { Voices } from "./Voices";
-import { clefFor, scoreProblem } from "@utantill/core/edit";
+import { clefFor, scoreProblem, underlay } from "@utantill/core/edit";
 import { bottom } from "../practice/Symbols";
 import { Staff } from "./Staff";
 import { TempoEditor } from "./TempoEditor";
@@ -8,9 +12,9 @@ import { Practice } from "../practice/engine";
 import "./editor.css";
 
 import { Checks } from "./Checks";
-import { keyName, keys, notation, signs, writtenPitch } from "@utantill/core/keySignature";
+import { keyAt, keyName, keys, notation, signs, writtenPitch } from "@utantill/core/keySignature";
 import { output } from "../../shared/audio/output";
-import { useState, useEffect, useRef } from "react";
+import { type ClipboardEvent, useState, useEffect, useRef } from "react";
 import { useParams, useBlocker, useNavigate } from "@tanstack/react-router";
 import {
   ChevronLeft,
@@ -69,29 +73,17 @@ function playNotes(ctx: AudioContext, notes: VoiceNote[]) {
 }
 export function EditSong() {
   const { id } = useParams({ strict: false });
-  const [song, change] = useState<Song>();
-  const [error, fail] = useState("");
-  useEffect(() => {
-    let active = true;
-    request<Song>("/" + id)
-      .then((s) => {
-        if (active) change(s);
-      })
-      .catch((err) => {
-        if (active) fail(err.message);
-      });
-    return () => {
-      active = false;
-    };
-  }, [id]);
-  return song && song.id === id ? (
-    <Editor key={id} initial={song} />
-  ) : (
-    <main className="wrap catalog">
-      <Back />
-      {error || "Loading score…"}
-    </main>
-  );
+  const { data: song, error } = useQuery(score(id!));
+  if (!song)
+    return error ? (
+      <main className="wrap catalog">
+        <Back />
+        {error.message}
+      </main>
+    ) : (
+      <Loading>Loading score…</Loading>
+    );
+  return <Editor key={id} initial={song} />;
 }
 
 type Snapshot = { song: Song; part: number; beat: number };
@@ -109,11 +101,23 @@ export function Editor({ initial, file }: { initial: Song; file?: File }) {
   const [playing, show] = useState<number>();
   const [entry, setEntry] = useState(1);
   const [solo, setSolo] = useState(true);
+  const [hidden, hide] = useState<number[]>([]);
+  const [numbers, showNumbers] = useState(true);
+  const [tuning, showTuning] = useState(true);
+  const [editing, inline] = useState(false);
+  const [metadata, details] = useState(false);
   const lyric = useRef<HTMLInputElement>(null);
   const player = useRef<Practice>(undefined);
   const navigate = useNavigate();
   const dirty = song !== base;
   const draft = !initial.id;
+  useEffect(() => {
+    if (dirty || busy || editing || playing !== undefined || initial.revision <= base.revision) return;
+    undo.current = [];
+    redo.current = [];
+    setBase(initial);
+    set({ song: initial, part: 0, beat: 0 });
+  }, [initial, base, dirty, busy, editing, playing]);
   useBlocker({ disabled: !dirty, shouldBlockFn: () => !window.confirm("Discard unsaved score changes?") });
   const names = voiceNames(song);
   const track = song.tracks[part];
@@ -122,7 +126,10 @@ export function Editor({ initial, file }: { initial: Song; file?: File }) {
   const sustained = track[index]?.start < beat ? track[index] : undefined;
   const bar = barAt(song, beat);
   const count = song.boundaries.length - 1;
-  const symbol = note && notation(song.key).spell(note);
+  useEffect(() => hide([]), [names.length]);
+  const parts = names.map((_, i) => i).filter((i) => i === part || !hidden.includes(i));
+  const currentKey = keyAt(song, bar);
+  const symbol = note && notation(currentKey).spell(note);
   const valid =
     song.title.trim() &&
     Number.isInteger(song.bpm) &&
@@ -198,6 +205,19 @@ export function Editor({ initial, file }: { initial: Song; file?: File }) {
   function replace(notes: VoiceNote[], t = beat) {
     edit({ tracks: song.tracks.map((line, i) => (i === part ? notes : line)) }, t);
   }
+  function paste(e: ClipboardEvent<HTMLInputElement>) {
+    const words = underlay(e.clipboardData.getData("text"));
+    if (words.length < 2) return;
+    e.preventDefault();
+    if (words.length > track.length - index) {
+      fail("The pasted lyrics run past the end of this voice.");
+      return;
+    }
+    replace(
+      track.map((n, i) => (words[i - index] ? { ...n, word: words[i - index] } : n)),
+      track[index + words.length - 1].start,
+    );
+  }
   function patch(changes: Partial<VoiceNote>, t = beat) {
     if (!note) return;
     const next = track.slice();
@@ -222,7 +242,7 @@ export function Editor({ initial, file }: { initial: Song; file?: File }) {
     const degree = "CDEFGAB".indexOf(letter.toUpperCase());
     const reference = symbol?.line ?? track[index - 1]?.line ?? bottom[clefFor(song, part)] + 3;
     const line = Math.round((reference - degree) / 7) * 7 + degree;
-    const pitch = writtenPitch(line, notation(song.key).alterations[degree]);
+    const pitch = writtenPitch(line, notation(currentKey).alterations[degree]);
     if (note) patch({ ...pitch, explicit: false });
     else if (!sustained) insert(pitch);
   }
@@ -264,6 +284,7 @@ export function Editor({ initial, file }: { initial: Song; file?: File }) {
       title,
       composer,
       key,
+      keyChanges: song.keyChanges ?? [],
       bpm,
       tracks,
       backing,
@@ -287,13 +308,20 @@ export function Editor({ initial, file }: { initial: Song; file?: File }) {
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ ...song, bars: count }),
             });
-        await navigate({ to: "/library/$id", params: { id: saved.id }, ignoreBlocker: true, replace: true });
+        rememberScore(saved);
+        await navigate({
+          to: "/library/$id",
+          params: { id: saved.id },
+          ignoreBlocker: true,
+          replace: true,
+        });
       } else {
         const saved = await request<Song>("/" + song.id, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body,
         });
+        rememberScore(saved);
         setBase(saved);
         set({ ...state, song: saved });
       }
@@ -305,7 +333,7 @@ export function Editor({ initial, file }: { initial: Song; file?: File }) {
   }
   useEffect(() => {
     function key(e: KeyboardEvent) {
-      if (busy) return;
+      if (busy || metadata) return;
       const mod = e.metaKey || e.ctrlKey;
       if (mod && e.key.toLowerCase() === "s") {
         e.preventDefault();
@@ -329,8 +357,10 @@ export function Editor({ initial, file }: { initial: Song; file?: File }) {
       else if (e.key === "ArrowDown") shiftPitch(e.shiftKey ? -12 : -1);
       else if (e.key === "Delete" && note) replace(track.filter((n) => n !== note));
       else if (/^[a-g]$/i.test(e.key)) enterLetter(e.key);
-      else if (e.key === "l") lyric.current?.select();
-      else return;
+      else if (e.key.toLowerCase() === "l" && note) {
+        stop();
+        inline(true);
+      } else return;
       e.preventDefault();
     }
     window.addEventListener("keydown", key);
@@ -341,11 +371,74 @@ export function Editor({ initial, file }: { initial: Song; file?: File }) {
       <div className="row heading">
         <div className="actions">
           <Back />
-          <h1>{draft ? (file ? "Import draft" : "New score") : "Score editor"}</h1>
+          <h1>{song.title || "Untitled"}</h1>
+          <Dialog.Root open={metadata} onOpenChange={details}>
+            <Dialog.Trigger asChild>
+              <Button disabled={busy} variant="outline">
+                Song details
+              </Button>
+            </Dialog.Trigger>
+            <Dialog.Portal>
+              <Dialog.Overlay className="overlay" />
+              <Dialog.Content
+                className="dialog popup catalog editor songDetails"
+                aria-describedby={undefined}
+              >
+                <Dialog.Title>Song details</Dialog.Title>
+                <div className="metaFields">
+                  <label>
+                    Title
+                    <input
+                      value={song.title}
+                      maxLength={300}
+                      onChange={(e) => edit({ title: e.target.value })}
+                    />
+                  </label>
+                  <label>
+                    Composer
+                    <input
+                      value={song.composer}
+                      maxLength={300}
+                      onChange={(e) => edit({ composer: e.target.value })}
+                    />
+                  </label>
+                  <label>
+                    Key signature
+                    <select
+                      value={keyName(song.key)}
+                      onChange={(e) => edit({ key: keys.find((k) => keyName(k) === e.target.value)! })}
+                    >
+                      {keys.map((k) => (
+                        <option key={keyName(k)}>{keyName(k)}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    Base BPM
+                    <input
+                      type="number"
+                      min="40"
+                      max="160"
+                      value={song.bpm || ""}
+                      onChange={(e) => edit({ bpm: +e.target.value })}
+                    />
+                  </label>
+                </div>
+
+                <Dialog.Close asChild>
+                  <Button>Done</Button>
+                </Dialog.Close>
+              </Dialog.Content>
+            </Dialog.Portal>
+          </Dialog.Root>
         </div>
         <div className="actions">
           <small role="status">
-            {dirty ? "Unsaved changes" : draft ? "Only you can see this draft" : "Saved · v" + base.revision}
+            {dirty
+              ? "Unsaved changes"
+              : draft
+                ? "Only you can see this draft"
+                : "Saved · v" + base.revision}
           </small>
           <Button
             variant="ghost"
@@ -372,41 +465,6 @@ export function Editor({ initial, file }: { initial: Song; file?: File }) {
         </div>
       </div>
       <fieldset disabled={busy}>
-        <div className="metaFields">
-          <label>
-            Title
-            <input value={song.title} maxLength={300} onChange={(e) => edit({ title: e.target.value })} />
-          </label>
-          <label>
-            Composer
-            <input
-              value={song.composer}
-              maxLength={300}
-              onChange={(e) => edit({ composer: e.target.value })}
-            />
-          </label>
-          <label>
-            Key signature
-            <select
-              value={keyName(song.key)}
-              onChange={(e) => edit({ key: keys.find((k) => keyName(k) === e.target.value)! })}
-            >
-              {keys.map((k) => (
-                <option key={keyName(k)}>{keyName(k)}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Base BPM
-            <input
-              type="number"
-              min="40"
-              max="160"
-              value={song.bpm || ""}
-              onChange={(e) => edit({ bpm: +e.target.value })}
-            />
-          </label>
-        </div>
         {(!valid || error) && (
           <p className="problem" role="alert">
             {error || "Enter a title, unique voice names and a whole tempo of 40–160 BPM."}
@@ -415,35 +473,35 @@ export function Editor({ initial, file }: { initial: Song; file?: File }) {
         <div className="workbench">
           <div className="manuscript">
             <div className="toolLine toolbar">
-              <select aria-label="Voice" value={part} onChange={(e) => go(beat, +e.target.value)}>
-                {names.map((n, i) => (
-                  <option key={i} value={i}>
-                    {n}
-                  </option>
-                ))}
-              </select>
               <button
-                disabled={!bar}
-                aria-label="Previous measure"
-                onClick={() => go(song.boundaries[bar - 1])}
+                aria-pressed={parts.length === names.length}
+                onClick={() => hide(parts.length === names.length ? parts.filter((i) => i !== part) : [])}
               >
-                <ChevronLeft />
+                All voices
               </button>
-              <select aria-label="Measure" value={bar} onChange={(e) => go(song.boundaries[+e.target.value])}>
-                {song.boundaries.slice(0, -1).map((_, i) => (
-                  <option key={i} value={i}>
-                    Bar {i + 1} / {count}
-                  </option>
-                ))}
-              </select>
-              <button
-                disabled={bar === count - 1}
-                aria-label="Next measure"
-                onClick={() => go(song.boundaries[bar + 1])}
-              >
-                <ChevronRight />
-              </button>
+              {names.map((name, i) => (
+                <button
+                  key={i}
+                  aria-pressed={parts.includes(i)}
+                  disabled={parts.length === 1 && i === part}
+                  onClick={() => {
+                    const visible = parts.includes(i);
+                    const next = visible ? parts.filter((p) => p !== i) : [...parts, i];
+                    hide(names.map((_, j) => j).filter((j) => !next.includes(j)));
+                    if (i === part) go(beat, next[0]);
+                  }}
+                >
+                  {name || "Voice " + (i + 1)}
+                </button>
+              ))}
               <span className="spacer" />
+              <button aria-pressed={numbers} onClick={() => showNumbers(!numbers)}>
+                Bar numbers
+              </button>
+              <button aria-pressed={tuning} onClick={() => showTuning(!tuning)}>
+                Tuning ¢
+              </button>
+
               <button
                 aria-pressed={solo}
                 onClick={() => {
@@ -522,7 +580,25 @@ export function Editor({ initial, file }: { initial: Song; file?: File }) {
                 </button>
               )}
             </div>
-            <Staff song={song} part={part} beat={beat} playing={playing} select={go} />
+            <Staff
+              song={song}
+              part={part}
+              beat={beat}
+              playing={playing}
+              select={go}
+              parts={parts}
+              numbers={numbers}
+              tuning={tuning}
+              editing={editing}
+              close={() => inline(false)}
+              paste={paste}
+              write={(word) => patch({ word })}
+              advance={(direction, hyphen) => {
+                const next = track[index + direction];
+                if (hyphen && note) patch({ word: note.word.replace(/-$/, "") + "-" }, next?.start);
+                else if (next) go(next.start);
+              }}
+            />
             <div className="toolLine statusLine">
               <button aria-label="Previous note" disabled={!index} onClick={() => move(-1)}>
                 <ChevronLeft />
@@ -552,7 +628,7 @@ export function Editor({ initial, file }: { initial: Song; file?: File }) {
                 lyric={lyric}
                 replace={replace}
                 patch={patch}
-                fail={fail}
+                paste={paste}
                 go={go}
               />
               <TempoEditor
@@ -567,7 +643,7 @@ export function Editor({ initial, file }: { initial: Song; file?: File }) {
           <aside>
             <section>
               <h2>
-                {symbol?.name ?? (sustained ? "Held note" : "Rest")}{" "}
+                {names[part]} · {note ? "Note" : sustained ? "Held note" : "Rest"}{" "}
                 <small>{note && frequency(tuned(note)).toFixed(2) + " Hz"}</small>
               </h2>
               <div className="toolLine">
@@ -690,6 +766,26 @@ export function Editor({ initial, file }: { initial: Song; file?: File }) {
                 </>
               )}
             </section>
+            {bar > 0 && (
+              <section>
+                <h2>Key from bar {bar + 1}</h2>
+                <select
+                  aria-label="Key change"
+                  value={song.keyChanges?.some((m) => m.bar === bar) ? keyName(currentKey) : ""}
+                  onChange={(e) => {
+                    const key = keys.find((k) => keyName(k) === e.target.value);
+                    const changes = (song.keyChanges ?? []).filter((m) => m.bar !== bar);
+                    if (key) changes.push({ bar, key });
+                    edit({ keyChanges: changes.sort((a, b) => a.bar - b.bar) });
+                  }}
+                >
+                  <option value="">Continue in {keyName(keyAt(song, bar - 1))}</option>
+                  {keys.map((k) => (
+                    <option key={keyName(k)}>{keyName(k)}</option>
+                  ))}
+                </select>
+              </section>
+            )}
             <Voices song={song} part={part} beat={beat} edit={edit} />
           </aside>
         </div>

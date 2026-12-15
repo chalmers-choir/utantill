@@ -12,6 +12,10 @@ import {
   lazyRouteComponent,
   RouterProvider,
 } from "@tanstack/react-router";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { cache, library, score } from "./app/queries";
+import { Loading } from "./shared/ui/Loading";
+import { reportQuery } from "./features/scoring/reportQuery";
 import { Layout } from "./app/Layout";
 import { PracticePage } from "./features/practice/PracticePage";
 import { practice, resumeUploads } from "./features/practice/session";
@@ -22,14 +26,14 @@ function requireEditor() {
 }
 function requireLogin() {
   if (!singer) throw redirect({ to: "/library" });
+  void cache.prefetchQuery(reportQuery());
 }
 
-const ScoringPage = lazyRouteComponent(
-  () => import("./features/scoring/ScoringPage"),
-  "ScoringPage",
-);
+const ScoringPage = lazyRouteComponent(() => import("./features/scoring/ScoringPage"), "ScoringPage");
 const root = createRootRoute({ component: Layout });
 const router = createRouter({
+  defaultPreload: "intent",
+  defaultPendingComponent: Loading,
   routeTree: root.addChildren([
     createRoute({
       getParentRoute: () => root,
@@ -69,15 +73,30 @@ const router = createRouter({
     }),
     createRoute({
       getParentRoute: () => root,
+      path: "/scoring/$id",
+      beforeLoad: requireLogin,
+      component: ScoringPage,
+    }),
+    createRoute({
+      getParentRoute: () => root,
       path: "/history",
       beforeLoad: requireLogin,
       component: ScoringPage,
     }),
   ]),
 });
+const app = createRoot(document.getElementById("root")!);
+app.render(<Loading />);
 void initializeAuth().then(() => {
   resumeUploads();
   practice.inputId = localStorage[preference("microphone")] ?? "";
   practice.offset = Number(localStorage[preference("delay")] ?? 100);
-  createRoot(document.getElementById("root")!).render(<RouterProvider router={router} />);
+  void cache.prefetchQuery(library);
+  const recent = localStorage[preference("song")];
+  if (recent) void cache.prefetchQuery(score(recent));
+  app.render(
+    <QueryClientProvider client={cache}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
 });

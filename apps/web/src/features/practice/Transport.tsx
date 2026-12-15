@@ -1,3 +1,5 @@
+import { singer } from "../../app/auth";
+import { recordingNotice } from "../../shared/recordingNotice";
 import { useState } from "react";
 import {
   Metronome,
@@ -9,6 +11,7 @@ import {
   VolumeX,
   Play,
   Pause,
+  Square,
   Minus,
   Plus,
   ChevronDown,
@@ -101,14 +104,49 @@ export function Transport() {
           </Button>
           <Button
             size="icon"
-            aria-label={practice.running ? "Pause" : "Play"}
-            title={practice.running ? "Pause (Space)" : "Play (Space)"}
+            disabled={practice.preparing || practice.pending}
+            aria-label={practice.armed ? "Finish recording" : practice.running ? "Pause" : "Play"}
+            title={
+              practice.armed
+                ? "Finish recording (Space)"
+                : practice.running
+                  ? "Pause (Space)"
+                  : "Play (Space)"
+            }
             className="play"
             onClick={() => practice.toggle()}
           >
             {practice.count ||
-              (practice.running ? <Pause fill="currentColor" /> : <Play fill="currentColor" />)}
+              (practice.armed ? (
+                <Square fill="currentColor" />
+              ) : practice.running ? (
+                <Pause fill="currentColor" />
+              ) : (
+                <Play fill="currentColor" />
+              ))}
           </Button>
+          {singer && (
+            <Button
+              variant="outline"
+              className={"recordButton " + (practice.armed ? "armed" : "")}
+              disabled={practice.pending || practice.preparing}
+              aria-pressed={practice.armed}
+              aria-label={practice.armed ? "Stop recording" : "Record"}
+              title={practice.armed ? "Stop recording" : recordingNotice}
+              onClick={() => void practice.record()}
+            >
+              <i />
+              <span>
+                {practice.pending
+                  ? "Allow mic…"
+                  : practice.preparing
+                    ? "Starting…"
+                    : practice.armed
+                      ? "Recording"
+                      : "Record"}
+              </span>
+            </Button>
+          )}
           <Button
             variant="ghost"
             size="icon"
@@ -116,9 +154,7 @@ export function Transport() {
             title="Next measure"
             onClick={() =>
               practice.seek(
-                practice.song.boundaries[
-                  Math.min((practice.loop ? practice.to : bars) - 1, measure + 1)
-                ],
+                practice.song.boundaries[Math.min((practice.loop ? practice.to : bars) - 1, measure + 1)],
               )
             }
           >
@@ -164,9 +200,7 @@ export function Transport() {
                 if (practice.loop) practice.seek(practice.first);
               }}
             >
-              {practice.loop
-                ? "Turn loop off"
-                : "Loop measures " + practice.from + "–" + practice.to}
+              {practice.loop ? "Turn loop off" : "Loop measures " + practice.from + "–" + practice.to}
             </Button>
           </Popup>
         </div>

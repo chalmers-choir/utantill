@@ -1,3 +1,4 @@
+import { cache } from "../../app/queries";
 import { withVoices, type Clip } from "../../shared/audio/capture";
 import { Practice, type Result } from "./engine";
 import { singer } from "../../app/auth";
@@ -64,6 +65,7 @@ async function sync(account: string) {
       if (!navigator.onLine) break;
     }
   }
+  if (keys.length) void cache.invalidateQueries({ queryKey: ["scoring"] });
   if (failed) practice.error = pendingMessage;
   else if (practice.error === pendingMessage) practice.error = "";
 }
@@ -72,6 +74,7 @@ function enqueue(item?: Pending) {
   const account = singer;
   if (!account) return;
   // Stage immediately, even while a previous network request is pending.
+  if (item) void cache.invalidateQueries({ queryKey: ["scoring"], refetchType: "none" });
   const staged = item
     ? transaction(account, (store) => store.put(item, "pending:" + item.data.take.clientId)).then(
         () => true,
@@ -83,6 +86,7 @@ function enqueue(item?: Pending) {
       if (!(await staged) && item) {
         try {
           await upload(item.data);
+          void cache.invalidateQueries({ queryKey: ["scoring"] });
           practice.error = "Score saved, but browser storage was unavailable for audio.";
         } catch {
           practice.error = "Recording could not be saved. Check browser storage and your connection.";
@@ -109,3 +113,19 @@ export const waitForSave = async () => {
   await saving;
   return practice.error === pendingMessage ? pendingMessage : "";
 };
+
+// Keep score uploads queued even when the singer removes the local audio.
+export async function clearSongAudio(song: string, ids: number[]) {
+  if (!singer) throw Error("Sign in to manage recordings.");
+  await transaction(singer, (store) => {
+    for (const id of ids) store.delete(id);
+    const request = store.openCursor(IDBKeyRange.lowerBound("pending:"));
+    request.onsuccess = () => {
+      const cursor = request.result;
+      if (!cursor) return;
+      const item: Pending = cursor.value;
+      if (item.data.take.score?.id === song && item.clip) cursor.update({ data: item.data });
+      cursor.continue();
+    };
+  });
+}

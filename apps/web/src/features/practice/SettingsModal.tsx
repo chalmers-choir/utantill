@@ -35,6 +35,12 @@ export function SettingsModal() {
             Use headphones so the microphone hears your voice clearly. Wired headphones give the
             shortest delay.
           </Dialog.Description>
+          <label className="row">
+            Microphone for live pitch
+            <input type="checkbox" checked={!!practice.stream}
+              disabled={practice.preparing || practice.pending || calibrating || practice.armed}
+              onChange={()=>void practice.mic()}/>
+          </label>
           <SoundCheck engine={practice} calibrating={calibrating} />
           <label className="row">
             Count-in with starting pitch
@@ -66,8 +72,7 @@ export function SettingsModal() {
               within 15 cents. Negative is flat and positive is sharp.
             </p>
             <p>
-              Turn on Record before playing to save your voice in this browser. Only recordings
-              appear in Scoring. Finish a piece, restart, change part or open Scoring to save.
+              Record starts playback with your microphone. Stop or finish the piece to save your take. Each pass through a loop saves separately.
             </p>
           </details>
         </Dialog.Content>

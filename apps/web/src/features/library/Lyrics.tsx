@@ -1,6 +1,6 @@
-import { useState, type RefObject } from "react";
+import { useState, type ClipboardEventHandler, type RefObject } from "react";
 import { type Song, type VoiceNote, voiceNames } from "@utantill/core/music";
-import { alignLyrics, underlay } from "@utantill/core/edit";
+import { alignLyrics } from "@utantill/core/edit";
 
 export function Lyrics({
   song,
@@ -10,7 +10,7 @@ export function Lyrics({
   lyric,
   replace,
   patch,
-  fail,
+  paste,
   go,
 }: {
   song: Song;
@@ -20,7 +20,7 @@ export function Lyrics({
   lyric: RefObject<HTMLInputElement | null>;
   replace: (notes: VoiceNote[], beat?: number) => void;
   patch: (changes: Partial<VoiceNote>, beat?: number) => void;
-  fail: (message: string) => void;
+  paste: ClipboardEventHandler<HTMLInputElement>;
   go: (beat: number) => void;
 }) {
   const names = voiceNames(song);
@@ -51,19 +51,7 @@ export function Lyrics({
           disabled={!note}
           value={note?.word ?? ""}
           onChange={(e) => patch({ word: e.target.value })}
-          onPaste={(e) => {
-            const words = underlay(e.clipboardData.getData("text"));
-            if (words.length < 2) return;
-            e.preventDefault();
-            if (words.length > track.length - index) {
-              fail("The pasted lyrics run past the end of this voice.");
-              return;
-            }
-            replace(
-              track.map((n, i) => (words[i - index] ? { ...n, word: words[i - index] } : n)),
-              track[index + words.length - 1].start,
-            );
-          }}
+          onPaste={paste}
           onKeyDown={(e) => {
             if (![" ", "Enter", "-"].includes(e.key)) return;
             e.preventDefault();

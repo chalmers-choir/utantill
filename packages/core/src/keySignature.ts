@@ -1,4 +1,4 @@
-import type { VoiceNote } from "./music";
+import type { Song, VoiceNote } from "./music";
 
 export type KeySignature = { fifths: number; mode: "major" | "minor" };
 export const cMajor: KeySignature = { fifths: 0, mode: "major" };
@@ -64,4 +64,28 @@ export function writtenPitch(line: number, alter: number) {
     line,
     midi: (octave + 1) * 12 + natural[degree] + alter,
   };
+}
+
+export function keyAt(song: Song, bar: number) {
+  let key = song.key ?? cMajor;
+  for (const change of song.keyChanges ?? []) {
+    if (change.bar > bar) break;
+    key = change.key;
+  }
+  return key;
+}
+
+// Spell each run separately so the accidentals reset at a change of key.
+export function writtenStaff(song: Song, track: VoiceNote[]) {
+  let start = 0;
+  let key = song.key ?? cMajor;
+  const symbols: ReturnType<ReturnType<typeof notation>["staff"]> = [];
+  for (const change of song.keyChanges ?? []) {
+    let end = start;
+    while (end < track.length && track[end].bar < change.bar) end++;
+    symbols.push(...notation(key).staff(track.slice(start, end)));
+    start = end;
+    key = change.key;
+  }
+  return symbols.concat(notation(key).staff(track.slice(start)));
 }

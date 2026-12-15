@@ -23,6 +23,7 @@ const content = metadata.extend({
   voices: voiceList.optional(),
   clefs: z.array(z.number().int().min(0).max(3)).max(16).optional(),
   tempos: tempoList.optional(),
+  keyChanges: z.array(z.object({ bar: z.number().int().positive(), key: keySchema })).optional(),
   tracks: z.array(z.array(voiceSchema)).min(1).max(16),
   backing: z
     .array(z.object({ channel: z.number().int().min(0).max(15), notes: z.array(voiceSchema) }))
@@ -112,6 +113,7 @@ export function registerSongs(api: OpenAPIHono, db: Database) {
             voices: undefined,
             clefs: undefined,
             tempos: undefined,
+            keyChanges: undefined,
             ...edits,
           };
         }
@@ -233,7 +235,7 @@ export function registerSongs(api: OpenAPIHono, db: Database) {
     }),
     async (c) => {
       const { id } = c.req.valid("param");
-      const { offsets, title, composer, bpm, revision, key, tracks, voices, clefs, tempos, backing } =
+      const { offsets, title, composer, bpm, revision, key, tracks, voices, clefs, tempos, keyChanges, backing } =
         c.req.valid("json");
       const song = await find(id);
       if (!song) return c.json({ message: "Song not found." }, 404);
@@ -241,6 +243,7 @@ export function registerSongs(api: OpenAPIHono, db: Database) {
         return c.json({ message: "A newer version exists. Your changes are still open here." }, 409);
       if (tracks) {
         Object.assign(song, { tracks, voices, clefs, tempos, backing });
+        if (keyChanges) song.keyChanges = keyChanges;
         const problem = scoreProblem(song);
         if (problem) return c.json({ message: problem }, 400);
       } else {

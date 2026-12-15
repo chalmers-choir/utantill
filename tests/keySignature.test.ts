@@ -4,7 +4,7 @@ import {readFileSync} from "node:fs"
 import {unzipSync,zipSync,strToU8,strFromU8} from "fflate"
 import {archivedKey,readScore} from "../apps/api/src/features/library/importer"
 import {demo,pitch,tuned} from "@utantill/core/music"
-import {cMajor,keys,keyName,notation,signatureSteps} from "@utantill/core/keySignature"
+import {cMajor,keyAt,writtenStaff,keys,keyName,notation,signatureSteps} from "@utantill/core/keySignature"
 
 test("opening MusicXML key is available on import and when restoring an archive",()=>{
  const file="Evening Bells.musicxml"
@@ -42,3 +42,17 @@ test("respelling a note can cross octave boundaries without changing its tuning"
  assert.equal(tuned(n),65.86)
  assert.equal(n.name,"F♯4")
 })
+
+test("a later MusicXML key changes spelling from that bar without changing earlier pitches", () => {
+  const file = "Evening Bells.musicxml";
+  const raw = unzipSync(readFileSync("apps/web/public/example-choir.zip"))[file];
+  const xml = strFromU8(raw).replace('<measure number="2">',
+    '<measure number="2"><attributes><key><fifths>1</fifths></key></attributes>');
+  const song = readScore(file, strToU8(xml));
+  assert.deepEqual(keyAt(song, 0), cMajor);
+  assert.equal(keyName(keyAt(song, 1)), "G major");
+  const f = {...song.tracks[0][0], ...pitch("F4")};
+  const track = [f, {...f, bar:1}, {...f, bar:1}];
+  assert.deepEqual(writtenStaff(song,track).map(s=>s.accidental), ["","♮",""]);
+  assert.equal(track[1].midi,65);
+});

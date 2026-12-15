@@ -24,6 +24,9 @@ export function scoreProblem(song: Song) {
   )
     return "Each voice needs a name and a valid staff.";
   if (tempos.some((t) => t.start >= end || t.end > end)) return "Tempo changes must fit within the score.";
+  if (song.keyChanges?.some(({ bar }, i, changes) =>
+    !Number.isInteger(bar) || bar <= (changes[i - 1]?.bar ?? 0) || bar >= boundaries.length - 1
+  )) return "Key changes must be in order, once per bar after the opening bar.";
   let count = 0;
   for (const track of [...tracks, ...backing.map((b) => b.notes)]) {
     let previous = 0;

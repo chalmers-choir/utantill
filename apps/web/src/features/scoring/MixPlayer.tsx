@@ -19,7 +19,7 @@ export function MixPlayer({ rows, song }: { rows: Report["recordings"]; song?: s
   const mix = mixes.find(m => m.key === selected) ?? mixes[0];
   if (error) return <p role="alert">Could not check this browser for recordings.</p>;
   if (!ids) return null;
-  if (!mix) return <p className="chartHint">To hear all parts together, record each part in this browser from the same starting beat at the same playback speed. Include all voices in the selected period.</p>;
+  if (!mix) return <p className="chartHint">To hear all parts together, record each part in this browser from the same starting beat at the same playback speed.</p>;
   return (
     <section className="paper combined replay" aria-label="All parts mix">
       <div className="row searchLine">

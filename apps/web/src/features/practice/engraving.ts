@@ -37,6 +37,13 @@ export function layoutScore(song: Song, spacing: number) {
       return pieces.map((r) => ({ ...r, whole: false }));
     });
   });
+  const signatures = new Map<number, { fifths: number; cancel: number; width: number }>();
+  let previous = song.key?.fifths ?? 0;
+  for (const {bar, key: {fifths}} of song.keyChanges ?? []) {
+    const cancel = fifths === 0 ? previous : 0;
+    signatures.set(song.boundaries[bar], { fifths, cancel, width: 14 + 11 * Math.abs(fifths || cancel) });
+    previous = fifths;
+  }
   const meterChanges = new Set<number>();
   song.meters?.forEach(([beats, unit], bar, meters) => {
     if (bar && (beats !== meters[bar - 1][0] || unit !== meters[bar - 1][1]))
@@ -52,6 +59,7 @@ export function layoutScore(song: Song, spacing: number) {
     offsets.push(
       offsets[i - 1] +
         Math.max(room, (t - prev) * spacing) +
+        (signatures.get(t)?.width ?? 0) +
         (meterChanges.has(t) ? 34 : 0) +
         (inset.get(t) ?? 0),
     );
@@ -66,7 +74,7 @@ export function layoutScore(song: Song, spacing: number) {
     }
     return offsets[lo] + ((offsets[hi] - offsets[lo]) * (t - times[lo])) / (times[hi] - times[lo]);
   }
-  return { at, rests, meterChanges, notes, inset };
+  return { at, rests, signatures, meterChanges, notes, inset };
 }
 
 // The performance model stores a tie as one attack. Break the display into

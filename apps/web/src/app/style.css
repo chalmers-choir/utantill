@@ -213,18 +213,6 @@ main.focus:not(.history) .player {
   font-size: 14px;
   color: #726e67;
 }
-.mic {
-  height: 35px;
-  padding: 0 13px;
-  color: #47433c;
-  border-radius: 18px;
-  font-size: 13px;
-}
-.mic svg {
-  width: 16px;
-  height: 16px;
-}
-.mic.enabled,
 .good {
   color: #137757;
   background: #e6f7f0;
@@ -687,11 +675,6 @@ h2 {
   .stat svg {
     width: 16px;
   }
-  .mic {
-    padding: 0 9px;
-    font-size: 12px;
-    gap: 4px;
-  }
   .feedback button:last-child {
     margin-left: auto;
     width: 31px;
@@ -907,10 +890,6 @@ h2 {
     height: auto;
     min-height: 54px;
     padding-block: 6px;
-  }
-  .feedback .mic {
-    font-size: 11px;
-    padding: 0 6px;
   }
   .feedback .stat svg {
     display: block;
@@ -1134,7 +1113,7 @@ textarea,
   cursor: pointer;
 }
 .account:hover { text-decoration: underline; }
-.feedback:not(:has(.mic)) .measure { display: block; }
+.feedback:not(:has(.meter)) .measure { display: block; }
 @media (max-width: 1000px) {
   header .tip { display: none; }
   header nav { margin-left: auto; margin-right: 12px; }
@@ -1176,3 +1155,24 @@ textarea,
 
 .voicePicker { background:white; border:1px solid var(--color-line); border-radius:6px; height:36px; padding:0 10px; font-size:14px; max-width:min(55vw,250px) }
 .mixRow span {overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+
+.recordButton.armed i { border-radius: 2px; }
+.middle .recordButton { color: #ae2b1d; min-width: 38px; }
+@media (max-width: 950px) {
+  .recordButton span { display: none; }
+  .middle .recordButton { padding: 0; }
+  .recordButton i { height: 14px; width: 14px; }
+}
+@media (max-width: 480px) {
+  .middle { gap: clamp(1px, 1.6vw, 8px); }
+}
+
+.loadingScore { display:grid; place-content:center; justify-items:center; gap:12px; min-height:48dvh; font-size:14px; color:#68635c; }
+.loadingScore div { display:flex; align-items:center; height:32px; gap:4px; }
+.loadingScore i { width:4px; height:12px; border-radius:3px; background:var(--color-primary); }
+.loadingScore i:nth-child(2n) { height:22px; animation-delay:-.3s; }
+.loadingScore i:nth-child(3) { height:30px; animation-delay:-.6s; }
+@media (prefers-reduced-motion:no-preference) {
+  .loadingScore i { animation: pulsePitch .85s ease-in-out infinite alternate; }
+  @keyframes pulsePitch { to {transform:scaleY(.38); opacity:.55} }
+}

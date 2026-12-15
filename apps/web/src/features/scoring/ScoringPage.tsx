@@ -1,5 +1,5 @@
 import { Scoring } from "./Scoring";
-import { practiceUrl, waitForSave } from "../practice/session";
+import { practiceUrl } from "../practice/session";
 export function ScoringPage() {
-  return <Scoring url={practiceUrl()} waitForSave={waitForSave} />;
+  return <Scoring url={practiceUrl()} />;
 }
