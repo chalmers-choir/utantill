@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createAuthenticatedApp } from "../apps/api/src/auth/routes";
-import { hasEditingRole, readHubConfig } from "../apps/api/src/auth/hub";
+import { canEditLibrary, readHubConfig } from "../apps/api/src/auth/hub";
 
 const origin = "http://127.0.0.1:5173";
 const path = "/api/auth/dev/sign-in";
@@ -39,9 +39,19 @@ test("local sign-in issues distinct sessions and rejects unknown singers and ori
   assert.notEqual(alice, await account("bob"));
 });
 
-test("only an exact Utantill admin role in the Hub role list grants editing", () => {
+test("Hub roles grant editing only for the exact Utantill admin role", () => {
   const claim = "https://chalmerssangkor.se/claims/utantill-roles";
-  assert.equal(hasEditingRole({ [claim]: ["singer", "utantill-admin"] }), true);
+  assert.equal(canEditLibrary({ [claim]: ["singer", "utantill-admin"] }), true);
   for (const roles of [undefined, null, true, "utantill-admin", [], ["admin"], ["utantill-admin-extra"]])
-    assert.equal(hasEditingRole({ [claim]: roles, roles: ["utantill-admin"] }), false);
+    assert.equal(canEditLibrary({ [claim]: roles, roles: ["utantill-admin"] }), false);
+});
+
+test("temporary editor access requires the verified Hub email", () => {
+  const email = "liam.cotton@hotmail.com";
+  assert.equal(canEditLibrary({ email, email_verified: true }), true);
+  assert.equal(canEditLibrary({ email: email.toUpperCase(), email_verified: true }), true);
+  for (const email_verified of [undefined, false, "true"])
+    assert.equal(canEditLibrary({ email, email_verified }), false);
+  for (const other of [undefined, [email], "other@hotmail.com", email + ".example.org"])
+    assert.equal(canEditLibrary({ email: other, email_verified: true }), false);
 });

@@ -49,9 +49,16 @@ export function readHubConfig(env: NodeJS.ProcessEnv) {
 export type HubConfig = NonNullable<ReturnType<typeof readHubConfig>>;
 export type SignInTransaction = { verifier: string; state: string; nonce: string };
 
-export function hasEditingRole(info: Record<string, unknown>) {
+export function canEditLibrary(info: Record<string, unknown>) {
   const roles = info["https://chalmerssangkor.se/claims/utantill-roles"];
-  return Array.isArray(roles) && roles.includes("utantill-admin");
+  if (Array.isArray(roles) && roles.includes("utantill-admin")) return true;
+
+  // TODO(#1) Remove this exception once CSK Hub releases the Utantill role claim.
+  return (
+    info.email_verified === true &&
+    typeof info.email === "string" &&
+    info.email.toLowerCase() === "liam.cotton@hotmail.com"
+  );
 }
 
 export function createHubSignIn(settings: HubConfig) {
@@ -88,7 +95,7 @@ export function createHubSignIn(settings: HubConfig) {
     };
     const authorization = oidc.buildAuthorizationUrl(config, {
       redirect_uri: redirectUri,
-      scope: "openid",
+      scope: "openid email",
       code_challenge: await oidc.calculatePKCECodeChallenge(transaction.verifier),
       code_challenge_method: "S256",
       state: transaction.state,
@@ -111,7 +118,7 @@ export function createHubSignIn(settings: HubConfig) {
     // Hub releases roles via UserInfo. Bind the response to the verified ID token.
     // The ID token establishes singer identity even if role lookup is unavailable.
     const canEdit = await oidc.fetchUserInfo(config, tokens.access_token, claims.sub)
-      .then(hasEditingRole)
+      .then(canEditLibrary)
       .catch(() => false);
     return { subject: claims.sub, canEdit };
   }
