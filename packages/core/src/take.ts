@@ -1,3 +1,4 @@
+import { tempoClock, type Timing } from "./tempo";
 import { noteIndex, notes, tuned, type Song, type VoiceNote } from "./music";
 // Stored frames are relative to the primary pitch. In memory, keep the
 // matched split offset so a corrected score still plots at the sung pitch.
@@ -60,10 +61,13 @@ export type Segment = {
   duration: number;
 };
 export type Take = {
+  clientId?: string;
   score?: {
     id: string;
     revision: number;
     title: string;
+    timing?: Timing;
+    voices?: string[];
     track: VoiceNote[];
     boundaries: number[];
   };
@@ -102,12 +106,13 @@ export const tuning = (n: number) =>
 export function passages(take: Take) {
   let j = 0;
   return take.segments.flatMap((s) => {
-    const spb = 60 / s.bpm;
+    const { time } = tempoClock(take.score?.timing ?? s, s.bpm);
+    const origin = time(s.beat);
     return (take.score?.track ?? notes).flatMap((note, index) => {
-      const at = s.at + Math.max(0, (note.start - s.beat) * spb);
+      const at = s.at + Math.max(0, time(note.start) - origin);
       const end =
         s.at +
-        Math.min(s.duration, (note.start + note.duration - s.beat) * spb);
+        Math.min(s.duration, time(note.start + note.duration) - origin);
       if (end - at < 0.00001) return [];
       const score = empty();
       while (j < take.frames.length && take.frames[j][0] < end) {

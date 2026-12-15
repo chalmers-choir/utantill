@@ -3,14 +3,18 @@ import { and, desc, eq, gte, lt, sql } from "drizzle-orm";
 import { sessions } from "./storage";
 import { ranges, since, scoringReport } from "./scoring";
 import { parts, men } from "@utantill/core/music";
+import { tempoList, voiceList } from "@utantill/core/report";
 
 import type { Database } from "../../db/connection";
 import { voiceSchema, reportSchema } from "@utantill/core/report";
 export function registerPractice(api: OpenAPIHono, db: Database) {
   const take = z.object({
+    clientId: z.string().uuid().optional(),
     score: z
       .object({
         title: z.string(),
+        voices: voiceList.optional(),
+        timing: z.object({ bpm: z.number().min(40).max(160), tempos: tempoList.optional() }).optional(),
         id: z.string(),
         revision: z.number().int(),
         track: z.array(voiceSchema),
@@ -35,7 +39,7 @@ export function registerPractice(api: OpenAPIHono, db: Database) {
   });
   const entry = z.object({
     take: take.nullish(),
-    part: z.enum([...parts, ...men]),
+    part: z.string().trim().min(1).max(48),
     seconds: z.number().int().positive().max(86400),
     accuracy: z.number().int().min(0).max(100).nullable(),
   });
@@ -132,6 +136,7 @@ export function registerPractice(api: OpenAPIHono, db: Database) {
         },
       },
       responses: {
+        400: {description:"Unknown voice"},
         201: {
           description: "Rehearsal saved",
           content: {
@@ -141,11 +146,20 @@ export function registerPractice(api: OpenAPIHono, db: Database) {
       },
     }),
     async (c) => {
-      const [saved] = await db
-        .insert(sessions)
-        .values({ ...c.req.valid("param"), ...c.req.valid("json") })
-        .returning();
-      return c.json({ id: saved.id }, 201);
+      const { singer } = c.req.valid("param");
+      const entry = c.req.valid("json");
+      const names = entry.take.score?.voices ?? [...parts,...men];
+      if (!names.some(name=>name===entry.part))
+        return c.json({message:"Unknown voice in recording."},400);
+      const [saved] = await db.insert(sessions)
+        .values({ singer, ...entry })
+        .onConflictDoNothing()
+        .returning({id: sessions.id});
+      if (saved) return c.json(saved, 201);
+      // The first response may have been lost after the insert committed.
+      const [prior] = await db.select({ id: sessions.id }).from(sessions)
+        .where(and(eq(sessions.singer, singer), sql`${sessions.take}->>'clientId' = ${entry.take.clientId!}`));
+      return c.json(prior, 201);
     },
   );
 }

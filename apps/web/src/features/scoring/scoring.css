@@ -1,19 +1,19 @@
 .scoring h2 {
-  font:600 25px/1.2 var(--font-serif);
+  font:600 20px/1.2 var(--font-serif);
   letter-spacing:-.6px;
-  margin:28px 0 14px;
+  margin:18px 0 9px;
 }
 .scoring .searchLine {gap:10px;flex-wrap:wrap}
 .scoring .searchLine select {max-width:100%}
 .overview { display:grid; grid-template-columns:auto minmax(280px,1fr); gap:18px 7%; align-items:center}
 .overview .metrics {gap:clamp(24px,4vw,62px)}
-.overview .metrics b {font-size:34px;line-height:1.2;margin-bottom:4px}
+.overview .metrics b {font-size:26px;line-height:1.2;margin-bottom:4px}
 .overview p {grid-column:1/-1;border-top:1px solid #eeeae3;padding-top:14px}
 .distribution {font-size:14px;font-weight:600}
 .bands{display:flex;gap:2px;height:12px;border-radius:10px;overflow:hidden;margin-bottom:9px}
-.focusRow{display:grid;grid-template-columns:54px minmax(0,1fr) minmax(0,1.2fr) auto; gap:16px;align-items:center;overflow-wrap:anywhere}
-.noteBadge {font:600 21px var(--font-serif); display:grid;place-items:center; height:54px;background:color-mix(in srgb,currentColor 8%,white);border-radius:12px}
-.focusRow+.focusRow{border-top:1px solid #eeeae3;margin-top:18px;padding-top:18px}
+.focusRow{display:grid;grid-template-columns:42px minmax(0,1fr) minmax(0,1.2fr) auto; gap:16px;align-items:center;overflow-wrap:anywhere}
+.noteBadge {font:600 21px var(--font-serif); display:grid;place-items:center; height:42px;background:color-mix(in srgb,currentColor 8%,white);border-radius:6px}
+.focusRow+.focusRow{border-top:1px solid #eeeae3;margin-top:10px;padding-top:10px}
 .focusRow p {margin-top:3px}
 .focusRow strong {font-weight:625}
 .scoring .combined{margin-top:16px;padding-block:16px}

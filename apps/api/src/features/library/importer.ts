@@ -1,3 +1,4 @@
+import { tempoClock, type TempoChange } from "@utantill/core/tempo";
 import { signs, cMajor,type KeySignature } from "@utantill/core/keySignature";
 import { DOMParser, type Element } from "@xmldom/xmldom";
 import { unzipSync, strFromU8 } from "fflate";
@@ -98,17 +99,23 @@ function separateDivisi(lines: Line[], measureCount: number) {
     const candidates = lines.filter(l => !main.has(l) && staves.has(l.staff));
     if (lines.length - candidates.length === 4) {
       const primary = lines.filter(l => main.has(l) || !staves.has(l.staff));
-      lines.splice(0, lines.length, ...primary);
+
       const byBar = Array.from({ length: measureCount }, () => [] as { host: Line; n: VoiceNote }[]);
       for (const host of primary)
         for (const n of host.notes) byBar[n.bar].push({ host, n });
+      // Preserve a short solo line or an independent text as its own voice.
+      const matchesFor = (line: Line, note: VoiceNote) => byBar[note.bar].filter(({host,n})=>
+        host.staff === line.staff && n.start < note.start + note.duration &&
+        note.start < n.start + n.duration);
+      if(candidates.some(line=>line.notes.some(note=>{
+        const matches=matchesFor(line,note);
+        return !matches.length || (note.word && !matches.some(m=>m.n.word===note.word));
+      }))) return {splits,divisi};
+      lines.splice(0, lines.length, ...primary);
       for (const line of candidates) {
         const groups = new Map<Line, VoiceNote[]>();
         for (const note of line.notes) {
-          const matches = byBar[note.bar].filter(({ host, n }) =>
-            host.staff === line.staff && n.start < note.start + note.duration &&
-            note.start < n.start + n.duration);
-          check(matches.length, "Extra voice outside a split in measure " + (note.bar + 1));
+          const matches = matchesFor(line,note);
           const aligned = matches.filter(({ n }) => n.start === note.start && n.duration === note.duration);
           const [{ host, n }] = (aligned.length ? aligned : matches).sort((a, b) =>
             Math.abs(a.n.midi - note.midi) - Math.abs(b.n.midi - note.midi));
@@ -152,14 +159,7 @@ export function readScore(file: string, bytes: Uint8Array): Song {
       text(n, "part-name"),
     ]),
   );
-  const tempos = Array.from(root.getElementsByTagName("sound"))
-    .map((n) => Number(n.getAttribute("tempo")))
-    .filter(Boolean);
-  const bpm = Math.round(tempos[0] || Number(text(root, "per-minute")) || 88);
-  check(
-    bpm >= 40 && bpm <= 160 && tempos.every((t) => Math.round(t) === bpm),
-    "Use one fixed tempo from 40 to 160 BPM.",
-  );
+  const marks = new Map<number, Map<number, number>>();
   const scoreParts = children(root, "part");
   check(scoreParts.length > 0, "The score contains no parts.");
   const measures = children(scoreParts[0], "measure");
@@ -234,6 +234,19 @@ export function readScore(file: string, bytes: Uint8Array): Song {
           )
             transpose = 0;
           check(transpose % 12 === 0, "Export parts in concert pitch.");
+          continue;
+        }
+        if (item.localName === "direction" || item.localName === "sound") {
+          const sound = item.localName === "sound" ? item : children(item, "sound")[0];
+          const bpm = Math.round(Number(sound?.getAttribute("tempo") || text(item, "per-minute")));
+          if (bpm) {
+            const offset = round(cursor + Number(text(item, "offset")) / divisions);
+            check(bpm >= 40 && bpm <= 160 && offset >= 0, "Invalid tempo in measure " + (bar+1));
+            const local = marks.get(bar) ?? new Map<number, number>();
+            check(!local.has(offset) || local.get(offset) === bpm, "Conflicting tempos in measure " + (bar+1));
+            local.set(offset, bpm);
+            marks.set(bar, local);
+          }
           continue;
         }
         if (!["forward", "backup", "note"].includes(item.localName ?? ""))
@@ -323,13 +336,13 @@ export function readScore(file: string, bytes: Uint8Array): Song {
   const { splits, divisi: aligned } = separateDivisi(lines, measures.length);
   divisi += aligned;
   check(
-    lines.length === 4,
+    lines.length >= 1 && lines.length <= 16,
     "Found " +
       lines.length +
-      " pitched voices. Export exactly four monophonic lines in SATB order.",
+      " pitched voices. Export between 1 and 16 vocal lines.",
   );
   const indexes = lines.map((l) => partNumber(l.name));
-  const named = indexes.every((n) => n >= 0) && new Set(indexes).size === 4;
+  const named = lines.length === 4 && indexes.every((n) => n >= 0) && new Set(indexes).size === 4;
   const order: number[] = [];
   let repeatStart = 0,
     ending = -1;
@@ -377,7 +390,37 @@ export function readScore(file: string, bytes: Uint8Array): Song {
     return order.flatMap((written, bar) =>
       byBar[written].map(n => ({ ...n, bar })));
   };
-  const primary = parts.map((_, i) => lines[named ? indexes.indexOf(i) : i]);
+  const bpm = marks.get(0)?.get(0) ?? 88;
+  const tempos: TempoChange[] = [];
+  let tempo = bpm;
+  order.forEach((written, bar) => {
+    const local = marks.get(written);
+    if (!local) return;
+    for (const [offset, target] of [...local].sort(([a],[b]) => a-b)) {
+      if (target === tempo) continue;
+      const start = round(boundaries[bar] + offset);
+      check(start < boundaries[bar+1], "Tempo outside measure " + (bar+1));
+      tempos.push({ start, end: start, bpm: target });
+      tempo = target;
+    }
+  });
+  const primary = named ? parts.map((_, i) => lines[indexes.indexOf(i)]) : lines;
+  const custom = primary.length !== 4 ||
+    (!ttbb && !named && new Set(primary.map(l=>l.name)).size===4 && primary.every(l=>l.name.trim()));
+  const used = new Set<string>();
+  const voices = primary.map(({name}, i) => {
+    const base = name.trim().slice(0,40) || "Voice " + (i+1);
+    let label = base, j = 1;
+    while (used.has(label)) label = base + " " + (++j);
+    used.add(label);
+    return label;
+  });
+  const clefs = primary.map(({name, notes}) => {
+    const family = partNumber(name);
+    if (family >= 0) return family;
+    const mean = notes.reduce((sum,n) => sum+n.midi, 0) / notes.length;
+    return mean < 52 ? 3 : mean < 60 ? 2 : 0;
+  });
   const tracks = primary.map(line => expand(line.notes));
   const backing = splits.map(({ host, notes }) => ({
     channel: primary.indexOf(host), notes: expand(notes),
@@ -420,7 +463,7 @@ export function readScore(file: string, bytes: Uint8Array): Song {
         " played · " +
         tracks.flat().length +
         " notes · " +
-        (ttbb
+        (custom ? primary.length + " voices" : ttbb
           ? "TTBB"
           : named
             ? "SATB names matched"
@@ -428,14 +471,16 @@ export function readScore(file: string, bytes: Uint8Array): Song {
         (divisi
           ? " · " +
             divisi +
-            " chord tones in accompaniment, primary pitches scored"
+            " divisi pitches"
           : "") +
         (backing.length ? " · independent divisi in accompaniment" : "") +
-        (tempos.length || text(root, "per-minute") ? "" : " · assumed 88 BPM"),
+        (marks.get(0)?.has(0) ? "" : " · assumed 88 BPM"),
     },
   ];
   return {
     key:readKey(root),
+    ...(custom ? { voices, clefs } : {}),
+    ...(tempos.length ? { tempos } : {}),
     voicing: ttbb ? "TTBB" : "SATB",
     id: "",
     revision: 1,
@@ -460,6 +505,7 @@ function midiCheck(song: Song, file: string, data: Uint8Array): AssetCheck {
   );
   const events: { start: number; midi: number; duration: number }[] = [];
   let tempoOK = true;
+  const clock = tempoClock(song);
   for (const track of midi.tracks) {
     let ticks = 0;
     const open = new Map<number, typeof events>();
@@ -468,7 +514,7 @@ function midiCheck(song: Song, file: string, data: Uint8Array): AssetCheck {
       const start = ticks / ppq;
       if (
         event.type === "setTempo" &&
-        Math.abs(60000000 / event.microsecondsPerBeat - song.bpm) > 1
+        Math.abs(60000000 / event.microsecondsPerBeat - clock.bpm(start)) > 1
       )
         tempoOK = false;
       if (
@@ -492,11 +538,11 @@ function midiCheck(song: Song, file: string, data: Uint8Array): AssetCheck {
   check(events.length, "No pitched MIDI notes.");
   const hint =
     song.voicing === "TTBB" ? -1 : partNumber(file.split("/").pop()!);
-  const options = hint >= 0 ? [hint] : [4, 0, 1, 2, 3];
+  const options = !song.voices && hint >= 0 ? [hint] : [-1, ...song.tracks.keys()];
   const best = options
     .map((i) => {
-      const primary = i === 4 ? song.tracks.flat() : song.tracks[i];
-      const backing = (song.backing ?? []).filter(b => i === 4 || b.channel === i);
+      const primary = i === -1 ? song.tracks.flat() : song.tracks[i];
+      const backing = (song.backing ?? []).filter(b => i === -1 || b.channel === i);
       const expected = [...primary, ...backing.flatMap(b => b.notes)].flatMap(n => [
         n, ...(n.extra ?? []).map(p => ({ midi: p.midi, start: n.start, duration: n.duration })),
       ]);
@@ -551,7 +597,7 @@ async function inspect(
       { path: file, size: data.length },
       { duration: true },
     );
-    const expected = (song.boundaries.at(-1)! * 60) / song.bpm;
+    const expected = tempoClock(song).time(song.boundaries.at(-1)!);
     check(format.duration, "Cannot determine audio length.");
     const diff = format.duration - expected;
     const ok = Math.abs(diff) <= Math.max(1, expected * 0.02);

@@ -69,14 +69,36 @@ try {
   );
   const form = new FormData();
   form.append("file", new File([await readFile("apps/web/public/example-choir.zip")], "score.zip"));
-  form.append("mode", "save");
+  form.append("mode", "preview");
+  const preview = await app.request("/api/songs/import", {method:"POST",body:form,headers});
+  const draft = await preview.json();
+  draft.tracks[0][0].word = "Draft";
+  form.set("mode", "save");
+  form.set("draft", JSON.stringify(draft));
   const imported = await app.request("/api/songs/import", {
     method: "POST",
     body: form,
     headers,
   });
   assert.equal(imported.status, 200);
-  const { id } = await imported.json();
+  const song = await imported.json();
+  const { id } = song;
+  assert.equal(song.tracks[0][0].word, "Draft");
+  song.tracks[0][0].word = "Revision";
+  song.voices = ["S1","A","T","B","S2"];
+  song.tracks.push(song.tracks[0]);
+  song.tempos = [{start:0,end:3,bpm:70}];
+  const update = () => app.request("/api/songs/"+id,{
+    method:"PUT", headers:{...headers,"Content-Type":"application/json"},body:JSON.stringify(song),
+  });
+  assert.equal((await update()).status,200);
+  assert.equal((await update()).status,409);
+  const loaded = await (await app.request("/api/songs/"+id)).json();
+  assert.equal(loaded.tracks[4][0].word,"Revision");
+  assert.deepEqual(loaded.tempos, song.tempos);
+  song.revision = loaded.revision;
+  song.tracks[0][0].duration = 20;
+  assert.equal((await update()).status,400);
   assert.equal((await app.request("/api/songs/" + id + "/archive", { headers })).status, 200);
   assert.equal((await app.request("/api/songs/" + id + "/archive", { headers: bob.headers })).status, 200);
   assert.equal((await app.request("/api/songs/" + id, { method: "PUT", headers: bob.headers })).status, 403);
@@ -113,17 +135,20 @@ try {
   }
   assert.equal((await app.request(path, { method: "POST", headers: bob.headers })).status, 403);
   assert.equal((await app.request(path, { method: "POST", headers: { origin } })).status, 401);
-  const saved = await app.request(path, {
+  const clientId = randomUUID();
+  const saveTake = () => app.request(path, {
     method: "POST",
     headers: { ...headers, "Content-Type": "application/json" },
     body: JSON.stringify({
-      part: "Soprano",
+      part: "S2",
       seconds: 1,
       accuracy: null,
-      take: { recorded: true, frames: [], segments: [{ at: 0, beat: 0, duration: 1, bpm: 88 }] },
+      take: { clientId, score: {...loaded,track:loaded.tracks[4],timing:{bpm:loaded.bpm,tempos:loaded.tempos}}, recorded: true, frames: [], segments: [{ at: 0, beat: 0, duration: 1, bpm: 88 }] },
     }),
   });
+  const saved = await saveTake();
   assert.equal(saved.status, 201);
+  assert.deepEqual(await (await saveTake()).json(), await saved.clone().json());
   assert.equal(
     (await (await app.request(path + "/scoring", { headers })).json()).recordings.length,
     1,

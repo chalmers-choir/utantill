@@ -1,8 +1,8 @@
 import {cMajor,type KeySignature} from "./keySignature";
 export const parts = ["Soprano", "Alto", "Tenor", "Bass"] as const;
 export const men = ["Tenor 1", "Tenor 2", "Bass 1", "Bass 2"] as const;
-export const voiceNames = (song: { voicing?: string }) =>
-  song.voicing === "TTBB" ? men : parts;
+export const voiceNames = (song: { voicing?: string; voices?: string[] }) =>
+  song.voices ?? (song.voicing === "TTBB" ? men : parts);
 export const bars = 16;
 export const beats = bars * 4;
 // Each column is one SATB chord. Letter case and octave numbers are explicit
@@ -85,6 +85,7 @@ export type VoiceNote = ReturnType<typeof pitch> & {
   bar: number;
   word: string;
   cents: number;
+  explicit?: boolean;
   extra?: ReturnType<typeof pitch>[];
 };
 export type AssetCheck = {
@@ -93,6 +94,9 @@ export type AssetCheck = {
   detail: string;
 };
 export type Song = {
+  voices?: string[];
+  clefs?: number[];
+  tempos?: import("./tempo").TempoChange[];
   key:KeySignature;
   voicing?: "SATB" | "TTBB";
   id: string;

@@ -1,7 +1,27 @@
 import { z } from "zod";
+export const voiceList = z
+  .array(z.string().trim().min(1).max(48))
+  .min(1)
+  .max(16)
+  .refine((names) => new Set(names).size === names.length);
+export const tempoList = z
+  .array(
+    z.object({
+      start: z.number().nonnegative(),
+      end: z.number().nonnegative(),
+      bpm: z.number().int().min(40).max(160),
+    }),
+  )
+  .max(5000)
+  .refine((items) =>
+    items.every(
+      (m, i) => m.end >= m.start && (!i || (m.start > items[i - 1].start && m.start >= items[i - 1].end)),
+    ),
+  );
 export const voiceSchema = z.object({
   extra: z.array(z.object({ name: z.string(), midi: z.number(), line: z.number() })).optional(),
   name: z.string(),
+  explicit: z.boolean().optional(),
   word: z.string(),
   line: z.number().int(),
   midi: z.number().int(),
@@ -24,9 +44,7 @@ const group = z.object({
   part: z.string(),
   total: counts,
   boundaries: z.array(z.number()),
-  notes: z.array(
-    z.object({ note: voiceSchema, score: counts, attempts: z.number(), misses: z.number() }),
-  ),
+  notes: z.array(z.object({ note: voiceSchema, score: counts, attempts: z.number(), misses: z.number() })),
 });
 const row = z.object({
   id: z.number(),
@@ -35,12 +53,15 @@ const row = z.object({
   part: z.string(),
   title: z.string(),
   song: z.string(),
-  mix: z.object({
-    revision: z.number(),
-    bpm: z.number(),
-    beat: z.number(),
-    duration: z.number(),
-  }).nullable(),
+  mix: z
+    .object({
+      voices: voiceList.optional(),
+      revision: z.number(),
+      bpm: z.number(),
+      beat: z.number(),
+      duration: z.number(),
+    })
+    .nullable(),
   accuracy: z.number().nullable(),
 });
 export const reportSchema = z.object({ groups: z.array(group), recordings: z.array(row) });

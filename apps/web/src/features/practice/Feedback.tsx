@@ -11,7 +11,7 @@ function RecordingControls() {
   return (
     <>
       <Button
-        disabled={practice.pending}
+        disabled={practice.pending || practice.preparing}
         onClick={() => void practice.mic()}
         variant="outline"
         className={"mic " + (practice.stream ? "enabled" : "")}
@@ -23,7 +23,7 @@ function RecordingControls() {
       <Button
         variant="outline"
         className={"mic recordButton " + (practice.armed ? "armed" : "")}
-        disabled={practice.pending}
+        disabled={practice.pending || practice.preparing}
         aria-pressed={practice.armed}
         title={recordingNotice}
         aria-describedby={practice.armed ? "recording-notice" : undefined}

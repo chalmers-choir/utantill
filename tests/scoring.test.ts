@@ -181,3 +181,13 @@ test("seeking schedules every voice on one clock and stops them together", () =>
   playback.stop()
   assert.equal(stops, 4)
 })
+
+test("an inserted attack does not detach later notes from earlier takes",()=>{
+ const {add,result}=scoringReport()
+ const latest=recording([0,0])
+ latest.take.score!.track=[{...demo.tracks[0][0],duration:.5},{...demo.tracks[0][0],start:.5,duration:.5},...demo.tracks[0].slice(1)]
+ add(latest)
+ add(recording([0,0]))
+ assert.equal(result.groups[0].notes[2].attempts,2)
+ assert.equal(result.groups[0].notes[0].attempts,1)
+})

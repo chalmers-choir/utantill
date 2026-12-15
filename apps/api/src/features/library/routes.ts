@@ -6,7 +6,9 @@ import { randomUUID } from "node:crypto";
 import { type Song } from "@utantill/core/music";
 import { inspectZip } from "./importer";
 import type { Database } from "../../db/connection";
-import { voiceSchema } from "@utantill/core/report";
+import { blankScore, scoreProblem } from "@utantill/core/edit";
+import { zipSync } from "fflate";
+import { voiceList, tempoList, voiceSchema } from "@utantill/core/report";
 const label = z.string().trim().min(1).max(300);
 const keySchema = z.object({
   fifths: z.number().int().min(-7).max(7),
@@ -17,16 +19,23 @@ const metadata = z.object({
   composer: z.string().max(300),
   bpm: z.number().int().min(40).max(160),
 });
-export const schema = metadata.extend({
+const content = metadata.extend({
+  voices: voiceList.optional(),
+  clefs: z.array(z.number().int().min(0).max(3)).max(16).optional(),
+  tempos: tempoList.optional(),
+  tracks: z.array(z.array(voiceSchema)).min(1).max(16),
+  backing: z
+    .array(z.object({ channel: z.number().int().min(0).max(15), notes: z.array(voiceSchema) }))
+    .optional(),
+});
+export const schema = content.extend({
   key: keySchema,
   voicing: z.enum(["SATB", "TTBB"]).optional(),
   id: z.string(),
   revision: z.number().int(),
   meter: z.tuple([z.number(), z.number()]),
   meters: z.array(z.tuple([z.number(), z.number()])).optional(),
-  backing: z.array(z.object({ channel: z.number().int().min(0).max(3), notes: z.array(voiceSchema) })).optional(),
   boundaries: z.array(z.number()),
-  tracks: z.array(z.array(voiceSchema)),
   assets: z.array(
     z.object({
       file: z.string(),
@@ -49,7 +58,7 @@ export function compareTitles(a: { title: string }, b: { title: string }) {
 }
 
 export function registerSongs(api: OpenAPIHono, db: Database) {
-  api.use("/api/songs/import", bodyLimit({ maxSize: 65 * 1024 * 1024 }));
+  api.use("/api/songs/import", bodyLimit({ maxSize: 75 * 1024 * 1024 }));
   api.openapi(
     createRoute({
       method: "get",
@@ -57,10 +66,12 @@ export function registerSongs(api: OpenAPIHono, db: Database) {
       responses: { 200: json(z.array(schema.omit({ tracks: true, backing: true }))) },
     }),
     async (c) => {
-      const rows = await db.select({
-        info: sql<Omit<Song, "tracks" | "backing">>`${songs.score} - 'tracks' - 'backing'`,
-      }).from(songs);
-      return c.json(rows.map(row => row.info).sort(compareTitles));
+      const rows = await db
+        .select({
+          info: sql<Omit<Song, "tracks" | "backing">>`${songs.score} - 'tracks' - 'backing'`,
+        })
+        .from(songs);
+      return c.json(rows.map((row) => row.info).sort(compareTitles));
     },
   );
   api.openapi(
@@ -74,6 +85,7 @@ export function registerSongs(api: OpenAPIHono, db: Database) {
             "multipart/form-data": {
               schema: z.object({
                 file: z.instanceof(File).openapi({ type: "string", format: "binary" }),
+                draft: z.string().optional(),
                 mode: z.enum(["preview", "save"]),
               }),
             },
@@ -83,13 +95,29 @@ export function registerSongs(api: OpenAPIHono, db: Database) {
       responses: { 200: json(schema), 400: error },
     }),
     async (c) => {
-      const { file, mode } = c.req.valid("form");
+      const { file, mode, draft } = c.req.valid("form");
       if (file.size > 64 * 1024 * 1024) return c.json({ message: "ZIP limit is 64 MB." }, 400);
-      const bytes = Buffer.from(await file.arrayBuffer());
+      const input = Buffer.from(await file.arrayBuffer());
+      const bytes = /\.(musicxml|xml|mxl)$/i.test(file.name)
+        ? Buffer.from(zipSync({ [file.name.split(/[\\/]/).pop()!]: input }))
+        : input;
       let song: Song;
       try {
         song = await inspectZip(bytes);
+        if (draft && mode === "save") {
+          const edits = content.extend({ key: keySchema }).parse(JSON.parse(draft));
+          song = {
+            ...song,
+            backing: undefined,
+            voices: undefined,
+            clefs: undefined,
+            tempos: undefined,
+            ...edits,
+          };
+        }
         schema.parse(song);
+        const problem = scoreProblem(song);
+        if (problem) throw Error(problem);
       } catch (err) {
         return c.json({ message: err instanceof Error ? err.message : "Cannot read ZIP." }, 400);
       }
@@ -104,6 +132,39 @@ export function registerSongs(api: OpenAPIHono, db: Database) {
           archive: bytes.toString("base64"),
         });
       }
+      return c.json(song, 200);
+    },
+  );
+  api.openapi(
+    createRoute({
+      method: "post",
+      path: "/api/songs/new",
+      request: {
+        body: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: content.extend({
+                key: keySchema,
+                bars: z.number().int().min(1).max(1000),
+                meter: z.tuple([
+                  z.number().int().min(1).max(12),
+                  z.union([z.literal(2), z.literal(4), z.literal(8)]),
+                ]),
+                voicing: z.enum(["SATB", "TTBB"]),
+              }),
+            },
+          },
+        },
+      },
+      responses: { 200: json(schema), 400: error },
+    }),
+    async (c) => {
+      const { bars, meter, voicing, ...draft } = c.req.valid("json");
+      const song = { ...blankScore(bars, meter, voicing), ...draft, id: randomUUID() };
+      const problem = scoreProblem(song);
+      if (problem) return c.json({ message: problem }, 400);
+      await db.insert(songs).values({ id: song.id, revision: 1, score: song });
       return c.json(song, 200);
     },
   );
@@ -151,10 +212,11 @@ export function registerSongs(api: OpenAPIHono, db: Database) {
       });
     },
   );
-  const edits = metadata.extend({
+  const edits = content.partial().extend({
+    ...metadata.shape,
     key: keySchema.optional(),
     revision: z.number().int(),
-    offsets: z.array(z.array(voiceSchema.shape.cents)),
+    offsets: z.array(z.array(voiceSchema.shape.cents)).optional(),
   });
   api.openapi(
     createRoute({
@@ -171,18 +233,31 @@ export function registerSongs(api: OpenAPIHono, db: Database) {
     }),
     async (c) => {
       const { id } = c.req.valid("param");
-      const { offsets, title, composer, bpm, revision, key } = c.req.valid("json");
+      const { offsets, title, composer, bpm, revision, key, tracks, voices, clefs, tempos, backing } =
+        c.req.valid("json");
       const song = await find(id);
       if (!song) return c.json({ message: "Song not found." }, 404);
-      if (offsets.length !== 4 || song.tracks.some((t, i) => t.length !== offsets[i]?.length))
-        return c.json({ message: "Offsets do not match this score." }, 400);
-      song.tracks.forEach((t, i) => t.forEach((n, j) => (n.cents = offsets[i][j])));
+      if (revision !== song.revision)
+        return c.json({ message: "A newer version exists. Your changes are still open here." }, 409);
+      if (tracks) {
+        Object.assign(song, { tracks, voices, clefs, tempos, backing });
+        const problem = scoreProblem(song);
+        if (problem) return c.json({ message: problem }, 400);
+      } else {
+        if (
+          !offsets ||
+          offsets.length !== song.tracks.length ||
+          song.tracks.some((t, i) => t.length !== offsets[i]?.length)
+        )
+          return c.json({ message: "Offsets do not match this score." }, 400);
+        song.tracks.forEach((t, i) => t.forEach((n, j) => (n.cents = offsets[i][j])));
+      }
       Object.assign(song, { key: key ?? song.key, title, composer, bpm, revision: revision + 1 });
       const saved = await db
         .update(songs)
         .set({ revision: revision + 1, score: song })
         .where(and(eq(songs.id, id), eq(songs.revision, revision)))
-        .returning();
+        .returning({ id: songs.id });
       if (!saved.length)
         return c.json(
           {

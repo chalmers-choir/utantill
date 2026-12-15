@@ -25,7 +25,7 @@ export function findMixes(rows: Row[], local: ReadonlySet<IDBValidKey>, song?: s
 
   const mixes: Mix[] = [];
   for (const [key, group] of groups) {
-    const names = men.some(name => name === group[0].part) ? men : parts;
+    const names = group[0].mix?.voices ?? (men.some(name => name === group[0].part) ? men : parts);
     const voices = names.map(name => group.filter(row => row.part === name));
     if (voices.some(takes => !takes.length)) continue;
 

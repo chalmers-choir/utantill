@@ -11,9 +11,9 @@
   color: #282620;
   font-family: var(--font-sans);
   font-size: 16px;
-  --header: 72px;
-  --title: 142px;
-  --margin: 32px;
+  --header: 54px;
+  --title: 87px;
+  --margin: 18px;
 }
 button,
 a,
@@ -35,7 +35,7 @@ button svg,
   stroke-width: 1.85;
 }
 .wrap {
-  width: min(91%, 1376px);
+  width: min(95%, 1480px);
   margin: auto;
 }
 .row,
@@ -68,7 +68,7 @@ header .wrap {
   height: 100%;
 }
 .brand {
-  font: 650 29px var(--font-serif);
+  font: 650 24px var(--font-serif);
   letter-spacing: -1.35px;
   gap: 10px;
 }
@@ -83,7 +83,7 @@ nav a {
   height: 100%;
   position: relative;
   color: #736f67;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 550;
 }
 nav a.active,
@@ -118,23 +118,23 @@ header button svg {
 }
 .piece {
   height: var(--title);
-  gap: 21px;
+  gap: 14px;
 }
 .cover {
-  width: 80px;
-  height: 80px;
+  width: 54px;
+  height: 54px;
   border-radius: 13px;
   box-shadow: 0 2px 4px #6931121c;
 }
 h1 {
-  font: 580 39px/1.18 var(--font-serif);
-  letter-spacing: -1.45px;
+  font: 600 27px/1.18 var(--font-serif);
+  letter-spacing: -.8px;
 }
 .description p,
 .record p,
 .empty p {
   color: #746f68;
-  font-size: 15px;
+  font-size: 14px;
   margin-top: 6px;
 }
 .description span {
@@ -148,11 +148,11 @@ h1 {
   background: #eeece6;
   padding: 4px;
   gap: 2px;
-  border-radius: 12px;
+  border-radius: 7px;
   box-shadow: inset 0 0 0 1px #00000005;
 }
 .parts button {
-  padding: 9px 18px;
+  padding: 5px 12px;
   font-size: 14px;
   line-height: 20px;
   font-weight: 550;
@@ -169,13 +169,13 @@ h1 {
   font-weight: 650;
 }
 .mixer {
-  height: 44px;
-  border-radius: 11px;
+  height: 36px;
+  border-radius: 6px;
 }
 .player {
   display: flex;
   flex-direction: column;
-  border-radius: 20px;
+  border-radius: 9px;
   box-shadow:
     0 4px 13px #3a240709,
     0 1px 3px #39290c06;
@@ -206,7 +206,7 @@ main.focus:not(.history) .player {
 }
 .feedback {
   padding: 0 22px 0 29px;
-  height: 68px;
+  height: 50px;
   flex: none;
   gap: 17px;
   border-bottom: 1px solid #ece9e3;
@@ -269,7 +269,8 @@ main.focus:not(.history) .player {
 }
 .score {
   flex: 1;
-  margin: 12px 0 13px;
+  overflow-y: auto;
+  margin: 6px 0;
   min-height: 0;
   position: relative;
   user-select: none;
@@ -287,14 +288,14 @@ main.focus:not(.history) .player {
   font-weight: 600;
 }
 footer {
-  padding: 0 30px 21px;
+  padding: 0 18px 14px;
   flex: none;
 }
 .timeline {
   gap: 16px;
   font-size: 13px;
   font-variant-numeric: tabular-nums;
-  margin: 0 0 15px;
+  margin: 0 0 7px;
   font-weight: 550;
   color: #736e67;
 }
@@ -362,8 +363,8 @@ input[type="range"]::-moz-range-thumb {
   color: #726d65;
 }
 .play {
-  width: 60px;
-  height: 60px;
+  width: 48px;
+  height: 48px;
   border-radius: 50%;
   box-shadow: 0 3px 6px #ce451428;
   font-size: 24px;
@@ -387,12 +388,14 @@ input[type="range"]::-moz-range-thumb {
 .popup {
   background: white;
   border: 1px solid var(--color-line);
-  border-radius: 16px;
+  border-radius: 9px;
   box-shadow:
     0 10px 55px #25190820,
     0 3px 5px #2519080a;
-  padding: 20px;
-  width: min(300px, 94vw);
+  max-height: 80dvh;
+  overflow: auto;
+  padding: 14px;
+  width: min(320px, 94vw);
   display: grid;
   gap: 16px;
   z-index: 5;
@@ -497,19 +500,19 @@ h2 {
 }
 @media (max-height: 880px) {
   :root {
-    --header: 62px;
-    --title: 111px;
+    --header: 52px;
+    --title: 82px;
     --margin: 20px;
   }
   .cover {
-    width: 68px;
-    height: 68px;
+    width: 50px;
+    height: 50px;
   }
   h1 {
-    font-size: 35px;
+    font-size: 26px;
   }
   .feedback {
-    height: 57px;
+    height: 48px;
   }
   .score {
     margin: 8px 0;
@@ -568,7 +571,7 @@ h2 {
 @media (max-width: 790px) {
   :root {
     --header: 57px;
-    --title: 152px;
+    --title: 124px;
     --margin: 10px;
   }
   .brand {
@@ -601,7 +604,7 @@ h2 {
     border-radius: 9px;
   }
   h1 {
-    font-size: 28px;
+    font-size: 23px;
   }
   .description p {
     font-size: 13px;
@@ -1170,3 +1173,6 @@ textarea,
 .scoring > .recordingNotice {
   margin: -10px 0 20px;
 }
+
+.voicePicker { background:white; border:1px solid var(--color-line); border-radius:6px; height:36px; padding:0 10px; font-size:14px; max-width:min(55vw,250px) }
+.mixRow span {overflow:hidden; text-overflow:ellipsis; white-space:nowrap}

@@ -14,7 +14,7 @@ import {
 } from "@tanstack/react-router";
 import { Layout } from "./app/Layout";
 import { PracticePage } from "./features/practice/PracticePage";
-import { practice } from "./features/practice/session";
+import { practice, resumeUploads } from "./features/practice/session";
 import { canEdit, initializeAuth, preference, singer } from "./app/auth";
 
 function requireEditor() {
@@ -76,6 +76,7 @@ const router = createRouter({
   ]),
 });
 void initializeAuth().then(() => {
+  resumeUploads();
   practice.inputId = localStorage[preference("microphone")] ?? "";
   practice.offset = Number(localStorage[preference("delay")] ?? 100);
   createRoot(document.getElementById("root")!).render(<RouterProvider router={router} />);

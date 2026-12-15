@@ -74,7 +74,7 @@ function AveragePitch({group}:{group:Group}){
   </div>
 }
 
-export function Scoring({url,waitForSave}:{url:string;waitForSave:()=>Promise<void>}){
+export function Scoring({url,waitForSave}:{url:string;waitForSave:()=>Promise<string>}){
   const [range,period]=useState("all")
   const [data,setData]=useState<Report>()
   const [review,select]=useState<Session>()
@@ -82,11 +82,15 @@ export function Scoring({url,waitForSave}:{url:string;waitForSave:()=>Promise<vo
   const [count,show]=useState(20)
   const [loading,open]=useState<number>()
   const [error,fail]=useState("")
+  const [warning,warn]=useState("")
   useEffect(()=>{
     const controller=new AbortController()
     setData(undefined)
     fail("")
-    void waitForSave().then(()=>fetch(url+"/scoring?range="+range,{signal:controller.signal})).then(r=>{
+    void waitForSave().then(message=>{
+      if(!controller.signal.aborted)warn(message)
+      return fetch(url+"/scoring?range="+range,{signal:controller.signal})
+    }).then(r=>{
       if(!r.ok)throw Error()
       return r.json()
     }).then((report:Report)=>{if(!controller.signal.aborted)setData(report)})
@@ -117,6 +121,7 @@ export function Scoring({url,waitForSave}:{url:string;waitForSave:()=>Promise<vo
       </div>
     </div>
     <p className="recordingNotice">{recordingNotice}</p>
+    {warning && <p role="status" className="problem">{warning}</p>}
     {error && <p role="alert" className="problem">{error}</p>}
     {!data?!error&&<p>Loading scores…</p>:!rows.length?
       <section className="paper"><div className="empty">

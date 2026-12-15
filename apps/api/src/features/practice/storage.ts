@@ -2,12 +2,12 @@ import { pgTable, serial, text, integer, timestamp, jsonb } from "drizzle-orm/pg
 import { sql } from "drizzle-orm";
 import type { Database } from "../../db/connection";
 import type { Take } from "@utantill/core/take";
-import { parts, men } from "@utantill/core/music";
+
 type StoredTake = Omit<Take, "frames"> & { frames: [number, number][] };
 export const sessions = pgTable("practice_sessions", {
   id: serial().primaryKey(),
   singer: text().notNull(),
-  part: text({ enum: [...parts, ...men] as const }).notNull(),
+  part: text().notNull(),
   seconds: integer().notNull(),
   accuracy: integer(),
   take: jsonb().$type<StoredTake>(),
@@ -19,4 +19,6 @@ export async function initializePractice(db: Database) {
   accuracy integer, played timestamptz NOT NULL DEFAULT now())`);
 
   await db.execute(sql`ALTER TABLE practice_sessions ADD COLUMN IF NOT EXISTS take jsonb`);
+  await db.execute(sql`CREATE UNIQUE INDEX IF NOT EXISTS practice_upload
+    ON practice_sessions (singer, (take->>'clientId')) WHERE take ? 'clientId'`);
 }

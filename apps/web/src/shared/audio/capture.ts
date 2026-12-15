@@ -5,7 +5,12 @@ const modules = new WeakMap<AudioContext, Promise<void>>();
 export async function prepare(ctx: AudioContext) {
   if (!modules.has(ctx))
     modules.set(ctx, ctx.audioWorklet.addModule("/capture.js"));
-  await modules.get(ctx);
+  try {
+    await modules.get(ctx);
+  } catch (err) {
+    modules.delete(ctx);
+    throw err;
+  }
 }
 
 export function listen(
@@ -67,7 +72,7 @@ export class Recording {
   }
 }
 
-async function withVoices<T>(singer: string, run: (db: IDBDatabase) => Promise<T>) {
+export async function withVoices<T>(singer: string, run: (db: IDBDatabase) => Promise<T>) {
   const db = await new Promise<IDBDatabase>((resolve, reject) => {
     const req = indexedDB.open("utantill-recordings-" + singer, 1);
     req.onupgradeneeded = () => req.result.createObjectStore("voices");

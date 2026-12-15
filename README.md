@@ -1,5 +1,7 @@
 # Utantill
 
+For work on notation, playback or recording, see the [score editor and practice handoff](HANDOFF.md).
+
 ## Development
 
 Install Bun 1.4.5 and Docker with Compose. From the repository root run
@@ -60,13 +62,21 @@ The demo uses a custom SATB setting of Beethoven’s Ode to Joy with the first v
 
 ## Library and import
 
-Choose **Library → Import song**. Upload a ZIP with exactly one score-partwise MusicXML file (.musicxml, .xml or .mxl). An example ZIP is linked on the import page. The server keeps the original ZIP and a normalized JSONB score. Limits are 64 MB compressed, 128 MB unpacked and 12 MB for the XML.
+Choose **Library → Add song**. Start a blank SATB or TTBB score, or open partwise MusicXML (.musicxml, .xml or .mxl) directly or inside a ZIP. Choose **Edit draft** to correct the preview. The draft stays in memory in this tab until you choose **Add to library**. The stored JSONB score is authoritative for editing, rehearsal and new takes. Uploaded sources are archived for download. Import checks describe those original files. Limits are 64 MB compressed, 128 MB unpacked, 12 MB of XML and 30,000 note events.
 
-Use four single-note vocal lines with a fixed tempo (40–160 quarter notes per minute, default 88). Meter changes and double accidentals are supported. Short extra voices on the same staff (up to 10% of measures, minimum one) must overlap a main voice. Matching rhythms appear as chord tones. Independent rhythms play in the backing and count for scoring while they sound. Named SATB parts are reordered. Other lines follow staff and voice order. Two-staff tenor and bass arrangements use TTBB. The importer expands simple repeats and first and second endings. Bar numbers refer to the expanded timeline, including a pickup. Notes beginning together can share a lyric. Extra pitches on a chord play in the backing track. Scoring uses whichever active pitch is closest to the singer. Tuning adjustments apply to the main note. Older takes can be rescored for chord tones saved in their snapshots, but lack independently timed backing lines. The practice notation is simplified. Check the original for more complex rhythm, articulation, divisi and verse assignments.
+Scores support 1–16 named vocal lines. Named SATB parts are reordered. Two-staff tenor and bass arrangements use TTBB. Check voice names and clefs on other arrangements. The importer expands simple repeats and first and second endings. Bar numbers refer to the expanded timeline, including a pickup. Meter changes and double accidentals are supported. Short overlapping divisi may be stored as chord tones or independent backing rhythms. Use **Extract divisi** to give a split its own editable line, mixer control and scoring target. Repeat for additional splits. Within an unsplit part, scoring accepts the nearest sounding pitch.
 
 Optional MIDI files are compared with the combined score or individual lines. At least 95% of notes must agree in pitch, start (within 0.08 quarter notes) and duration (within 25% or 0.1 quarter notes). Explicit tempo events must agree within 1 BPM. Audio duration is compared with score length with a tolerance of 2% or one second. PDF metadata provides a title check. Partial and unknown matches require acknowledgement. Remove or fix mismatches before import. Optional assets are archived for reference. Practice playback always uses the synthesized score.
 
-Choose **Edit** to change title, composer, tempo or individual note offsets from −100 to +100 cents. Presets are rounded deviations from equal temperament relative to an unadjusted chord root. Audition a note or chord, then save. Changes apply to cue, synthesis, pitch scoring and review. Each new take includes its own part and tuning snapshot. Existing reviews retain their original targets.
+### Editing
+
+Select one voice, then click a note or rest. Left and right move through the line. A–G sets a pitch in the key near the current register. On a rest, choose a duration and type pitches to enter successive notes. Up and down shift by semitones. Hold Shift for octaves. **Split** divides a note into two equal attacks. **Rest** removes the selected attack without shifting the following notes. Start and length use quarter-note units. Start 1 is the first beat of the bar. A sustained note crossing a barline appears tied. Note offsets range from −100 to +100 cents. Presets assume an equally tempered chord root.
+
+Press L for lyrics. Space advances, Shift+Space moves back, and a hyphen joins syllables. Paste text such as `Hal-le-lu-jah _` for five attacks. Earlier and Later shift the text from the selected note through the rest of the line. Fill blanks takes only matching onsets from the chosen source voice.
+
+Numeric tempo changes are imported. For written directions, select the start, choose **rit.** or **accel.**, enter the target BPM and length in quarter notes, then choose **Add**. A ramp holds its target until the next mark. Use **a tempo** to set an immediate return to the base tempo. The range is 40–160 BPM. Adjusting rehearsal speed scales the complete tempo map.
+
+Audition the selected note or chord, or play from the selection with Solo on or off. Use Cmd/Ctrl+Z to undo, Shift+Cmd/Ctrl+Z to redo, and Cmd/Ctrl+S to save. Concurrent saves check the revision. Older takes retain their own timing and pitch targets. The editor uses one lyric line per voice and simplified engraving. Check complex tuplets, grace notes, articulation and multiple verses against the original.
 
 ### Batch import
 
@@ -87,9 +97,9 @@ Hono serves an OpenAPI description at /api/openapi.json. Drizzle stores songs an
 
 Choose **Record** and then Play to store the microphone locally. Pause and choose **Save & review**, or open History directly. Finishing the piece, restarting, switching parts or completing a loop also saves the current take. Closing a tab with an unfinished take can lose it. Record stays armed across takes until toggled off, mic disconnection or leaving practice.
 
-In **Scoring → Recordings**, use **All parts** to play your four voices together. Record each part of the same score revision from the same starting beat at a steady, matching tempo. Pauses are fine. Takes with skips or tempo changes are excluded. The mix picks the highest-scoring compatible take for each part in this browser and the selected period. It uses an unscored take only if that part has no scored take. Ties favor the longest shared passage, then the newest take. Playback ends when the shortest selected take ends. Expand **Recordings in this mix** to see which takes are playing.
+In **Scoring → Recordings**, use **All parts** to play your voices together. Record each part of the same score revision from the same starting beat at the same rehearsal speed. Pauses and written tempo ramps are supported. Takes with skips or manual speed changes are excluded. The mix picks the highest-scoring compatible take for each part in this browser and the selected period. It uses an unscored take only if that part has no scored take. Ties favor the longest shared passage, then the newest take. Playback ends when the shortest selected take ends. Expand **Recordings in this mix** to see which takes are playing.
 
-The browser stores mono PCM in a separate IndexedDB database per singer at this origin. Use separate browser profiles on shared devices because anyone with direct access to browser storage can inspect local audio. Changing browser profiles, hostnames or ports will not carry recordings across. Clearing browser storage can remove them. The trash button in a review removes local audio while retaining the score. The server receives signed pitch errors and timing segments, never voice audio. Earlier summary-only sessions cannot be reconstructed.
+Finished takes are staged locally before uploading score data. Pending uploads retry on reconnect and startup. The database migration adds the unique practice_upload index so retrying after a lost response cannot duplicate a take. The browser stores mono PCM in a separate IndexedDB database per singer at this origin. Use separate browser profiles on shared devices because anyone with direct access to browser storage can inspect local audio. Changing browser profiles, hostnames or ports will not carry recordings across. Clearing browser storage can remove them. The trash button in a review removes local audio while retaining the score. The server receives signed pitch errors and timing segments, never voice audio. Earlier summary-only sessions cannot be reconstructed.
 
 The pitch detector checks isolated octave jumps against adjacent readings on the same note. A single octave glitch that immediately returns to the previous pitch is skipped. Sustained octave changes still count. The tuner and review line lightly smooth small fluctuations for display only.
 

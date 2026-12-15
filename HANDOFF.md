@@ -1,0 +1,42 @@
+# Score editor and practice handoff
+
+Start with the [README](README.md) for setup, controls and deployment. The active code is under `apps/web`, `apps/api` and `packages/core`. Run commands from the repository root. Use Bun and Docker, then `bun run dev` and open http://127.0.0.1:5173. Dev login → Local Alice has editor access. Local Bob is a singer. Use separate browser profiles to test multiple singers.
+
+## Product priorities
+
+Keep the staff and the selected musical position visible. A conductor should be able to fix one line, check it against the choir and continue entering lyrics without hunting through dialogs. Preserve compact controls, readable staff spacing and keyboard entry. On phones, check the width of the staff, toolbar wrapping, the mixer and the reachability of the transport.
+
+## Editor
+
+- `apps/web/src/features/library/ImportSong.tsx` opens a blank score or a MusicXML, MXL or ZIP preview. Drafts live in the tab until **Add to library**. A refresh loses an unsaved draft. The server parses the source again on publication to validate the archive and establish the original timeline, then applies the edited content.
+- `apps/api/src/features/library/routes.ts` handles preview, publication, blank creation and revision-checked updates. The JSONB score in `songs.score` is authoritative after publication. Keep archived sources unchanged. Existing songs and the older offsets-only update path still work. For new fields, check the import, create, update and response schemas as well as the shared TypeScript type. Never silently overwrite a 409 conflict.
+- `packages/core/src/music.ts` defines Song and VoiceNote. Positions and durations use quarter notes. Bars and voice indices are zero-based in data. The UI starts at one. The final boundary is the score end. Keep each line sorted and monophonic. Gaps are rests. A tied note stays one event even across bars. Validate changes with `scoreProblem` in `edit.ts`.
+- `EditSong.tsx` owns selection, history, preview and saving. Preserve immutable track edits so undo remains safe. `Staff.tsx` displays the active voice. `Lyrics.tsx` handles underlay, shifts and copying at equal attacks. `Voices.tsx` handles duplication, removal and extraction. `TempoEditor.tsx` edits the shared tempo map.
+- `keySignature.ts` handles spelling and accidental state. Keep MIDI, diatonic line and name consistent. Explicit spelling preserves an editor's enharmonic choice. `apps/web/src/features/practice/engraving.ts` and `Symbols.tsx` are shared between the editor and practice. Keep display fragments mapped to the original note index.
+- Voice names fall back to SATB or TTBB on legacy scores. Named lines support 1–16 parts. Aligned splits may live in `extra`, independent rhythms in `backing`. Extract a split to give it a dedicated staff and scoring target. Removing a voice must also remap backing channels. Renaming a voice affects links and grouping of future recordings.
+
+## Practice, recording and scoring
+
+- `packages/core/src/tempo.ts` integrates BPM over score beats and maps seconds back to beats. A mark with equal start and end changes tempo immediately. A ramp holds its target afterward. Use this clock for synthesis, seeking, recording, review and mix alignment. Check a seek into a ramp at a reduced rehearsal speed.
+- `apps/web/src/features/practice/engine.ts` schedules on the Web Audio clock. `PracticePage.tsx` owns route state and cleanup. `Layout.tsx` drives the practice tick. Editor preview uses a separate Practice instance. Stop it on edits and unmount. Click and cue channels follow all vocal channels.
+- `packages/core/src/take.ts` maps transport segments to passages and computes split targets. `pitchFilter.ts` handles octave glitches. The stored frame contains time and cents relative to the main pitch. Preserve the split offset when reconstructing sung pitch. Review uses the take's own score and timing snapshot. Older takes may lack a tempo map. In `apps/api/src/features/practice/scoring.ts`, matching by onset, pitch and duration prevents an inserted note from shifting later results.
+- `apps/web/public/capture.js` timestamps microphone blocks. `shared/audio/capture.ts` assembles local PCM. `features/practice/session.ts` stages finished takes in singer-specific IndexedDB under string keys. After the server acknowledges the score, a transaction moves the clip to its numeric recording ID. Audio stays on the device. Retries use the same clientId. Startup and reconnect trigger retries. Unfinished takes and blocked or full browser storage still need care.
+- The unique partial index `practice_upload` on singer and take clientId was applied and verified on local development and linked Vercel production on 2026-12-15. No separate Vercel preview database was configured. For another deployment, run `bun run db:migrate` with the intended DATABASE_URL before serving traffic. The function does not migrate on startup. No reset is needed.
+
+## Verification
+
+Run `bun test tests`, `bun run test:integration`, `bun run build` and `git diff --check`. Integration tests use a disposable schema in local PostgreSQL. Start with `tests/editor.test.ts`, `tests/musicxml.test.ts`, `tests/keySignature.test.ts`, `tests/practice.test.ts`, `tests/scoring.test.ts` and `apps/api/test/integration.ts`.
+
+Manual checks for changes that cross these boundaries
+
+1. Create a blank score, type A–G into rests and reopen it. Import the example ZIP separately. Edit the draft before publishing, then confirm the archived source still downloads.
+2. Enter a sharp, cancel it in the same bar, cross a barline and change clef. Check both staves. Split a note, paste hyphenated lyrics, undo and redo, then save. Try saving an older copy from a second tab.
+3. Extract or duplicate a fifth line. Verify solo, mixer, share link, count-in and scoring on that line. Check a rest and a held note across a barline.
+4. Add rit., accel. and a tempo. Seek into a ramp, change speed and loop a mixed-meter bar. Compare heard attacks, cursor and review trace.
+5. Record, pause and open Save & review. Simulate a lost response after the server commits, then reload. Expect one server take and playable local audio. Test a physical microphone and headphones on the target devices before drawing conclusions about latency.
+
+## Follow-up work
+
+- Add recoverable local drafts and a conflict recovery path. Preserve the base revision and isolate drafts by editor account.
+- Check dense chords, adjacent accidentals, uncommon tuplets and multiple verses against real choir exports. Engraving is simplified. Only one lyric line per voice is editable. Text-only tempo directions require manual entry.
+- Test device removal, background tabs, storage quota and long recordings on Safari and Chromium with real hardware. The browser smoke test used a synthetic E4 input. Consider exposing pending uploads and permanent failures separately.

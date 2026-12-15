@@ -37,7 +37,14 @@ export function PracticePage() {
         id = songs.find(s => s.id === key)?.id ?? songs[0]?.id;
       }
       if (!id) throw new Error("The song library is empty.");
-      return request<Song>("/" + encodeURIComponent(id));
+      try{
+        return await request<Song>("/" + encodeURIComponent(id));
+      } catch(err) {
+        if(song || !key) throw err;
+        const songs=await request<{id:string}[]>("");
+        if(!songs.length || songs.some(s=>s.id===id))throw err;
+        return request<Song>("/"+encodeURIComponent(songs[0].id));
+      }
     }
     loadSong()
       .then((data) => {

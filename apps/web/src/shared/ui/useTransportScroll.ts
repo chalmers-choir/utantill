@@ -24,6 +24,7 @@ export function useTransportScroll(
     function wheel(ev: WheelEvent) {
       if (ev.ctrlKey || ev.metaKey || !(ev.target as Element).closest("svg"))
         return;
+      if (node.scrollHeight > node.clientHeight + 1 && !ev.deltaX && !ev.shiftKey) return;
       const { position, pixels, end, seek } = state.current;
       const delta =
         (ev.deltaX || (ev.shiftKey && ev.deltaY) || ev.deltaY) *

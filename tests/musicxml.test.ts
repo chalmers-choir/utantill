@@ -61,7 +61,10 @@ test("temporary splits preserve four targets, aligned chords and independent bac
   e.tone = (channel, hz, at, duration) => { if (hz === frequency(61)) calls.push([channel, at, duration]); };
   e.schedule();
   assert.deepEqual(calls, [[0, 0, 4 * 0.94], [1, 0, 2 * 0.94]]);
-  assert.throws(() => score(i => bar(i === 1 ? split(4) : "").repeat(2)), /5 pitched voices/);
+  const full = score(i => bar(i === 1 ? split(4) : "").repeat(2));
+  assert.equal(full.tracks.length, 5);
+  assert.equal(new Set(full.voices).size, 5);
+  assert.equal(full.tracks[1][1].midi, 61);
 });
 
 test("numbered titles sort numerically before unnumbered titles", () => {

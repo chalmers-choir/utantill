@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { Link } from "@tanstack/react-router";
 import { Download, Music2, Pencil, Plus } from "lucide-react";
 import { Button } from "../../shared/ui/button";
-import { Summary, PracticeLink } from "./SongInfo";
+import { type Summary, SongInfo, PracticeLink } from "./SongInfo";
 import { request } from "./client";
 import { canEdit, singer } from "../../app/auth";
 
@@ -24,9 +24,9 @@ export function Library() {
         <h1>Song library</h1>
         {canEdit() && (
           <Button asChild>
-            <Link to="/library/import" aria-label="Import song" title="Import song">
+            <Link to="/library/import" aria-label="Add song" title="Add song">
               <Plus />
-              <span>Import song</span>
+              <span>Add song</span>
             </Link>
           </Button>
         )}
@@ -51,7 +51,7 @@ export function Library() {
                     <div className={"book book" + (i % 4)}>
                       <Music2 />
                     </div>
-                    <b className="songTitle">{s.title}</b>
+                    <SongInfo song={s} />
                     <div className="actions">
                       {canEdit() && (
                         <Button variant="outline" asChild>

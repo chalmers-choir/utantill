@@ -16,11 +16,13 @@ export function Title({ selectPart }: { selectPart: (index: number) => void }) {
               {practice.song.composer.split("\n")[0]} <span>·</span>{" "}
             </>
           )}
-          {practice.song.voicing ?? "SATB"}
+          {practice.song.voices ? practice.parts.length+" voices" : practice.song.voicing ?? "SATB"}
         </p>
       </div>
       <div className="partControls">
-        <div className="parts" role="group" aria-label="Your voice part">
+        {practice.song.voices ? <select className="voicePicker" aria-label="Your voice part" value={practice.part} onChange={e=>selectPart(+e.target.value)}>
+          {practice.parts.map((name,i)=><option key={name} value={i}>{name}</option>)}
+        </select> : <div className="parts" role="group" aria-label="Your voice part">
           {practice.parts.map((name, i) => (
             <button
               key={name}
@@ -30,7 +32,7 @@ export function Title({ selectPart }: { selectPart: (index: number) => void }) {
               {name}
             </button>
           ))}
-        </div>
+        </div>}
         <Popup
           title="Voice mixer"
           button={

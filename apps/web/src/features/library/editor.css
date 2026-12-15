@@ -1,0 +1,278 @@
+.catalog.editor {
+  max-width: 1360px;
+  font-size: 13px;
+  --ink: #272c31;
+  --rule: #deded9;
+  --wash: #f6f6f3;
+  color: var(--ink);
+}
+.editor h1 {
+  font: 650 20px var(--font-sans);
+  letter-spacing: -0.6px;
+}
+.editor .back {
+  margin: 0 8px 0 0;
+  border-right: 1px solid var(--rule);
+  padding-right: 16px;
+}
+.editor .row {
+  flex-wrap: wrap;
+}
+.editor small {
+  font-size: 12px;
+  color: #686864;
+  font-weight: 450;
+}
+.editor .metaFields label {
+  font-size: 12px;
+  color: #575852;
+}
+.editor .metaFields input,
+.editor .metaFields select {
+  margin-top: 3px;
+  color: var(--ink);
+}
+.workbench {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 292px;
+  background: white;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.manuscript,
+.workbench aside {
+  min-width: 0;
+}
+.workbench aside {
+  border-left: 1px solid var(--rule);
+}
+.toolLine {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.toolLine .spacer {
+  flex: 1;
+}
+.workbench button {
+  min-height: 30px;
+  min-width: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 0 8px;
+  border-radius: 5px;
+  background: var(--wash);
+  border: 1px solid var(--rule);
+  font-weight: 550;
+  font-size: 12px;
+}
+.workbench button svg {
+  width: 15px;
+  height: 15px;
+}
+.workbench button:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+.workbench button:not(:disabled):hover {
+  background: #efede7;
+}
+.workbench button[aria-pressed="true"] {
+  background: #ffe8d7;
+  color: #a33a13;
+  border-color: #e9b396;
+}
+.toolbar,
+.palette,
+.statusLine {
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--rule);
+}
+.toolbar {
+  background: var(--wash);
+}
+.toolbar button {
+  background: white;
+}
+.toolbar select {
+  max-width: 180px;
+}
+.palette {
+  gap: 3px;
+}
+.palette i {
+  height: 21px;
+  width: 1px;
+  background: var(--rule);
+  margin-inline: 6px;
+}
+.palette button,
+.statusLine button {
+  background: none;
+  border: 1px solid transparent;
+}
+.palette button {
+  font-size: 17px;
+  min-width: 34px;
+}
+.palette button:has(svg),
+.palette button:last-child {
+  font-size: 13px;
+}
+.palette button span {
+  font: 22px/1 Bravura;
+  transform: translateY(5px);
+}
+.staffView {
+  display: flex;
+  padding: 8px 0 0;
+  color: var(--ink);
+}
+.staffView > svg {
+  flex: none;
+}
+.staffView > div {
+  overflow-x: auto;
+  flex: 1;
+  scrollbar-width: thin;
+}
+.staffView svg {
+  max-width: none;
+}
+.statusLine {
+  border-top: 1px solid var(--rule);
+  padding-block: 3px;
+  font-size: 12px;
+  background: var(--wash);
+}
+.statusLine span {
+  margin-left: auto;
+  color: #65655e;
+}
+.lower {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.workbench section {
+  padding: 14px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.workbench section + section {
+  border-left: 1px solid var(--rule);
+}
+.workbench aside section + section {
+  border-left: 0;
+  border-top: 1px solid var(--rule);
+}
+.workbench h2 {
+  font: 650 15px var(--font-sans);
+  letter-spacing: -0.25px;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.workbench p {
+  font-size: 12px;
+}
+.workbench label {
+  min-width: 0;
+  font-size: 12px;
+}
+.workbench label input {
+  display: block;
+  width: 100%;
+  margin-top: 3px;
+}
+.workbench .toolLine label {
+  flex: 1;
+  min-width: 65px;
+}
+.workbench section .toolLine {
+  align-items: end;
+}
+.workbench .toolLine small {
+  align-self: center;
+}
+.workbench section .toolLine > input,
+.workbench section select {
+  min-width: 0;
+  flex: 1;
+  width: 100px;
+}
+.workbench section > select {
+  width: 100%;
+  flex: none;
+}
+.workbench input[type="range"] {
+  margin: 2px 0;
+}
+.workbench #cents {
+  width: 75px;
+}
+.marks {
+  max-height: 132px;
+  overflow: auto;
+}
+.marks button {
+  background: none;
+  border: none;
+}
+.marks .row {
+  border-top: 1px solid var(--rule);
+}
+.editor .instructions {
+  margin-top: 14px;
+}
+@media (max-width: 1000px) {
+  .workbench {
+    grid-template-columns: 1fr;
+  }
+  .workbench aside {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    border-top: 1px solid var(--rule);
+    border-left: none;
+  }
+  .workbench aside section + section {
+    border-top: none;
+    border-left: 1px solid var(--rule);
+  }
+}
+@media (max-width: 650px) {
+  .workbench,
+  .workbench aside,
+  .lower {
+    display: block;
+  }
+  .workbench section + section,
+  .workbench aside section + section {
+    border-left: none;
+    border-top: 1px solid var(--rule);
+  }
+  .editor .heading {
+    gap: 8px;
+  }
+  .statusLine span {
+    display: none;
+  }
+  .toolbar select {
+    max-width: 110px;
+  }
+  .palette,
+  .toolbar {
+    padding: 6px;
+  }
+  .workbench section {
+    padding: 12px;
+  }
+  .workbench button {
+    min-height: 34px;
+  }
+}

@@ -1,3 +1,4 @@
+import { tempoClock } from "@utantill/core/tempo";
 import type { Report } from "@utantill/core/report";
 import { demo, parts } from "@utantill/core/music";
 import { cleanSession } from "@utantill/core/pitchFilter";
@@ -24,22 +25,24 @@ function mixTiming(take: Take) {
   const first = take.segments[0];
   if (!first) return null;
   const { bpm, beat } = first;
+  const clock = tempoClock(take.score?.timing ?? first, bpm);
   let duration = 0;
   for (const segment of take.segments) {
     if (
       segment.bpm !== bpm ||
       Math.abs(segment.at - duration) > 0.001 ||
-      Math.abs((segment.beat - beat) * 60 / bpm - duration) > 0.001
+      Math.abs(clock.time(segment.beat) - clock.time(beat) - duration) > 0.001
     ) return null;
     duration += segment.duration;
   }
-  return { revision: take.score?.revision ?? demo.revision, bpm, beat, duration };
+  return { ...(take.score?.voices && { voices: take.score.voices }), revision: take.score?.revision ?? demo.revision, bpm, beat, duration };
 }
 
 // Rows arrive newest first. Use the most recent spelling for display. Each
 // measured error is already relative to the tuning in its own recording.
 export function scoringReport() {
   const result: Report = { groups: [], recordings: [] };
+  const positions = new Map<string, Map<number,number>>();
   const groups = new Map<string, Report["groups"][number]>();
   function add(row: Recording) {
     if (!row.take?.recorded) return;
@@ -62,6 +65,7 @@ export function scoringReport() {
         notes: track.map((note) => ({ note, score: blank(), attempts: 0, misses: 0 })),
       };
       groups.set(key, group);
+      positions.set(key, new Map(track.map((n,i)=>[n.start,i])));
       result.groups.push(group);
     }
     const total = empty();
@@ -75,15 +79,18 @@ export function scoringReport() {
     const heard = new Map<number, Tally>();
     let cursor = 0;
     for (const p of passages(take)) {
-      const n = group.notes[p.index];
-      if (!n || n.note.start !== track[p.index].start || n.note.midi !== track[p.index].midi)
-        continue;
+      // Editing an earlier rest can shift every subsequent array index.
+      const target = track[p.index];
+      const index = positions.get(key)!.get(target.start);
+      if (index === undefined) continue;
+      const n = group.notes[index];
+      if (n.note.midi !== target.midi || n.note.duration !== target.duration) continue;
       while (cursor < take.frames.length && take.frames[cursor][0] < p.end) {
         const [time, cents] = take.frames[cursor++];
         if (time < p.at) continue;
         count(n.score, cents);
-        let sample = heard.get(p.index);
-        if (!sample) heard.set(p.index, (sample = empty()));
+        let sample = heard.get(index);
+        if (!sample) heard.set(index, (sample = empty()));
         tally(sample, cents);
       }
     }

@@ -31,7 +31,7 @@ export function Transport() {
   return (
     <footer>
       <div className="timeline">
-        <span>{time((practice.position * 60) / practice.bpm)}</span>
+        <span>{time(practice.clock.time(practice.position))}</span>
         <Range
           name="Playback position"
           max={beats}
@@ -42,7 +42,7 @@ export function Transport() {
             practice.seek(v);
           }}
         />
-        <span>{time((beats * 60) / practice.bpm)}</span>
+        <span>{time(practice.clock.time(beats))}</span>
       </div>
       <div className="controls">
         <div className="group">
@@ -51,7 +51,7 @@ export function Transport() {
             button={
               <Button className="tempo" variant="outline">
                 <span className="quarter">{"\ue1d5"}</span>
-                {practice.bpm} BPM <ChevronDown size={14} />
+                {Math.round(practice.clock.bpm(practice.position))} BPM <ChevronDown size={14} />
               </Button>
             }
           >
