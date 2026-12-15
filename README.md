@@ -34,7 +34,7 @@ The old PGlite directory `.data` stays on disk. For a one-time import, stop the 
 
 Guests can browse and play songs, choose parts, mix voices and loop measures. Signed-in users can download source archives and use the microphone. Only editors can import or edit shared songs. Each singer can only access their own scores and takes.
 
-Register a Hub Login Client with the `openid` scope, client secret basic authentication and callback `https://utantill.vercel.app/api/auth/callback`. Editing requires the exact role `utantill-admin` in the UserInfo array `https://chalmerssangkor.se/claims/utantill-roles`. Until Hub releases that claim, the library is read-only for all Hub accounts. Roles are checked at sign-in. Sign out and back in to refresh permissions. Set these server-side variables together for each deployment.
+Register a Hub Login Client with the `openid` and `email` scopes, client secret basic authentication and callback `https://utantill.vercel.app/api/auth/callback`. Editing is granted by the exact role `utantill-admin` in the UserInfo array `https://chalmerssangkor.se/claims/utantill-roles`. Until Hub releases that claim, one hardcoded verified Hub email also grants editing. Permissions are checked at sign-in. Sign out and back in to refresh permissions. Set these server-side variables together for each deployment.
 
 - `UTANTILL_ORIGIN` is the public app origin, e.g. `https://utantill.vercel.app`. Register the matching origin plus `/api/auth/callback` in Hub.
 - `UTANTILL_HUB_ISSUER` is `https://csk-hub.vercel.app/api/auth`.
