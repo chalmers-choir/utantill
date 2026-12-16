@@ -20,6 +20,7 @@ services:
     restart: unless-stopped
     environment:
       DATABASE_URL: postgres://utantill:${POSTGRES_PASSWORD}@db:5432/utantill
+      UTANTILL_BOOTSTRAP_EDITOR_EMAIL: ${UTANTILL_BOOTSTRAP_EDITOR_EMAIL:-}
       UTANTILL_ORIGIN: ${UTANTILL_ORIGIN:-}
       UTANTILL_HUB_ISSUER: ${UTANTILL_HUB_ISSUER:-}
       UTANTILL_HUB_CLIENT_ID: ${UTANTILL_HUB_CLIENT_ID:-}

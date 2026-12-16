@@ -1,3 +1,4 @@
+import { writeSetting } from "../../app/storage";
 import { useState } from "react";
 import { preference } from "../../app/auth";
 import { SoundCheck } from "./SoundCheck";
@@ -60,7 +61,7 @@ export function SettingsModal() {
             value={practice.offset}
             set={(v) => {
               practice.offset = v;
-              localStorage[preference("delay")] = String(v);
+              writeSetting(preference("delay"), String(v));
             }}
           />
           <DelayTest key={practice.inputId} engine={practice} busy={calibrating} setBusy={setCalibrating} />

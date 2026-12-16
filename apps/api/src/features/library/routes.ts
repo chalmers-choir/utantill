@@ -59,7 +59,11 @@ export function compareTitles(a: { title: string }, b: { title: string }) {
 }
 
 export function registerSongs(api: OpenAPIHono, db: Database) {
-  api.use("/api/songs/import", bodyLimit({ maxSize: 75 * 1024 * 1024 }));
+  const limitJson = bodyLimit({ maxSize: 16 * 1024 * 1024 });
+  const limitImport = bodyLimit({ maxSize: 75 * 1024 * 1024 });
+  api.use("/api/songs/*", (c, next) =>
+    c.req.path === "/api/songs/import" ? limitImport(c, next) : limitJson(c, next),
+  );
   api.openapi(
     createRoute({
       method: "get",

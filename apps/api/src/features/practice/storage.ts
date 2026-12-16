@@ -19,6 +19,8 @@ export async function initializePractice(db: Database) {
   accuracy integer, played timestamptz NOT NULL DEFAULT now())`);
 
   await db.execute(sql`ALTER TABLE practice_sessions ADD COLUMN IF NOT EXISTS take jsonb`);
+  await db.execute(sql`CREATE INDEX IF NOT EXISTS practice_recorded_by_singer
+    ON practice_sessions (singer, id DESC) WHERE take->'recorded' = 'true'::jsonb`);
   await db.execute(sql`CREATE UNIQUE INDEX IF NOT EXISTS practice_upload
     ON practice_sessions (singer, (take->>'clientId')) WHERE take ? 'clientId'`);
 }

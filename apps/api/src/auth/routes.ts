@@ -18,6 +18,13 @@ export type SignIn =
 
 export function createAuthenticatedApp(hub?: SignIn) {
   const app = new OpenAPIHono();
+  app.use("*", async (c, next) => {
+    c.header("X-Content-Type-Options", "nosniff");
+    c.header("Referrer-Policy", "same-origin");
+    c.header("Permissions-Policy", "microphone=(self), camera=(), geolocation=()");
+    c.header("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'");
+    await next();
+  });
   const local = !!hub && "local" in hub;
   const secure = hub?.origin.startsWith("https:") ?? false;
   const options = { httpOnly: true, secure, sameSite: "Lax", path: "/" } as const;
@@ -25,7 +32,7 @@ export function createAuthenticatedApp(hub?: SignIn) {
   const session = prefix + "session";
   const login = prefix + "login";
   // Bind signatures to the cookie purpose and client configuration.
-  const key = (name: string) => JSON.stringify([name, hub?.origin, hub?.issuer, hub?.cookieSecret]);
+  const key = (name: string) => JSON.stringify(["roles-v2", name, hub?.origin, hub?.issuer, hub?.cookieSecret]);
 
   async function read<T extends { expires: number }>(c: Context, name: string) {
     if (!hub) return;

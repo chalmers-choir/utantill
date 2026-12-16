@@ -1,3 +1,4 @@
+import { readSetting, writeSetting } from "../../app/storage";
 import { recordingNotice } from "../../shared/recordingNotice";
 import { preference } from "../../app/auth";
 import { createContext, useContext, useEffect, useMemo, useState, useLayoutEffect } from "react";
@@ -23,7 +24,7 @@ export function PracticePage() {
     bar?: number;
   };
   const navigate = useNavigate();
-  const key = useMemo<string>(() => song || localStorage[preference("song")] || "", [song]);
+  const key = useMemo<string>(() => song || readSetting(preference("song")) || "", [song]);
   const list = useQuery({ ...library, enabled: !song || key === "ode-to-joy" });
   const id =
     (!song || key === "ode-to-joy") && list.data
@@ -40,7 +41,7 @@ export function PracticePage() {
     const data = result.data;
     if (!data || (isReady && (practice.running || practice.armed || practice.seconds))) return;
     practice.load(data);
-    localStorage[preference("song")] = data.id;
+    writeSetting(preference("song"), data.id);
     ready(data);
   }, [result.data, isReady]);
 
@@ -82,6 +83,12 @@ export function PracticePage() {
     });
   }
   useEffect(() => {
+    const warn = (event: BeforeUnloadEvent) => {
+      if (!practice.armed) return;
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    window.addEventListener("beforeunload", warn);
     const keys = (ev: KeyboardEvent) => {
       if (ev.key === "Escape") setFocus(false);
       if (ev.code === "Space" && ev.target === document.body) {
@@ -91,6 +98,7 @@ export function PracticePage() {
     };
     window.addEventListener("keydown", keys);
     return () => {
+      window.removeEventListener("beforeunload", warn);
       window.removeEventListener("keydown", keys);
       practice.finish();
       practice.disconnect();

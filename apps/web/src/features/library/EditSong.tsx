@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { rememberScore, score } from "../../app/queries";
+import { cache, library, rememberScore, score } from "../../app/queries";
 import { Loading } from "../../shared/ui/Loading";
 import { Dialog } from "radix-ui";
 import { Lyrics } from "./Lyrics";
@@ -43,7 +43,9 @@ import {
 } from "@utantill/core/music";
 import { signed } from "@utantill/core/take";
 import { Back, PracticeLink } from "./SongInfo";
-import { request } from "./client";
+import { request, SongRequestError } from "./client";
+import type { Recovery } from "./draftStore";
+import { useDraft } from "./useDraft";
 
 const intervals = [
   ["Major third", -14],
@@ -90,9 +92,9 @@ type Snapshot = { song: Song; part: number; beat: number };
 const durations = [4, 2, 1, 0.5, 0.25];
 const labels = ["Whole", "Half", "Quarter", "Eighth", "Sixteenth"];
 
-export function Editor({ initial, file }: { initial: Song; file?: File }) {
+export function Editor({ initial, file, recovered }: { initial: Song; file?: File; recovered?: Recovery }) {
   const [base, setBase] = useState(initial);
-  const [state, set] = useState<Snapshot>({ song: initial, part: 0, beat: 0 });
+  const [state, set] = useState<Snapshot>({ song: initial, part: recovered?.part ?? 0, beat: recovered?.beat ?? 0 });
   const { song, part, beat } = state;
   const undo = useRef<Snapshot[]>([]),
     redo = useRef<Snapshot[]>([]);
@@ -109,16 +111,23 @@ export function Editor({ initial, file }: { initial: Song; file?: File }) {
   const lyric = useRef<HTMLInputElement>(null);
   const player = useRef<Practice>(undefined);
   const navigate = useNavigate();
-  const dirty = song !== base;
+  const dirty = !!recovered || song !== base;
   const draft = !initial.id;
+  const [conflict, setConflict] = useState(false);
+  const backup = useDraft({ ...state, file }, dirty, recovered);
   useEffect(() => {
     if (dirty || busy || editing || playing !== undefined || initial.revision <= base.revision) return;
     undo.current = [];
     redo.current = [];
+    setConflict(false);
     setBase(initial);
     set({ song: initial, part: 0, beat: 0 });
   }, [initial, base, dirty, busy, editing, playing]);
-  useBlocker({ disabled: !dirty, shouldBlockFn: () => !window.confirm("Discard unsaved score changes?") });
+  useBlocker({
+    disabled: !dirty && !busy,
+    enableBeforeUnload: busy || (dirty && backup.status !== "saved"),
+    shouldBlockFn: () => busy || (backup.status !== "saved" && !window.confirm("Leave without a current local backup? Your latest edits may be lost.")),
+  });
   const names = voiceNames(song);
   const track = song.tracks[part];
   const index = noteIndex(track, beat);
@@ -294,6 +303,7 @@ export function Editor({ initial, file }: { initial: Song; file?: File }) {
       revision: base.revision,
     });
     try {
+      let saved: Song;
       if (draft) {
         const form = new FormData();
         if (file) {
@@ -301,14 +311,28 @@ export function Editor({ initial, file }: { initial: Song; file?: File }) {
           form.append("mode", "save");
           form.append("draft", body);
         }
-        const saved = file
+        saved = file
           ? await request<Song>("/import", { method: "POST", body: form })
           : await request<Song>("/new", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ ...song, bars: count }),
             });
-        rememberScore(saved);
+      } else {
+        saved = await request<Song>("/" + encodeURIComponent(song.id), {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body,
+        });
+      }
+      rememberScore(saved);
+      setConflict(false);
+      if (draft || recovered) {
+        try {
+          await backup.clear();
+        } catch {
+          window.alert("Saved to the library. Check for an older local draft before resuming it.");
+        }
         await navigate({
           to: "/library/$id",
           params: { id: saved.id },
@@ -316,17 +340,15 @@ export function Editor({ initial, file }: { initial: Song; file?: File }) {
           replace: true,
         });
       } else {
-        const saved = await request<Song>("/" + song.id, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body,
-        });
-        rememberScore(saved);
         setBase(saved);
         set({ ...state, song: saved });
       }
     } catch (err) {
-      fail((err as Error).message);
+      if (err instanceof SongRequestError && err.status === 409) {
+        setConflict(true);
+        void cache.invalidateQueries({ queryKey: score(song.id).queryKey });
+        void cache.invalidateQueries({ queryKey: library.queryKey });
+      } else fail((err as Error).message);
     } finally {
       wait(false);
     }
@@ -435,7 +457,7 @@ export function Editor({ initial, file }: { initial: Song; file?: File }) {
         <div className="actions">
           <small role="status">
             {dirty
-              ? "Unsaved changes"
+              ? backup.status === "saved" ? "Draft saved on this device" : "Unsaved changes"
               : draft
                 ? "Only you can see this draft"
                 : "Saved · v" + base.revision}
@@ -464,6 +486,20 @@ export function Editor({ initial, file }: { initial: Song; file?: File }) {
           </Button>
         </div>
       </div>
+      {backup.status === "failed" && dirty && (
+        <p className="problem" role="alert">Local backup failed. Check storage or another open tab. Keep this page open until you save.</p>
+      )}
+      {backup.status === "failed" && !dirty && (
+        <p role="alert">Check the library for an older local draft. It could not be removed.</p>
+      )}
+      {conflict && dirty && (
+        <div className="row problem" role="alert">
+          <span>A newer version exists. Your changes to v{base.revision} are still here. Compare them before reapplying edits.</span>
+          <Button asChild variant="outline">
+            <a href={"/library/" + encodeURIComponent(song.id)} target="_blank" rel="noopener noreferrer">Open latest in new tab</a>
+          </Button>
+        </div>
+      )}
       <fieldset disabled={busy}>
         {(!valid || error) && (
           <p className="problem" role="alert">

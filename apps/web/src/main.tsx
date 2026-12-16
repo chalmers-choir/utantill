@@ -1,3 +1,4 @@
+import { readSetting, storedDelay } from "./app/storage";
 import "@fontsource-variable/dm-sans";
 import "@fontsource-variable/source-serif-4";
 import "@fontsource/bravura";
@@ -48,6 +49,12 @@ const router = createRouter({
     }),
     createRoute({
       getParentRoute: () => root,
+      path: "/library/drafts/$draftId",
+      beforeLoad: requireEditor,
+      component: lazyRouteComponent(() => import("./features/library/Drafts"), "ResumeDraft"),
+    }),
+    createRoute({
+      getParentRoute: () => root,
       path: "/library/$id",
       beforeLoad: requireEditor,
       component: lazyRouteComponent(() => import("./features/library/EditSong"), "EditSong"),
@@ -89,10 +96,10 @@ const app = createRoot(document.getElementById("root")!);
 app.render(<Loading />);
 void initializeAuth().then(() => {
   resumeUploads();
-  practice.inputId = localStorage[preference("microphone")] ?? "";
-  practice.offset = Number(localStorage[preference("delay")] ?? 100);
+  practice.inputId = readSetting(preference("microphone")) ?? "";
+  practice.offset = storedDelay(readSetting(preference("delay")));
   void cache.prefetchQuery(library);
-  const recent = localStorage[preference("song")];
+  const recent = readSetting(preference("song"));
   if (recent) void cache.prefetchQuery(score(recent));
   app.render(
     <QueryClientProvider client={cache}>

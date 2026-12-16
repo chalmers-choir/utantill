@@ -1,3 +1,4 @@
+import { writeSetting } from "../../app/storage";
 import { preference } from "../../app/auth";
 import { useState, useEffect } from "react";
 import { Volume2 } from "lucide-react";
@@ -98,8 +99,10 @@ export function SoundCheck({ engine: e, calibrating }: { engine: Practice; calib
         onChange={async event => {
           const id = event.target.value;
           if (await e.chooseInput(id)) {
-            localStorage[preference("microphone")] = id;
-            inputMessage("Microphone saved for this browser. Check the timing compensation for this input.");
+            const saved = writeSetting(preference("microphone"), id);
+            inputMessage(saved
+              ? "Microphone saved for this browser. Check the timing compensation for this input."
+              : "Microphone changed for this session only.");
           } else inputMessage(e.error || "Could not change microphone.");
         }}>
         <option value="">System default</option>

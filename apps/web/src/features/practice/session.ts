@@ -6,6 +6,11 @@ import { singer } from "../../app/auth";
 export const practiceUrl = () => "/api/practice/" + singer;
 type Pending = { data: Result; clip?: Clip };
 let saving = Promise.resolve();
+let syncWarning = "";
+// Avoid resending a rejected payload after every successful loop pass.
+// A deliberate retry or a fresh page can try again after a server change.
+const rejected = new Set<string>();
+class RejectedScore extends Error {}
 
 // String keys are pending uploads. Numeric keys remain the server ids used
 // by review. Move the PCM locally in one transaction after acknowledgement.
@@ -31,25 +36,29 @@ async function upload(data: Result) {
     headers: { "Content-Type": "application/json" },
     signal: AbortSignal.timeout(20000),
   });
+  if ([400, 413, 422].includes(response.status)) throw new RejectedScore();
   if (!response.ok) throw Error("Save failed");
   const { id } = await response.json();
   if (!Number.isInteger(id)) throw Error("Missing recording id");
   return id as number;
 }
-const pendingMessage =
-  "Recording kept in this browser. Score sync will retry when you reconnect or reopen the app.";
 async function sync(account: string) {
   const keys = await transaction<string[]>(account, (store, set) => {
     const request = store.getAllKeys(IDBKeyRange.lowerBound("pending:"));
     request.onsuccess = () => set(request.result as string[]);
   });
-  let failed = false;
+  let pending = keys.length;
+  for (const key of rejected) if (!keys.includes(key)) rejected.delete(key);
   for (const key of keys) {
+    if (rejected.has(key)) continue;
     const data = await transaction<Result | undefined>(account, (store, set) => {
       const request = store.get(key);
       request.onsuccess = () => set(request.result?.data);
     });
-    if (!data) continue;
+    if (!data) {
+      pending--;
+      continue;
+    }
     try {
       const id = await upload(data);
       await transaction(account, (store) => {
@@ -60,14 +69,23 @@ async function sync(account: string) {
           store.delete(key);
         };
       });
-    } catch {
-      failed = true;
-      if (!navigator.onLine) break;
+      pending--;
+    } catch (error) {
+      if (error instanceof RejectedScore) rejected.add(key);
+      else if (!navigator.onLine) break;
     }
   }
-  if (keys.length) void cache.invalidateQueries({ queryKey: ["scoring"] });
-  if (failed) practice.error = pendingMessage;
-  else if (practice.error === pendingMessage) practice.error = "";
+  const previous = syncWarning;
+  const messages = [];
+  if (rejected.size) {
+    const label = rejected.size === 1 ? "score" : "scores";
+    messages.push(`The server rejected ${rejected.size} ${label}. Check the score and upload size.`);
+  }
+  if (pending > rejected.size)
+    messages.push(`${pending - rejected.size} waiting to sync. We’ll retry when you reconnect.`);
+  syncWarning = pending ? messages.join(" ") + " Unsynced data stays in this browser." : "";
+  if (!practice.error || practice.error === previous) practice.error = syncWarning;
+  if (keys.length || previous) void cache.invalidateQueries({ queryKey: ["scoring"] });
 }
 
 function enqueue(item?: Pending) {
@@ -111,8 +129,14 @@ export function resumeUploads() {
 }
 export const waitForSave = async () => {
   await saving;
-  return practice.error === pendingMessage ? pendingMessage : "";
+  return syncWarning;
 };
+
+export async function retryUploads() {
+  rejected.clear();
+  enqueue();
+  await saving;
+}
 
 // Keep score uploads queued even when the singer removes the local audio.
 export async function clearSongAudio(song: string, ids: number[]) {

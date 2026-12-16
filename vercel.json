@@ -18,11 +18,38 @@
       "destination": "/index.html"
     },
     {
+      "source": "/scoring/:path*",
+      "destination": "/index.html"
+    },
+    {
       "source": "/history",
       "destination": "/index.html"
     }
   ],
   "regions": [
     "fra1"
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "same-origin"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "microphone=(self), camera=(), geolocation=()"
+        },
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'"
+        }
+      ]
+    }
   ]
 }

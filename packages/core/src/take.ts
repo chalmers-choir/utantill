@@ -1,5 +1,5 @@
 import { tempoClock, type Timing } from "./tempo";
-import { noteIndex, notes, tuned, type Song, type VoiceNote } from "./music";
+import { barAt, noteIndex, notes, tuned, type Song, type VoiceNote } from "./music";
 // Stored frames are relative to the primary pitch. In memory, keep the
 // matched split offset so a corrected score still plots at the sung pitch.
 export type Frame = [time: number, cents: number, splitOffset?: number];
@@ -49,7 +49,7 @@ export function scoringTrack(song: Song, part: number) {
     for (const n of others) {
       extra.push({ name: n.name, line: n.line, midi: n.midi }, ...(n.extra ?? []));
     }
-    result.push({ ...first, start, duration, extra });
+    result.push({ ...first, bar: barAt(song, start), start, duration, extra });
   }
   return result;
 }
@@ -104,33 +104,43 @@ export const signed = (n: number) =>
 export const tuning = (n: number) =>
   Math.abs(n) <= 15 ? "In tune" : n > 0 ? "Sharp" : "Flat";
 export function passages(take: Take) {
+  const track = take.score?.track ?? notes;
+  const result: {
+    at: number;
+    end: number;
+    index: number;
+    score: Tally;
+    voice: VoiceNote | undefined;
+    boundary: number | undefined;
+  }[] = [];
   let j = 0;
-  return take.segments.flatMap((s) => {
-    const { time } = tempoClock(take.score?.timing ?? s, s.bpm);
-    const origin = time(s.beat);
-    return (take.score?.track ?? notes).flatMap((note, index) => {
-      const at = s.at + Math.max(0, time(note.start) - origin);
-      const end =
-        s.at +
-        Math.min(s.duration, time(note.start + note.duration) - origin);
-      if (end - at < 0.00001) return [];
+  let previousBpm: number | undefined;
+  let clock: ReturnType<typeof tempoClock> | undefined;
+  for (const s of take.segments) {
+    if (!clock || previousBpm !== s.bpm) {
+      clock = tempoClock(take.score?.timing ?? s, s.bpm);
+      previousBpm = s.bpm;
+    }
+    const origin = clock.time(s.beat);
+    // A seek can land inside a sustained note. Visit only the played interval.
+    const first = take.score ? noteIndex(take.score.track, s.beat) : 0;
+    for (let index = first; index < track.length; index++) {
+      const note = track[index];
+      const start = clock.time(note.start) - origin;
+      if (start >= s.duration) break;
+      const at = s.at + Math.max(0, start);
+      const end = s.at + Math.min(s.duration, clock.time(note.start + note.duration) - origin);
+      if (end - at < 0.00001) continue;
       const score = empty();
       while (j < take.frames.length && take.frames[j][0] < end) {
         const [t, c] = take.frames[j++];
         if (t >= at) tally(score, c);
       }
-      return [
-        {
-          at,
-          end,
-          index,
-          score,
-          voice: take.score?.track[index],
-          boundary: take.score?.boundaries[take.score.track[index].bar],
-        },
-      ];
-    });
-  });
+      const voice = take.score?.track[index];
+      result.push({ at, end, index, score, voice, boundary: voice && take.score?.boundaries[voice.bar] });
+    }
+  }
+  return result;
 }
 
 // Recover continuous pitch from the target that was sounding at each timestamp.
