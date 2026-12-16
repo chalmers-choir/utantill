@@ -7,14 +7,11 @@ export function Header() {
   return (
     <header>
       <div className="wrap row">
-        <div className="brand">
+        <Link to="/library" className="brand" aria-label="Utantill library">
           <img src="/mark.svg" width="37" alt="" />
           Utantill
-        </div>
+        </Link>
         <nav>
-          <Link to="/" activeOptions={{ exact: true }}>
-            Practice
-          </Link>
           <Link to="/library">Library</Link>
           {singer && <Link to="/scoring">Scoring</Link>}
         </nav>

@@ -267,9 +267,9 @@ function SongDetail({
       <div className="row heading">
         <h1>{song.title}</h1>
         <Button asChild>
-          <Link to="/" search={{ song: song.song, part: song.part }}>
+          <Link to="/rehearse/$id" params={{ id: song.song }} search={{ part: song.part }}>
             <Play />
-            Practice
+            Rehearse
           </Link>
         </Button>
       </div>
