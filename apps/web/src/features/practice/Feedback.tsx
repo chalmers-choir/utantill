@@ -48,10 +48,10 @@ function RecordingControls() {
   );
 }
 
-export function Feedback({ focus, toggle }: { focus: boolean; toggle: () => void }) {
+export function Feedback({ focus, toggle, quiet = false }: { focus: boolean; quiet?: boolean; toggle: () => void }) {
   return (
     <div className="feedback">
-      {singer && <RecordingControls />}
+      {!quiet && singer && <RecordingControls />}
       <div className="measure">
         Measure <b>{practice.measure + 1}</b> / {practice.bars}
       </div>

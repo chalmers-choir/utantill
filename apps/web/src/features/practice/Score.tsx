@@ -1,3 +1,4 @@
+import { barAt } from "@utantill/core/music";
 import { keyAt, writtenStaff, signatureSteps } from "@utantill/core/keySignature";
 import { layoutScore, visible } from "./engraving";
 import { useMemo, useEffect, useRef, useState } from "react";
@@ -10,7 +11,7 @@ import { bottom, clefs, lineY, glyphs, Signature, Note, Rest, TimeSignature } fr
 import { clefFor } from "@utantill/core/edit";
 import { tempoLabel } from "@utantill/core/tempo";
 
-export function Score({ engine: e, selectPart }: { engine: Practice; selectPart: (index: number) => void }) {
+export function Score({ engine: e, selectPart, hidden, locked }: { engine: Practice; hidden?: number; locked?: boolean; selectPart: (index: number) => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState([1100, 480]);
   useEffect(() => {
@@ -52,7 +53,9 @@ export function Score({ engine: e, selectPart }: { engine: Practice; selectPart:
     const node = ref.current!;
     node.scrollTop = Math.max(0, center(e.part) * scale - h / 2);
   }, [e.part, h, scale, count]);
-  const scroll = useTransportScroll(ref, pos, spacing * scale, beats, (b) => e.seek(b));
+  const seek = (beat: number) => { if (!locked) e.seek(beat); };
+  const scroll = useTransportScroll(ref, pos, locked ? 0 : spacing * scale, beats, seek);
+  const masked = (start: number) => hidden !== undefined && barAt(e.song, start) % 2 === hidden;
   const end = Math.min(width, x(beats));
   return (
     <div ref={ref} className="score">
@@ -159,6 +162,13 @@ export function Score({ engine: e, selectPart }: { engine: Practice; selectPart:
                       {change && <TimeSignature meter={change} x={17 + (signature?.width ?? 0)} />}
                     </g>
                   ))}
+                {i < bars && hidden === i % 2 && (
+                  <g fill="#456f68" pointerEvents="none">
+                    <rect x={dx} y="35" height={height - 40}
+                      width={Math.max(0, x(e.song.boundaries[i+1]) - dx - 22)} opacity=".1" />
+                    {parts.map((part,j) => <text key={part} x={dx+18} y={center(j)+5} fontSize="22">?</text>)}
+                  </g>
+                )}
                 {i < bars && (
                   <text y="33" x="1" textAnchor="middle" fontSize="12" fill="#847f78">
                     {i + 1}
@@ -180,6 +190,7 @@ export function Score({ engine: e, selectPart }: { engine: Practice; selectPart:
           {parts.map((p, i) => (
             <g key={p} transform={`translate(0 ${center(i)})`}>
               {visible(rests[i], x, left, width).map(({ start, duration, whole }) => {
+                if (masked(start)) return null;
                 const dx = x(whole ? start + duration / 2 : start);
                 if (dx < left - 30 || dx > width + 30) return null;
                 return (
@@ -187,13 +198,14 @@ export function Score({ engine: e, selectPart }: { engine: Practice; selectPart:
                     key={"rest" + start}
                     transform={`translate(${dx} 0)`}
                     fill={i === e.part ? "#c84a19" : "#252421"}
-                    onClick={() => e.seek(start)}
+                    onClick={() => seek(start)}
                   >
                     <Rest whole={whole} duration={duration} />
                   </g>
                 );
               })}
               {visible(notes[i], x, left, width).map((n) => {
+                if (hidden === n.bar % 2) return null;
                 const index = n.index;
                 const symbol = written[i][index];
                 const active = e.part === i;
@@ -229,7 +241,7 @@ export function Score({ engine: e, selectPart }: { engine: Practice; selectPart:
                             ? "#365eb1"
                             : "#b82c3d"
                     }
-                    onSeek={() => e.seek(n.start)}
+                    onSeek={() => seek(n.start)}
                   />
                 );
               })}

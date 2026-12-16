@@ -2,7 +2,6 @@ import { keyName, cMajor } from "@utantill/core/keySignature";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft, Play } from "lucide-react";
 import { Button } from "../../shared/ui/button";
-import { practice } from "../practice/session";
 import { voiceNames, type Song } from "@utantill/core/music";
 
 export function Back() {
@@ -25,17 +24,18 @@ export function SongInfo({ song: s }: { song: Summary }) {
     </div>
   );
 }
-export function PracticeLink({ song, part = practice.part }: { song: Song | Summary; part?: number }) {
+export function PracticeLink({ song, part }: { song: Song | Summary; part?: number }) {
   return (
     <Button asChild>
       <Link
-        to="/"
-        search={{ song: song.id, part: voiceNames(song)[part] }}
-        aria-label={`Practice ${song.title}`}
-        title="Practice"
+        to="/rehearse/$id"
+        params={{ id: song.id }}
+        search={{ part: part === undefined ? undefined : voiceNames(song)[part] }}
+        aria-label={`Rehearse ${song.title}`}
+        title="Rehearse"
       >
         <Play size={16} />
-        <span>Practice</span>
+        <span>Rehearse</span>
       </Link>
     </Button>
   );

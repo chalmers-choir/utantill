@@ -2,13 +2,12 @@ import {tempoClock} from "@utantill/core/tempo";
 import {keyAt, notation} from "@utantill/core/keySignature";
 import { output } from "../../shared/audio/output";
 import { PitchFilter } from "@utantill/core/pitchFilter";
-import { PitchDetector } from "pitchy";
+import { LivePitch } from "./livePitch";
 import {
   demo,
   barAt,
   noteIndex,
   frequency,
-  midiFor,
   voiceNames,
   tuned,
   type Song,
@@ -74,8 +73,12 @@ export class Practice {
   inputId = "";
   stream?: MediaStream;
   analyser?: AnalyserNode;
-  samples = new Float32Array(2048);
-  detector = PitchDetector.forFloat32Array(2048);
+  private pitch = new LivePitch();
+  onPitch?: (midi: number | null, time: number) => void;
+  onPass?: () => void;
+  passage?: { start: number; end: number };
+  muteGuide = false;
+  muteVoices = false;
   running = false;
   beat = 0;
   bpm = 88;
@@ -176,10 +179,10 @@ export class Practice {
     }
   }
   get first() {
-    return this.loop ? this.song.boundaries[this.from - 1] : 0;
+    return this.passage?.start ?? (this.loop ? this.song.boundaries[this.from - 1] : 0);
   }
   get last() {
-    return this.loop ? this.song.boundaries[this.to] : this.beats;
+    return this.passage?.end ?? (this.loop ? this.song.boundaries[this.to] : this.beats);
   }
   get position() {
     return Math.max(this.startBeat, this.beat);
@@ -228,9 +231,11 @@ export class Practice {
   mix() {
     const now = this.context?.currentTime ?? 0;
     this.master?.gain.setTargetAtTime(this.volume, now, 0.012);
-    this.channels.forEach((gain, i) =>
-      gain.gain.setTargetAtTime(this.levels[i] ?? 1, now, 0.012),
-    );
+    this.channels.forEach((gain, i) => {
+      const silent = (this.muteGuide && i === this.part) || (this.muteVoices && i < this.parts.length);
+      if (silent) gain.gain.setValueAtTime(0, now);
+      else gain.gain.setTargetAtTime(this.levels[i] ?? 1, now, 0.012);
+    });
   }
   tone(channel: number, hz: number, start: number, length: number) {
     const ctx = this.context!,
@@ -435,6 +440,7 @@ export class Practice {
   }
   disconnect() {
     if (this.armed) this.finish();
+    if (this.muteGuide && this.running) this.stop();
     this.filter.flush();
     this.recorder.stop?.();
     this.micRequest++;
@@ -473,7 +479,8 @@ export class Practice {
       });
       if (request !== this.micRequest || this.recording) return false;
       const analyser = ctx.createAnalyser();
-      analyser.fftSize = this.samples.length;
+      this.pitch = new LivePitch(ctx.sampleRate);
+      analyser.fftSize = this.pitch.samples.length;
       ctx.createMediaStreamSource(stream).connect(analyser);
       const previous = this.stream;
       stream.getAudioTracks()[0].onended = () => {
@@ -511,12 +518,15 @@ export class Practice {
         ),
       );
       // Keep collecting the delayed last syllable before finalizing the take.
-      const tail = this.stream && !this.loop ? this.offset / 1000 + 0.035 : 0;
+      const tail = this.stream && (!this.loop || this.passage)
+        ? this.offset / 1000 + this.pitch.samples.length / (2 * ctx.sampleRate) + 0.035
+        : 0;
       const endTime =
         this.origin + this.elapsed(this.last);
       if (this.beat >= this.last && ctx.currentTime >= endTime + tail) {
         const recording = this.armed;
         this.finish(this.loop);
+        this.onPass?.();
         if (this.loop) {
           this.armed = recording;
           this.reset();
@@ -527,30 +537,21 @@ export class Practice {
     }
     if (!this.analyser || ctx.currentTime - this.lastSample < 0.03) return;
     this.lastSample = ctx.currentTime;
-    this.analyser.getFloatTimeDomainData(this.samples);
-    this.level = Math.min(
-      1,
-      Math.sqrt(
-        this.samples.reduce((s, v) => s + v * v, 0) / this.samples.length,
-      ) * 14,
-    );
-    const [hz, clarity] = this.detector.findPitch(this.samples, ctx.sampleRate);
-    this.midi =
-      this.level > 0.045 && clarity > 0.85 && hz >= 65 && hz < 1100
-        ? midiFor(hz)
-        : null;
+    this.midi = this.pitch.read(this.analyser, ctx.sampleRate, ctx.currentTime);
+    this.level = this.pitch.level;
+    this.onPitch?.(this.midi, ctx.currentTime);
+    if (!this.running) return;
     // The pitch estimate describes the centre of the analyser window.
     const elapsed =
       ctx.currentTime -
       this.origin -
       this.offset / 1000 -
-      this.samples.length / (2 * ctx.sampleRate);
+      this.pitch.samples.length / (2 * ctx.sampleRate);
     const b = this.positionAt(elapsed);
     const i = noteIndex(this.track, b),
       note = this.track[i];
     this.cents = null;
     if (
-      !this.running ||
       this.midi === null ||
       !note ||
       b < note.start ||
@@ -561,7 +562,10 @@ export class Practice {
     const t = this.seconds + elapsed;
     const frame = matchSplit(note, [t, Math.round(100 * (this.midi - tuned(note)))]);
     this.cents = frame[1];
-    if (b - note.start < 0.09 || note.start + note.duration - b < 0.04) return;
+    // Leave a usable centre even on short notes.
+    const onset = Math.min(0.09, note.duration * 0.25);
+    const release = Math.min(0.04, note.duration * 0.12);
+    if (b - note.start < onset || note.start + note.duration - b < release) return;
     if (t <= (this.take.frames.at(-1)?.[0] ?? -1)) return;
     this.cents = this.filter.push(i, frame);
     this.midi = tuned(note) + ((frame[2] ?? 0) + this.cents) / 100;

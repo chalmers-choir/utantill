@@ -1,0 +1,157 @@
+.openSong { min-width: 0; flex: 1; }
+.openSong:hover b, .changeMode:hover { text-decoration: underline; }
+.rehearsal { padding-top: 26px; max-width: 1040px; }
+.rehearsal .back { display: inline-flex; align-items: center; font-size: 14px; }
+.repertoire {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: start;
+  gap: clamp(24px, 5vw, 72px);
+}
+.partBook {
+  background: #164a48;
+  color: #fffefa;
+  padding: clamp(22px, 3vw, 40px);
+  border-radius: 5px 20px 20px 5px;
+  box-shadow: inset 9px 0 #103d3c, inset 11px 0 #ffffff25;
+  overflow-wrap: anywhere;
+}
+.partBook h1 { font-size: clamp(30px, 3vw, 46px); text-wrap: balance; }
+.partBook p { margin-top: 8px; font-size: 16px; color: #bdedda; }
+.melody { width: 100%; margin: 26px 0; }
+.partBook label { display: grid; margin-block: 16px; gap: 8px; font-weight: 600; }
+.partBook label select { color: #164a48; font-size: 17px; height: 44px; font-weight: 650; width: 100%; }
+.partBook small { color: #bdedda; font-size: 14px; }
+.modeList h2 { margin-bottom: 12px; }
+.modeRow {
+  display: grid;
+  grid-template-columns: 28px 1fr auto;
+  align-items: center;
+  padding: 12px;
+  gap: 14px;
+  border-top: 1px solid var(--color-line);
+}
+.modeRow > svg { color: #216a61; width: 23px; }
+.modeRow > svg:last-child { width: 17px; color: #726e67; }
+.modeRow strong { font-size: 16px; font-weight: 650; }
+.modeRow p { color: #655f56; font-size: 14px; }
+.modeRow:hover:not(.unavailable) { background: #e2f1eb; }
+.modeRow.mode-test { background: #164a48; color: white; border-radius: 9px; }
+.modeRow.mode-test :is(svg,p) { color: #bdedda; }
+.modeRow.mode-test:hover { background: #20615e; }
+.modeRow.unavailable { color: #746f68; }
+.modeBack {
+  background: #164a48;
+  color: #bdedda;
+  width: 50px;
+  height: 50px;
+  border-radius: 6px 14px 14px 6px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.piece .description { min-width: 0; }
+.piece .description h1 { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.changeMode { color: #ac3f18; font-weight: 600; font-size: 14px; }
+.modeTools, .drillButtons, .followPanel {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.modeTools, .followPanel {
+  padding: 14px;
+  font-size: 14px;
+  background: #fcfbf7;
+  border-block: 1px solid #eeeae3;
+}
+.modeTools label { display: flex; align-items: center; gap: 7px; }
+.modeTools select {
+  padding: 6px 10px;
+  max-width: min(52vw, 360px);
+  background: white;
+  border: 1px solid var(--color-line);
+  border-radius: 6px;
+}
+.modeTools input[type="range"] { width: min(140px, 45vw); }
+.modeTools input[type="checkbox"] { accent-color: #164a48; }
+.adjustPhrase summary { cursor: pointer; color: #a43b14; }
+.adjustPhrase .popup { position: absolute; left: 50%; transform: translateX(-50%); max-height: 50%; }
+.adjustPhrase label { justify-content: space-between; }
+.adjustPhrase select { max-width: 65%; }
+.tapPad { min-width: 120px; height: 60px; touch-action: manipulation; }
+.tapPad:active { background: #164a48; }
+.stage {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  text-align: center;
+  overflow: auto;
+  gap: clamp(18px, 4vh, 42px);
+  padding: clamp(16px, 4vw, 60px);
+}
+.stage h2 {
+  font: 550 clamp(30px, 4vw, 60px)/1.18 var(--font-serif);
+  text-wrap: balance;
+  max-width: 26ch;
+  overflow-wrap: anywhere;
+}
+.stage p { color: #655f56; max-width: 48ch; }
+.recall h2 span { color: #137757; }
+.concertWords p { font: 450 clamp(18px, 2.2vw, 30px)/1.25 var(--font-serif); color: #767269; }
+.concertWords .currentWord { color: #b13d11; text-decoration: underline; text-underline-offset: .14em; }
+.tuner {
+  position: relative;
+  height: 114px;
+  width: 44px;
+  background: #eae8e2;
+  border-radius: 8px;
+}
+.tuner div {
+  position: absolute;
+  top: 42%;
+  height: 16%;
+  inset-inline: -4px;
+  background: #bce8da;
+  border-block: 1px solid #14735a;
+}
+.tuner i {
+  position: absolute;
+  inset: auto 12px 0;
+  border-radius: 4px;
+  background: #bf431b;
+}
+.tuner i.matched { background: #14735a; }
+.tuner i:before {
+  content: "";
+  position: absolute;
+  inset: 0 -8px auto;
+  height: 3px;
+  background: inherit;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tuner i { transition: height 60ms linear; }
+}
+.tuneText { width: min(265px, 68vw); margin-left: 8px; }
+.tuneText small { font: 500 14px var(--font-sans); color: #635f58; }
+.tuneText h2 { font-size: 30px; }
+@media (max-width: 740px) {
+  .repertoire { grid-template-columns: 1fr; }
+  .partBook { position: relative; padding: 18px 22px; }
+  .partBook h1 { font-size: 26px; }
+  .partBook p { margin-top: 4px; font-size: 14px; }
+  .partBook label { margin: 12px 0 0; max-width: 58%; font-size: 14px; }
+  .partBook small { display: none; }
+  .melody { width: 32%; position: absolute; bottom: 20px; right: 16px; margin: 0; }
+  .modeList h2 { font-size: 22px; }
+  .modeRow { padding: 12px 6px; gap: 8px; }
+  .modeTools, .drillButtons, .followPanel { gap: 6px; }
+  .modeTools, .followPanel { padding: 9px 4px; font-size: 13px; }
+  .drillButtons button { padding-inline: 8px; font-size: 13px; }
+  .tuner { height: 84px; }
+  .changeMode { font-size: 13px; }
+}

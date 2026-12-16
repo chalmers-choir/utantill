@@ -76,7 +76,9 @@ export function Library() {
                   <div className={"book book" + (i % 4)}>
                     <Music2 />
                   </div>
-                  <SongInfo song={s} />
+                  <Link to="/rehearse/$id" params={{ id: s.id }} className="openSong">
+                    <SongInfo song={s} />
+                  </Link>
                   <div className="actions">
                     {canEdit() && (
                       <Button variant="outline" asChild>

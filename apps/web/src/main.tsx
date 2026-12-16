@@ -4,6 +4,7 @@ import "@fontsource-variable/source-serif-4";
 import "@fontsource/bravura";
 import "./app/style.css";
 import "./features/library/library.css";
+import "./features/practice/rehearsal.css";
 import { createRoot } from "react-dom/client";
 import {
   redirect,
@@ -14,7 +15,7 @@ import {
   RouterProvider,
 } from "@tanstack/react-router";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { cache, library, score } from "./app/queries";
+import { cache, library } from "./app/queries";
 import { Loading } from "./shared/ui/Loading";
 import { reportQuery } from "./features/scoring/reportQuery";
 import { Layout } from "./app/Layout";
@@ -61,8 +62,20 @@ const router = createRouter({
     }),
     createRoute({
       getParentRoute: () => root,
+      path: "/rehearse/$id",
+      validateSearch: (params) => ({ part: typeof params.part === "string" ? params.part : undefined }),
+      component: lazyRouteComponent(() => import("./features/practice/Rehearse"), "Rehearse"),
+    }),
+    createRoute({
+      getParentRoute: () => root,
       path: "/",
+      beforeLoad: ({ search }) => {
+        if (!search.song) throw redirect({ to: "/library", replace: true,
+          search: search.login === "failed" ? { login: "failed" } : {} });
+      },
       validateSearch: (params: Record<string, unknown>) => ({
+        mode: typeof params.mode === "string" ? params.mode : undefined,
+        login: params.login,
         part: typeof params.part === "string" ? params.part : undefined,
         bar:
           typeof params.bar === "number" && Number.isInteger(params.bar) && params.bar > 0
@@ -99,8 +112,6 @@ void initializeAuth().then(() => {
   practice.inputId = readSetting(preference("microphone")) ?? "";
   practice.offset = storedDelay(readSetting(preference("delay")));
   void cache.prefetchQuery(library);
-  const recent = readSetting(preference("song"));
-  if (recent) void cache.prefetchQuery(score(recent));
   app.render(
     <QueryClientProvider client={cache}>
       <RouterProvider router={router} />

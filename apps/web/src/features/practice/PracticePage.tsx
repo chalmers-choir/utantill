@@ -1,83 +1,148 @@
-import { readSetting, writeSetting } from "../../app/storage";
-import { recordingNotice } from "../../shared/recordingNotice";
-import { preference } from "../../app/auth";
 import { createContext, useContext, useEffect, useMemo, useState, useLayoutEffect } from "react";
 import { useNavigate, useSearch, Link } from "@tanstack/react-router";
 import { X } from "lucide-react";
-import { Score } from "./Score";
 import { useQuery } from "@tanstack/react-query";
-import { library, score } from "../../app/queries";
+import { voiceNames, type Song } from "@utantill/core/music";
+import { writeSetting } from "../../app/storage";
+import { recordingNotice } from "../../shared/recordingNotice";
+import { preference, singer } from "../../app/auth";
+import { score } from "../../app/queries";
 import { Loading } from "../../shared/ui/Loading";
 import { Title } from "./Title";
 import { Feedback } from "./Feedback";
 import { Transport } from "./Transport";
+import { Score } from "./Score";
 import { rememberPractice } from "./history";
 import { practice } from "./session";
+import { modeFor, type Mode } from "./modes";
+import { phrases } from "./phrases";
+import { Follow } from "./Follow";
+import { Concert, Flashcards } from "./LyricsModes";
+import { Passage, Memory } from "./Passage";
+import { Rhythm } from "./Rhythm";
 
 export const Version = createContext(0);
-export function PracticePage() {
-  useContext(Version);
-  const [focus, setFocus] = useState(false);
-  const { song, part, bar } = useSearch({ strict: false }) as {
-    song?: string;
-    part?: string;
-    bar?: number;
-  };
-  const navigate = useNavigate();
-  const key = useMemo<string>(() => song || readSetting(preference("song")) || "", [song]);
-  const list = useQuery({ ...library, enabled: !song || key === "ode-to-joy" });
-  const id =
-    (!song || key === "ode-to-joy") && list.data
-      ? (list.data.find((item) => item.id === key)?.id ?? list.data[0]?.id)
-      : key;
-  const result = useQuery({ ...score(id ?? ""), enabled: !!id });
-  const [loaded, ready] = useState<typeof result.data>();
-  const isReady = !!loaded && loaded.id === id;
-  const error =
-    !isReady &&
-    (result.error?.message ||
-      (!id && (list.error?.message || (list.data && "The song library is empty."))));
-  useLayoutEffect(() => {
-    const data = result.data;
-    if (!data || (isReady && (practice.running || practice.armed || practice.seconds))) return;
-    practice.load(data);
-    writeSetting(preference("song"), data.id);
-    ready(data);
-  }, [result.data, isReady]);
 
-  useEffect(() => {
-    if (!isReady) return;
-    const index = practice.parts.findIndex((name) => name === part);
-    if (index >= 0) practice.select(index);
-    const selected = practice.parts[practice.part];
-    if (song !== loaded.id || part !== selected) {
+export function PracticePage() {
+  const { song, part, bar, mode: key } = useSearch({ strict: false });
+  const mode = modeFor(key);
+  const { data, error } = useQuery({ ...score(song), enabled: !!song });
+  if (!data && error)
+    return (
+      <main className="wrap catalog">
+        <p className="problem">{error.message}</p>
+        <Link to="/library">Choose another song</Link>
+      </main>
+    );
+  if (!data) return <Loading>Loading score…</Loading>;
+  return (
+    <Rehearsal
+      key={JSON.stringify([data.id, mode, bar])}
+      initial={data}
+      mode={mode}
+      part={part}
+      bar={bar}
+    />
+  );
+}
+
+function Rehearsal({
+  initial,
+  mode,
+  part,
+  bar,
+}: {
+  initial: Song;
+  mode: Mode;
+  part?: string;
+  bar?: number;
+}) {
+  useContext(Version);
+  // Pin the score revision for this rehearsal, including any recording.
+  const [song] = useState(initial);
+  const [selected, setSelected] = useState<number>();
+  const [focus, setFocus] = useState(false);
+  const navigate = useNavigate();
+  const voices: readonly string[] = voiceNames(song);
+  const index = Math.max(0, voices.indexOf(part ?? ""));
+  const track = song.tracks[index];
+  const lines = useMemo(() => phrases(track), [track]);
+  const standard = mode === "score" || mode === "memory" || mode === "concert";
+  const timed = standard || mode === "phrase" || mode === "slow";
+
+  useLayoutEffect(() => {
+    practice.load(song);
+    const { click, countIn, volume, levels, part: previousPart } = practice;
+    const fixedMix = mode === "test" || mode === "rhythm" || mode === "cards";
+    if (fixedMix) {
+      practice.volume = volume || 0.78;
+      practice.levels = voices.map(() => 0.48);
+    }
+    practice.loop = false;
+    practice.bpm = mode === "slow" ? Math.round(song.bpm * 0.65) : song.bpm;
+    practice.muteGuide = mode === "test";
+    practice.muteVoices = mode === "rhythm";
+    if (mode === "test" || mode === "rhythm") {
+      practice.click = mode === "rhythm";
+      practice.countIn = true;
+    }
+    if (mode === "score" && bar && bar <= practice.bars) {
+      practice.from = practice.to = bar;
+      practice.loop = true;
+    }
+    practice.restart();
+
+    return () => {
+      practice.finish();
+      practice.disconnect();
+      practice.reset();
+      practice.passage = undefined;
+      practice.loop = practice.muteGuide = practice.muteVoices = false;
+      practice.bpm = song.bpm;
+      if (mode === "test" || mode === "rhythm") {
+        practice.click = click;
+        practice.countIn = countIn;
+      }
+      if (fixedMix) {
+        practice.volume = volume;
+        practice.levels = levels;
+        practice.part = previousPart;
+      }
+      practice.seek(0);
+    };
+  }, [song, mode, bar, voices]);
+
+  useLayoutEffect(() => {
+    if (practice.part !== index && !standard) {
+      practice.finish();
+      practice.disconnect();
+      practice.passage = undefined;
+      practice.loop = false;
+      practice.seek(0);
+    }
+    practice.select(index);
+    if (mode === "cards") practice.levels = voices.map((_, i) => Number(i === index));
+    setSelected(index);
+    writeSetting(preference("part:" + song.id), voices[index]);
+    if (part !== voices[index]) {
       void navigate({
         to: "/",
-        search: { song: loaded.id, part: selected, bar },
+        search: { song: song.id, part: voices[index], mode, bar },
         replace: true,
         resetScroll: false,
       });
     }
-  }, [isReady, loaded, song, part, bar, navigate]);
+  }, [song, index, part, mode, bar, navigate, standard, voices]);
 
-  // Changing voices should neither fetch the song again nor restart a bar loop.
+  const playing = selected === index && practice.running && !practice.count;
   useEffect(() => {
-    if (!isReady || !bar || bar > practice.bars) return;
-    practice.from = practice.to = bar;
-    practice.loop = true;
-    practice.seek(practice.first);
-  }, [isReady, loaded, bar]);
+    if (playing) rememberPractice(song.id, song.title, voices[index]);
+  }, [playing, song, index, voices]);
 
-  const playing = isReady && practice.running && !practice.count;
-  useEffect(() => {
-    if (playing) rememberPractice(practice.song.id, practice.song.title, practice.parts[practice.part]);
-  }, [playing, loaded, practice.part]);
-
-  function selectPart(index: number) {
-    practice.select(index);
+  function selectPart(i: number) {
     void navigate({
       to: "/",
-      search: { song: practice.song.id, part: practice.parts[index], bar },
+      search: { song: song.id, part: voices[i], mode, bar },
       replace: true,
       resetScroll: false,
     });
@@ -88,36 +153,67 @@ export function PracticePage() {
       event.preventDefault();
       event.returnValue = true;
     };
-    window.addEventListener("beforeunload", warn);
     const keys = (ev: KeyboardEvent) => {
       if (ev.key === "Escape") setFocus(false);
-      if (ev.code === "Space" && ev.target === document.body) {
+      if (
+        timed &&
+        (track.length || mode === "score") &&
+        ev.code === "Space" &&
+        ev.target === document.body
+      ) {
         ev.preventDefault();
-        practice.toggle();
+        if (!ev.repeat) practice.toggle();
       }
     };
+    window.addEventListener("beforeunload", warn);
     window.addEventListener("keydown", keys);
     return () => {
       window.removeEventListener("beforeunload", warn);
       window.removeEventListener("keydown", keys);
-      practice.finish();
-      practice.disconnect();
-      practice.reset();
     };
-  }, []);
-  if (error)
-    return (
-      <main className="wrap catalog">
-        <p className="problem">{error}</p>
-        <Link to="/library">Choose another song</Link>
-      </main>
-    );
-  if (!isReady) return <Loading>Loading score…</Loading>;
+  }, [timed, track, mode]);
+
+  if (selected !== index) return <Loading>Loading score…</Loading>;
+  function content() {
+    if (!singer && (mode === "test" || mode === "follow"))
+      return <p className="stage">Sign in to rehearse with your microphone.</p>;
+    if (!track.length && mode !== "score")
+      return <p className="stage">Choose a voice with notes to rehearse.</p>;
+    switch (mode) {
+      case "follow":
+        return <Follow key={index} selectPart={selectPart} />;
+      case "rhythm":
+        return <Rhythm key={index} selectPart={selectPart} />;
+      case "cards":
+        return <Flashcards key={index} lines={lines} />;
+      case "test":
+        return <Concert key={index} lines={lines} test />;
+      case "concert":
+        return (
+          <>
+            <Concert lines={lines} test={false} />
+            <Transport />
+          </>
+        );
+      case "slow":
+      case "phrase":
+        return <Passage key={index} lines={lines} slow={mode === "slow"} selectPart={selectPart} />;
+      case "memory":
+        return <Memory selectPart={selectPart} />;
+      default:
+        return (
+          <>
+            <Score engine={practice} selectPart={selectPart} />
+            <Transport />
+          </>
+        );
+    }
+  }
   return (
     <main className={"wrap " + (focus ? "focus" : "")}>
-      {!focus && <Title selectPart={selectPart} />}
+      {!focus && <Title selectPart={selectPart} mode={mode} />}
       <section className="player">
-        <Feedback focus={focus} toggle={() => setFocus(!focus)} />
+        <Feedback focus={focus} toggle={() => setFocus(!focus)} quiet={!timed} />
         {practice.armed && (
           <p className="recordingNotice" id="recording-notice">
             {recordingNotice}
@@ -131,8 +227,7 @@ export function PracticePage() {
             </button>
           </div>
         )}
-        <Score engine={practice} selectPart={selectPart} />
-        <Transport />
+        {content()}
       </section>
     </main>
   );
