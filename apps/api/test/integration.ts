@@ -143,16 +143,18 @@ try {
   assert.equal((await app.request(path, { method: "POST", headers: bob.headers })).status, 403);
   assert.equal((await app.request(path, { method: "POST", headers: { origin } })).status, 401);
   const clientId = randomUUID();
-  const saveTake = () => app.request(path, {
+  const saveTake = (frames: number[][] = []) => app.request(path, {
     method: "POST",
     headers: { ...headers, "Content-Type": "application/json" },
     body: JSON.stringify({
       part: "S2",
       seconds: 1,
       accuracy: null,
-      take: { clientId, score: {...loaded,track:loaded.tracks[4],timing:{bpm:loaded.bpm,tempos:loaded.tempos}}, recorded: true, frames: [], segments: [{ at: 0, beat: 0, duration: 1, bpm: 88 }] },
+      take: { clientId, score: {...loaded,track:loaded.tracks[4],timing:{bpm:loaded.bpm,tempos:loaded.tempos}}, recorded: true, frames, segments: [{ at: 0, beat: 0, duration: 1, bpm: 88 }] },
     }),
   });
+  assert.equal((await saveTake([[0.8, 5], [0.4, 1]])).status, 400);
+  assert.equal((await saveTake([[1.5, 5]])).status, 400);
   const saved = await saveTake();
   assert.equal(saved.status, 201);
   assert.deepEqual(await (await saveTake()).json(), await saved.clone().json());

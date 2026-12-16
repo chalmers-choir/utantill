@@ -38,6 +38,7 @@ export function readHubConfig(env: NodeJS.ProcessEnv) {
     throw new Error("Use an HTTPS Hub issuer and an HTTPS Utantill origin without a path");
   }
   return {
+    bootstrapEmail: env.UTANTILL_BOOTSTRAP_EDITOR_EMAIL?.trim().toLowerCase(),
     issuer,
     expectedIssuer: UTANTILL_HUB_ISSUER,
     origin,
@@ -49,15 +50,16 @@ export function readHubConfig(env: NodeJS.ProcessEnv) {
 export type HubConfig = NonNullable<ReturnType<typeof readHubConfig>>;
 export type SignInTransaction = { verifier: string; state: string; nonce: string };
 
-export function canEditLibrary(info: Record<string, unknown>) {
+export function canEditLibrary(info: Record<string, unknown>, bootstrapEmail?: string) {
   const roles = info["https://chalmerssangkor.se/claims/utantill-roles"];
-  if (Array.isArray(roles) && roles.includes("utantill-admin")) return true;
+  if (roles !== undefined) return Array.isArray(roles) && roles.includes("utantill-admin");
 
-  // TODO(#1) Remove this exception once CSK Hub releases the Utantill role claim.
+  // Only deployments waiting for the Hub role claim may opt into a fallback.
   return (
+    !!bootstrapEmail &&
     info.email_verified === true &&
     typeof info.email === "string" &&
-    info.email.toLowerCase() === "liam.cotton@hotmail.com"
+    info.email.toLowerCase() === bootstrapEmail
   );
 }
 
@@ -95,7 +97,7 @@ export function createHubSignIn(settings: HubConfig) {
     };
     const authorization = oidc.buildAuthorizationUrl(config, {
       redirect_uri: redirectUri,
-      scope: "openid email",
+      scope: settings.bootstrapEmail ? "openid email" : "openid",
       code_challenge: await oidc.calculatePKCECodeChallenge(transaction.verifier),
       code_challenge_method: "S256",
       state: transaction.state,
@@ -118,7 +120,7 @@ export function createHubSignIn(settings: HubConfig) {
     // Hub releases roles via UserInfo. Bind the response to the verified ID token.
     // The ID token establishes singer identity even if role lookup is unavailable.
     const canEdit = await oidc.fetchUserInfo(config, tokens.access_token, claims.sub)
-      .then(canEditLibrary)
+      .then((info) => canEditLibrary(info, settings.bootstrapEmail))
       .catch(() => false);
     return { subject: claims.sub, canEdit };
   }

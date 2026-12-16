@@ -145,6 +145,12 @@ export function noteIndex(track: VoiceNote[], beat: number) {
   return lo;
 }
 export function barAt(song: Song, beat: number) {
-  const i = song.boundaries.findIndex((b) => b > beat + 1e-7);
-  return i < 0 ? song.boundaries.length - 2 : Math.max(0, i - 1);
+  let lo = 0;
+  let hi = song.boundaries.length - 1;
+  while (lo + 1 < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (song.boundaries[mid] <= beat + 1e-7) lo = mid;
+    else hi = mid;
+  }
+  return lo;
 }

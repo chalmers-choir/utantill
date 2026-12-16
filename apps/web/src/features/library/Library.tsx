@@ -1,3 +1,4 @@
+import { Drafts } from "./Drafts";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Download, Music2, Pencil, Plus } from "lucide-react";
@@ -9,15 +10,10 @@ import { Loading } from "../../shared/ui/Loading";
 import { canEdit, singer } from "../../app/auth";
 
 export function Library() {
-  const { data: list, error } = useQuery(library);
+  const { data: list, error, refetch } = useQuery(library);
   const [query, search] = useState("");
-  if (!list)
-    return error ? (
-      <main className="wrap catalog problem">{error.message}</main>
-    ) : (
-      <Loading>Loading songs…</Loading>
-    );
-  const filtered = list?.filter((s) =>
+  if (!list && !error) return <Loading>Loading songs…</Loading>;
+  const filtered = (list ?? []).filter((s) =>
     (s.title + " " + s.composer).toLowerCase().includes(query.trim().toLowerCase()),
   );
   return (
@@ -33,60 +29,88 @@ export function Library() {
           </Button>
         )}
       </div>
-      <div className="row searchLine">
-        <p>{list && list.length + " " + (list.length === 1 ? "song" : "songs")}</p>
-        <input
-          aria-label="Search songs"
-          placeholder="Search title or composer"
-          value={query}
-          onChange={(ev) => search(ev.target.value)}
-        />
-      </div>
-      <section className="paper">
-        {!filtered.length
-          ? "No songs found."
-          : filtered.map((s, i) => (
-              <div
-                key={s.id}
-                className="catalogRow"
-                onPointerEnter={() => void cache.prefetchQuery(score(s.id))}
-                onFocus={() => void cache.prefetchQuery(score(s.id))}
-              >
-                <div className={"book book" + (i % 4)}>
-                  <Music2 />
+      {canEdit() && <Drafts />}
+      {error && (
+        <div className="row problem" role="alert">
+          {error.message}
+          <Button variant="outline" onClick={() => void refetch()}>
+            Retry
+          </Button>
+        </div>
+      )}
+      {list && (
+        <>
+          <div className="row searchLine">
+            <p role="status">
+              {query.trim() ? filtered.length + " of " : ""}
+              {list.length} {list.length === 1 ? "song" : "songs"}
+            </p>
+            <input
+              type="search"
+              aria-label="Search songs"
+              placeholder="Search title or composer"
+              value={query}
+              onChange={(ev) => search(ev.target.value)}
+            />
+          </div>
+          <section className="paper">
+            {!filtered.length ? (
+              query.trim() ? (
+                <div className="row">
+                  No matching songs.{" "}
+                  <Button variant="outline" onClick={() => search("")}>
+                    Clear search
+                  </Button>
                 </div>
-                <SongInfo song={s} />
-                <div className="actions">
-                  {canEdit() && (
-                    <Button variant="outline" asChild>
-                      <Link
-                        to="/library/$id"
-                        params={{ id: s.id }}
-                        aria-label={`Edit ${s.title}`}
-                        title="Edit"
-                      >
-                        <Pencil />
-                        <span>Edit</span>
-                      </Link>
-                    </Button>
-                  )}
-                  {singer && !canEdit() && s.assets.length > 0 && (
-                    <Button variant="outline" asChild>
-                      <a
-                        download
-                        aria-label={`Download original ZIP for ${s.title}`}
-                        title="Download original ZIP"
-                        href={"/api/songs/" + s.id + "/archive"}
-                      >
-                        <Download /> <span>Original ZIP</span>
-                      </a>
-                    </Button>
-                  )}
-                  <PracticeLink song={s} />
+              ) : (
+                "The song library is empty."
+              )
+            ) : (
+              filtered.map((s, i) => (
+                <div
+                  key={s.id}
+                  className="catalogRow"
+                  onPointerEnter={() => void cache.prefetchQuery(score(s.id))}
+                  onFocus={() => void cache.prefetchQuery(score(s.id))}
+                >
+                  <div className={"book book" + (i % 4)}>
+                    <Music2 />
+                  </div>
+                  <SongInfo song={s} />
+                  <div className="actions">
+                    {canEdit() && (
+                      <Button variant="outline" asChild>
+                        <Link
+                          to="/library/$id"
+                          params={{ id: s.id }}
+                          aria-label={`Edit ${s.title}`}
+                          title="Edit"
+                        >
+                          <Pencil />
+                          <span>Edit</span>
+                        </Link>
+                      </Button>
+                    )}
+                    {singer && !canEdit() && s.assets.length > 0 && (
+                      <Button variant="outline" asChild>
+                        <a
+                          download
+                          aria-label={`Download original ZIP for ${s.title}`}
+                          title="Download original ZIP"
+                          href={"/api/songs/" + s.id + "/archive"}
+                        >
+                          <Download /> <span>Original ZIP</span>
+                        </a>
+                      </Button>
+                    )}
+                    <PracticeLink song={s} />
+                  </div>
                 </div>
-              </div>
-            ))}
-      </section>
+              ))
+            )}
+          </section>
+        </>
+      )}
     </main>
   );
 }

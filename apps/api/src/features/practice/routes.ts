@@ -3,22 +3,24 @@ import { and, desc, eq, gte, lt, sql } from "drizzle-orm";
 import { sessions } from "./storage";
 import { ranges, since, scoringReport } from "./scoring";
 import { parts, men } from "@utantill/core/music";
-import { tempoList, voiceList } from "@utantill/core/report";
+import { bodyLimit } from "hono/body-limit";
+import { tempoList, voiceList, voiceSchema, reportSchema } from "@utantill/core/report";
+import { recordingProblem } from "./validation";
 
 import type { Database } from "../../db/connection";
-import { voiceSchema, reportSchema } from "@utantill/core/report";
 export function registerPractice(api: OpenAPIHono, db: Database) {
+  api.use("/api/practice/*", bodyLimit({ maxSize: 16 * 1024 * 1024 }));
   const take = z.object({
     clientId: z.string().uuid().optional(),
     score: z
       .object({
-        title: z.string(),
+        title: z.string().min(1).max(300),
         voices: voiceList.optional(),
         timing: z.object({ bpm: z.number().min(40).max(160), tempos: tempoList.optional() }).optional(),
-        id: z.string(),
-        revision: z.number().int(),
-        track: z.array(voiceSchema),
-        boundaries: z.array(z.number()),
+        id: z.string().min(1).max(300),
+        revision: z.number().int().positive(),
+        track: z.array(voiceSchema).max(60000),
+        boundaries: z.array(z.number()).min(2).max(10001),
       })
       .optional(),
     segments: z
@@ -32,9 +34,7 @@ export function registerPractice(api: OpenAPIHono, db: Database) {
       )
       .min(1)
       .max(5000),
-    frames: z
-      .array(z.tuple([z.number().nonnegative(), z.number().int().min(-5000).max(5000)]))
-      .max(150000),
+    frames: z.array(z.tuple([z.number().nonnegative(), z.number().int().min(-5000).max(5000)])).max(150000),
     recorded: z.boolean(),
   });
   const entry = z.object({
@@ -136,7 +136,7 @@ export function registerPractice(api: OpenAPIHono, db: Database) {
         },
       },
       responses: {
-        400: {description:"Unknown voice"},
+        400: { description: "Invalid recording or voice" },
         201: {
           description: "Rehearsal saved",
           content: {
@@ -148,17 +148,24 @@ export function registerPractice(api: OpenAPIHono, db: Database) {
     async (c) => {
       const { singer } = c.req.valid("param");
       const entry = c.req.valid("json");
-      const names = entry.take.score?.voices ?? [...parts,...men];
-      if (!names.some(name=>name===entry.part))
-        return c.json({message:"Unknown voice in recording."},400);
-      const [saved] = await db.insert(sessions)
+      const problem = recordingProblem(entry.take);
+      if (problem) return c.json({ message: problem }, 400);
+      const names = entry.take.score?.voices ?? (entry.take.score ? [...parts, ...men] : parts);
+      if (!names.some((name) => name === entry.part))
+        return c.json({ message: "Unknown voice in recording." }, 400);
+      const [saved] = await db
+        .insert(sessions)
         .values({ singer, ...entry })
         .onConflictDoNothing()
-        .returning({id: sessions.id});
+        .returning({ id: sessions.id });
       if (saved) return c.json(saved, 201);
       // The first response may have been lost after the insert committed.
-      const [prior] = await db.select({ id: sessions.id }).from(sessions)
-        .where(and(eq(sessions.singer, singer), sql`${sessions.take}->>'clientId' = ${entry.take.clientId!}`));
+      const [prior] = await db
+        .select({ id: sessions.id })
+        .from(sessions)
+        .where(
+          and(eq(sessions.singer, singer), sql`${sessions.take}->>'clientId' = ${entry.take.clientId!}`),
+        );
       return c.json(prior, 201);
     },
   );

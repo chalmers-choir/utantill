@@ -46,12 +46,30 @@ test("Hub roles grant editing only for the exact Utantill admin role", () => {
     assert.equal(canEditLibrary({ [claim]: roles, roles: ["utantill-admin"] }), false);
 });
 
-test("temporary editor access requires the verified Hub email", () => {
-  const email = "liam.cotton@hotmail.com";
-  assert.equal(canEditLibrary({ email, email_verified: true }), true);
-  assert.equal(canEditLibrary({ email: email.toUpperCase(), email_verified: true }), true);
+test("bootstrap access requires explicit configuration, verified email and absent role claim", () => {
+  const email = "editor@example.org";
+  const info = { email, email_verified: true };
+  assert.equal(canEditLibrary(info), false);
+  for (const roles of [[], ["singer"], null, "utantill-admin"])
+    assert.equal(
+      canEditLibrary({ ...info, "https://chalmerssangkor.se/claims/utantill-roles": roles }, email),
+      false,
+    );
+  assert.equal(canEditLibrary({ email, email_verified: true }, email), true);
+  assert.equal(canEditLibrary({ email: email.toUpperCase(), email_verified: true }, email), true);
   for (const email_verified of [undefined, false, "true"])
-    assert.equal(canEditLibrary({ email, email_verified }), false);
+    assert.equal(canEditLibrary({ email, email_verified }, email), false);
   for (const other of [undefined, [email], "other@hotmail.com", email + ".example.org"])
-    assert.equal(canEditLibrary({ email: other, email_verified: true }), false);
+    assert.equal(canEditLibrary({ email: other, email_verified: true }, email), false);
+});
+
+test("private responses cannot be cached and document policies match both hosts", async () => {
+  const app = createAuthenticatedApp();
+  const response = await app.request("/api/auth/session");
+  assert.equal(response.headers.get("cache-control"), "private, no-store");
+  const config = await import("../vercel.json");
+  for (const { key, value } of config.default.headers[0].headers)
+    assert.equal(response.headers.get(key), value);
+  assert.match(response.headers.get("content-security-policy")!, /frame-ancestors 'none'/);
+  assert.equal(response.headers.get("referrer-policy"), "same-origin");
 });

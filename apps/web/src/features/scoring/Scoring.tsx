@@ -12,10 +12,10 @@ import { PitchRoll } from "./PitchRoll";
 import { cleanSession } from "@utantill/core/pitchFilter";
 import { bias, signed } from "@utantill/core/take";
 import { averageRoll, suggestions, type Group } from "./pitchSummary";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { cache, score } from "../../app/queries";
 import { Loading } from "../../shared/ui/Loading";
-import { clearSongAudio } from "../practice/session";
+import { clearSongAudio, retryUploads } from "../practice/session";
 import { visits, type Visit } from "../practice/history";
 import "./scoring.css";
 
@@ -103,17 +103,18 @@ function songList(rows: Report["recordings"]) {
   for (const visit of visits()) songs.set(visit.song, { ...visit, count: 0, seconds: 0 });
   for (const { song, title, played, part, seconds } of rows) {
     const item = songs.get(song) ?? { song, title, played, part, count: 0, seconds: 0 };
-    if (played > item.played) Object.assign(item, { played, part, title });
+    if (Date.parse(played) > Date.parse(item.played)) Object.assign(item, { played, part, title });
     item.seconds += seconds;
     item.count++;
     songs.set(song, item);
   }
-  return [...songs.values()].sort((a, b) => b.played.localeCompare(a.played));
+  return [...songs.values()].sort((a, b) => Date.parse(b.played) - Date.parse(a.played));
 }
 
 export function Scoring({ url }: { url: string }) {
   const { id } = useParams({ strict: false });
   const query = useQuery(reportQuery());
+  const retry = useMutation({ mutationFn: retryUploads });
   if (!query.data)
     return query.error ? (
       <main className="wrap catalog problem">
@@ -128,9 +129,12 @@ export function Scoring({ url }: { url: string }) {
   return (
     <main className="wrap catalog scoring">
       {warning && (
-        <p role="status" className="problem">
-          {warning}
-        </p>
+        <div className="row problem flex-wrap gap-2">
+          <span role="status">{warning}</span>
+          <Button variant="outline" disabled={retry.isPending} onClick={() => retry.mutate()}>
+            {retry.isPending ? "Retrying…" : "Retry sync"}
+          </Button>
+        </div>
       )}
       {id ? (
         <>

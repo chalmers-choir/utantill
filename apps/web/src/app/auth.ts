@@ -1,3 +1,4 @@
+import { readSetting, writeSetting } from "./storage";
 type Session = {
   enabled: boolean;
   local: boolean;
@@ -32,6 +33,6 @@ export async function initializeAuth() {
   window.addEventListener("storage", (event) => {
     if (event.key === "utantill:account") void refresh();
   });
-  if (localStorage["utantill:account"] !== (singer ?? "guest"))
-    localStorage["utantill:account"] = singer ?? "guest";
+  if (readSetting("utantill:account") !== (singer ?? "guest"))
+    writeSetting("utantill:account", singer ?? "guest");
 }

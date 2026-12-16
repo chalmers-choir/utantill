@@ -1,3 +1,4 @@
+import { writeSetting } from "../../app/storage";
 import { preference } from "../../app/auth";
 import { useEffect, useRef, useState } from "react";
 import type { Practice } from "./engine";
@@ -152,8 +153,8 @@ export function DelayTest({ engine: e, busy, setBusy }: {
           <Button
             onClick={() => {
               e.offset = result;
-              localStorage[preference("delay")] = String(result);
-              setMessage("Saved " + result + " ms for this browser.");
+              const saved = writeSetting(preference("delay"), String(result));
+              setMessage(saved ? "Saved " + result + " ms for this browser." : "Applied for this session only.");
               setResult(undefined);
             }}
           >

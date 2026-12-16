@@ -8,7 +8,7 @@ Keep the staff and the selected musical position visible. A conductor should be 
 
 ## Editor
 
-- `apps/web/src/features/library/ImportSong.tsx` opens a blank score or a MusicXML, MXL or ZIP preview. Drafts live in the tab until **Add to library**. A refresh loses an unsaved draft. The server parses the source again on publication to validate the archive and establish the original timeline, then applies the edited content.
+- `apps/web/src/features/library/ImportSong.tsx` opens a blank score or a MusicXML, MXL or ZIP preview. After the first change, `useDraft.ts` backs up edits in account-specific IndexedDB after 450 ms of inactivity. `draftStore.ts` checks a version token on each write and deletion. `Drafts.tsx` lists and restores these copies with the original revision and import file. The server parses the source again on publication to validate the archive and establish the original timeline, then applies the edited content.
 - `apps/api/src/features/library/routes.ts` handles preview, publication, blank creation and revision-checked updates. The JSONB score in `songs.score` is authoritative after publication. Keep archived sources unchanged. Existing songs and the older offsets-only update path still work. For new fields, check the import, create, update and response schemas as well as the shared TypeScript type. Never silently overwrite a 409 conflict.
 - `packages/core/src/music.ts` defines Song and VoiceNote. Positions and durations use quarter notes. Bars and voice indices are zero-based in data. The UI starts at one. The final boundary is the score end. Keep each line sorted and monophonic. Gaps are rests. A tied note stays one event even across bars. Validate changes with `scoreProblem` in `edit.ts`.
 - `EditSong.tsx` owns selection, history, preview and saving. Preserve immutable track edits so undo remains safe. `Staff.tsx` displays stacked voices on a shared scroll timeline with inline lyric editing. `Lyrics.tsx` handles underlay, shifts and copying at equal attacks. `Voices.tsx` handles duplication, removal and extraction. `TempoEditor.tsx` edits the shared tempo map.
@@ -37,6 +37,6 @@ Manual checks for changes that cross these boundaries
 
 ## Follow-up work
 
-- Add recoverable local drafts and a conflict recovery path. Preserve the base revision and isolate drafts by editor account.
+- Add a comparison tool for conflicting revisions. The current recovery flow opens the latest revision alongside a local draft for manual reconciliation.
 - Check dense chords, adjacent accidentals, uncommon tuplets and multiple verses against real choir exports. Engraving is simplified. Only one lyric line per voice is editable. Text-only tempo directions require manual entry.
-- Test device removal, background tabs, storage quota and long recordings on Safari and Chromium with real hardware. The browser smoke test used a synthetic E4 input. Consider exposing pending uploads and permanent failures separately.
+- Test device removal, background tabs, storage quota and long recordings on Safari and Chromium with real hardware. The browser smoke test used a synthetic E4 input. Scoring shows rejected and pending counts separately. Add per-take recovery and export.
