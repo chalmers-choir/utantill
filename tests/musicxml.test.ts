@@ -43,7 +43,9 @@ test("shared meter changes follow repeats, engraving and click accents", () => {
   e.schedule();
   assert.deepEqual(accents, [0, 2.5, 5.5, 8]);
   assert.throws(() => score(i => `<measure>${time(i)}${note(1)}</measure>`), /Conflicting/);
-  assert.throws(() => score(() => `<measure>${note(4)}</measure><measure>${time(2)}${note(3)}</measure>`), /Overfull measure 2/);
+  const free = score(() => `<measure>${note(4)}</measure><measure>${time(2)}${note(3)}</measure>`);
+  assert.deepEqual(free.boundaries, [0, 4, 7]);
+  assert.throws(() => score(i => `<measure>${note(i === 1 ? 5 : 4)}</measure>`), /out of sync at measure 1/);
 });
 
 test("temporary splits preserve four targets, aligned chords and independent backing rhythm", () => {
@@ -110,4 +112,14 @@ test("a voice with its own words holds its tie where another voice splits", () =
     : sung(2, {}) + sung(2, {})}</measure>`);
   assert.deepEqual(played(song, 0), ["1:a 1:b 2:c"]);
   assert.deepEqual(played(song, 1), ["2:o 2:p"]);
+});
+
+test("volta endings play only in the passes they list", () => {
+  const bar = (marks = "") => `<measure>${note(4)}<barline>${marks}</barline></measure>`;
+  const ending = (n: string, repeat = "") =>
+    bar(`<ending number="${n}" type="start"/><ending number="${n}" type="stop"/>${repeat}`);
+  const back = '<repeat direction="backward"/>';
+  const song = score(() => bar() + bar('<repeat direction="forward"/>') + ending("1, 2") +
+    ending("1", back) + ending("2", back) + ending("3") + bar());
+  assert.deepEqual(song.writtenBars, [0, 1, 2, 3, 1, 2, 4, 1, 5, 6]);
 });
