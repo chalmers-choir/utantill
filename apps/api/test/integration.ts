@@ -104,8 +104,24 @@ try {
   song.keyChanges[0].bar = song.boundaries.length - 1;
   assert.equal((await update()).status,400);
   song.keyChanges = [];
+  const length = song.tracks[0][0].duration;
   song.tracks[0][0].duration = 20;
   assert.equal((await update()).status,400);
+  song.tracks[0][0].duration = length;
+  // Omitted line data stays. Null removes it.
+  const { tempos } = song;
+  delete song.tempos;
+  const kept = await update();
+  assert.equal(kept.status, 200);
+  assert.deepEqual((await kept.json()).tempos, tempos);
+  song.revision++;
+  song.tempos = null;
+  const cleared = await update();
+  assert.equal(cleared.status, 200);
+  assert.ok(!("tempos" in (await cleared.json())));
+  assert.deepEqual(loaded.writtenBars, song.writtenBars);
+  assert.ok(song.writtenBars.length === song.boundaries.length - 1 && song.barLabels.length > 0);
+  await sql`UPDATE songs SET score = score - 'writtenBars' - 'barLabels' WHERE id = ${id}`;
   assert.equal((await app.request("/api/songs/" + id + "/archive", { headers })).status, 200);
   assert.equal((await app.request("/api/songs/" + id + "/archive", { headers: bob.headers })).status, 200);
   assert.equal((await app.request("/api/songs/" + id, { method: "PUT", headers: bob.headers })).status, 403);
@@ -116,7 +132,9 @@ try {
     remaining.map((s: { id: string }) => s.id),
     [id],
   );
-  assert.ok(!("tracks" in remaining[0]) && !("backing" in remaining[0]));
+  assert.ok(!("tracks" in remaining[0]) && !("backing" in remaining[0]) && !("writtenBars" in remaining[0]));
+  const restored = await (await app.request("/api/songs/" + id)).json();
+  assert.deepEqual([restored.writtenBars, restored.barLabels], [song.writtenBars, song.barLabels]);
   assert.equal((await app.request("/api/songs/" + id)).status, 200);
   assert.equal((await app.request("/api/songs/" + id + "/archive")).status, 401);
   assert.equal(

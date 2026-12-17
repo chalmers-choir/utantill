@@ -11,7 +11,8 @@
     "build": "bun run typecheck && bun run --filter \"./apps/*\" build",
     "start": "bun run db:up && bun apps/api/src/local.ts",
     "test:integration": "bun run db:up && bun apps/api/test/integration.ts",
-    "test": "bun test tests"
+    "test": "bun test tests",
+    "cli": "bun apps/cli/src/main.ts"
   },
   "packageManager": "bun@1.4.5",
   "devDependencies": {

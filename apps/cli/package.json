@@ -1,0 +1,14 @@
+{
+  "name": "@utantill/cli",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "utantill": "src/main.ts"
+  },
+  "scripts": {
+    "typecheck": "bunx --bun tsc --noEmit"
+  },
+  "dependencies": {
+    "@utantill/core": "workspace:*"
+  }
+}

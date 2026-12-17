@@ -109,6 +109,10 @@ export type Song = {
   meters?: [number, number][];
   backing?: { channel: number; notes: VoiceNote[] }[];
   boundaries: number[];
+  // Imports only. The written measure behind each played bar after repeats
+  // and verses are expanded, and the printed number of each written measure.
+  writtenBars?: number[];
+  barLabels?: string[];
   tracks: VoiceNote[][];
   assets: AssetCheck[];
 };

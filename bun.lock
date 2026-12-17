@@ -29,6 +29,15 @@
         "zod": "^4.6.7",
       },
     },
+    "apps/cli": {
+      "name": "@utantill/cli",
+      "bin": {
+        "utantill": "src/main.ts",
+      },
+      "dependencies": {
+        "@utantill/core": "workspace:*",
+      },
+    },
     "apps/web": {
       "name": "@utantill/web",
       "dependencies": {
@@ -422,6 +431,8 @@
     "@types/react-dom": ["@types/react-dom@19.3.0", "", { "peerDependencies": { "@types/react": "^19.3.0" } }, "sha512-ZI7bU42mZXXKHn/qNLEw2IrbiINU7X5+vfgdixBHkCNpYWXjKgfQ/P+uyGb5CjOLB9UcnTeg3rylQtV2hym44Q=="],
 
     "@utantill/api": ["@utantill/api@workspace:apps/api"],
+
+    "@utantill/cli": ["@utantill/cli@workspace:apps/cli"],
 
     "@utantill/core": ["@utantill/core@workspace:packages/core"],
 
