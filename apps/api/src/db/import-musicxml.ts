@@ -10,9 +10,12 @@ import { bundleUpload } from "../features/library/routes";
 import { connect } from "./connection";
 import { songs, sources } from "./schema";
 
-const [folder, manifest, flag, ...extra] = process.argv.slice(2);
+const args = process.argv.slice(2);
+const option = args.find((a) => a.startsWith("--visibility="));
+const visibility = z.enum(["public", "members", "editors"]).parse(option?.split("=")[1] ?? "members");
+const [folder, manifest, flag, ...extra] = args.filter((a) => a !== option);
 if (!folder || !manifest || (flag !== undefined && flag !== "--apply") || extra.length) {
-  throw new Error("Usage: bun apps/api/src/db/import-musicxml.ts FOLDER MANIFEST.json [--apply]");
+  throw new Error("Usage: bun apps/api/src/db/import-musicxml.ts FOLDER MANIFEST.json [--apply] [--visibility=public|members|editors]");
 }
 
 const files = z.record(z.string(), z.string().regex(/^[a-f0-9]{64}$/))
@@ -43,6 +46,7 @@ for (const [file, hash] of Object.entries(files)) {
     id: "musicxml-" + hash,
     title: score.title,
     composer: score.composer,
+    visibility,
     score,
     assets,
     decisions,
