@@ -736,13 +736,6 @@ function findScore(entries:ReturnType<typeof unpack>) {
   );
   return scores[0]
 }
-export function archivedKey(bytes:Uint8Array){
- return readKey(scoreRoot(...findScore(unpack(bytes))))
-}
-export function archivedBars(bytes: Uint8Array) {
-  const { boundaries, writtenBars, barLabels } = readScore(...findScore(unpack(bytes)));
-  return { boundaries, writtenBars: writtenBars!, barLabels: barLabels! };
-}
 export async function inspectZip(bytes: Uint8Array) {
   const entries=unpack(bytes)
   const score=findScore(entries)

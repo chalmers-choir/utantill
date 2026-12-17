@@ -16,9 +16,7 @@ export const sessions = pgTable("practice_sessions", {
 export async function initializePractice(db: Database) {
   await db.execute(sql`CREATE TABLE IF NOT EXISTS practice_sessions (
   id serial PRIMARY KEY, singer text NOT NULL, part text NOT NULL, seconds integer NOT NULL,
-  accuracy integer, played timestamptz NOT NULL DEFAULT now())`);
-
-  await db.execute(sql`ALTER TABLE practice_sessions ADD COLUMN IF NOT EXISTS take jsonb`);
+  accuracy integer, take jsonb, played timestamptz NOT NULL DEFAULT now())`);
   await db.execute(sql`CREATE INDEX IF NOT EXISTS practice_recorded_by_singer
     ON practice_sessions (singer, id DESC) WHERE take->'recorded' = 'true'::jsonb`);
   await db.execute(sql`CREATE UNIQUE INDEX IF NOT EXISTS practice_upload

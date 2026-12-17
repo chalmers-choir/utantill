@@ -1,19 +1,18 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import {readFileSync} from "node:fs"
-import {unzipSync,zipSync,strToU8,strFromU8} from "fflate"
-import {archivedKey,readScore} from "../apps/api/src/features/library/importer"
+import {unzipSync,strToU8,strFromU8} from "fflate"
+import {readScore} from "../apps/api/src/features/library/importer"
 import {demo,pitch,tuned} from "@utantill/core/music"
 import {cMajor,keyAt,writtenStaff,keys,keyName,notation,signatureSteps} from "@utantill/core/keySignature"
 
-test("opening MusicXML key is available on import and when restoring an archive",()=>{
+test("opening MusicXML key is available on import",()=>{
  const file="Evening Bells.musicxml"
  const raw=unzipSync(readFileSync("apps/web/public/example-choir.zip"))[file]
  assert.deepEqual(readScore(file,raw).key,cMajor)
  for(const key of [{fifths:-4,mode:"major"},{fifths:0,mode:"minor"}]){
    const xml=strToU8(strFromU8(raw).replace("<attributes>",`<attributes><key><fifths>${key.fifths}</fifths><mode>${key.mode}</mode></key>`))
    assert.deepEqual(readScore(file,xml).key,key)
-   assert.deepEqual(archivedKey(zipSync({[file]:xml})),key)
  }
 })
 test("major and minor signatures place accidentals on the correct clef",()=>{
