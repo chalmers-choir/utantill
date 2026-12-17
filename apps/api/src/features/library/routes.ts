@@ -37,6 +37,8 @@ export const schema = content.extend({
   meter: z.tuple([z.number(), z.number()]),
   meters: z.array(z.tuple([z.number(), z.number()])).optional(),
   boundaries: z.array(z.number()),
+  writtenBars: z.array(z.number().int().nonnegative()).optional(),
+  barLabels: z.array(z.string()).optional(),
   assets: z.array(
     z.object({
       file: z.string(),
@@ -68,12 +70,14 @@ export function registerSongs(api: OpenAPIHono, db: Database) {
     createRoute({
       method: "get",
       path: "/api/songs",
-      responses: { 200: json(z.array(schema.omit({ tracks: true, backing: true }))) },
+      responses: {
+        200: json(z.array(schema.omit({ tracks: true, backing: true, writtenBars: true, barLabels: true }))),
+      },
     }),
     async (c) => {
       const rows = await db
         .select({
-          info: sql<Omit<Song, "tracks" | "backing">>`${songs.score} - 'tracks' - 'backing'`,
+          info: sql<Omit<Song, "tracks" | "backing">>`${songs.score} - 'tracks' - 'backing' - 'writtenBars' - 'barLabels'`,
         })
         .from(songs);
       return c.json(rows.map((row) => row.info).sort(compareTitles));
@@ -110,7 +114,10 @@ export function registerSongs(api: OpenAPIHono, db: Database) {
       try {
         song = await inspectZip(bytes);
         if (draft && mode === "save") {
-          const edits = content.extend({ key: keySchema }).parse(JSON.parse(draft));
+          const raw = JSON.parse(draft);
+          // A draft omits nothing: null means the line has no such data.
+          for (const name of ["voices", "clefs", "tempos", "backing"]) if (raw?.[name] === null) delete raw[name];
+          const edits = content.extend({ key: keySchema }).parse(raw);
           song = {
             ...song,
             backing: undefined,
@@ -218,8 +225,14 @@ export function registerSongs(api: OpenAPIHono, db: Database) {
       });
     },
   );
+  // With tracks, an omitted voice list, clef list, tempo map or backing stays
+  // as stored and null removes it.
   const edits = content.partial().extend({
     ...metadata.shape,
+    voices: content.shape.voices.unwrap().nullish(),
+    clefs: content.shape.clefs.unwrap().nullish(),
+    tempos: content.shape.tempos.unwrap().nullish(),
+    backing: content.shape.backing.unwrap().nullish(),
     key: keySchema.optional(),
     revision: z.number().int(),
     offsets: z.array(z.array(voiceSchema.shape.cents)).optional(),
@@ -246,7 +259,12 @@ export function registerSongs(api: OpenAPIHono, db: Database) {
       if (revision !== song.revision)
         return c.json({ message: "A newer version exists. Your changes are still open here." }, 409);
       if (tracks) {
-        Object.assign(song, { tracks, voices, clefs, tempos, backing });
+        song.tracks = tracks;
+        const lines = { voices, clefs, tempos, backing };
+        for (const [name, value] of Object.entries(lines) as [keyof typeof lines, unknown][]) {
+          if (value === null) delete song[name];
+          else if (value !== undefined) Object.assign(song, { [name]: value });
+        }
         if (keyChanges) song.keyChanges = keyChanges;
         const problem = scoreProblem(song);
         if (problem) return c.json({ message: problem }, 400);

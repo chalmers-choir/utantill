@@ -13,6 +13,7 @@ import {
   type Song,
   type VoiceNote,
 } from "@utantill/core/music";
+import { versePeriod } from "@utantill/core/passes";
 
 function check(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
@@ -196,6 +197,11 @@ export function readScore(file: string, bytes: Uint8Array): Song {
   const sibelius = /sibelius/i.test(text(root, "software"));
   let divisi = 0;
   const lines: Line[] = [];
+  // Numbered lyrics are verses. Keep every verse until the played order is known.
+  const verses = new Map<VoiceNote, Map<number, string>>();
+  const verseNumbers = measures.map(() => new Set<number>());
+  // Lyric lines sounding at the same onset on one staff.
+  const stacks = new Map<string, Set<number>>();
   for (const part of scoreParts) {
     const name = names.get(part.getAttribute("id")) || "";
     const measures = children(part, "measure");
@@ -288,11 +294,20 @@ export function readScore(file: string, bytes: Uint8Array): Song {
         const key =
           (text(item, "staff") || "1") + ":" + (text(item, "voice") || "1");
         const track = voices.get(key) ?? [];
-        const lyric = children(item, "lyric")[0];
-        const word = lyric
-          ? text(lyric, "text") +
-            (["begin", "middle"].includes(text(lyric, "syllabic")) ? "-" : "")
-          : "";
+        const sung = new Map<number, string>();
+        children(item, "lyric").forEach((lyric, i) => {
+          const label = /(\d+)\D*$/.exec(lyric.getAttribute("number") ?? "");
+          const number = label && +label[1] > 0 ? +label[1] : i + 1;
+          // Drop a printed verse number such as "2. Du" from the first syllable.
+          const syllable = text(lyric, "text").replace(new RegExp("^" + number + "\\.\\s+"), "");
+          if (!syllable) return;
+          if (sung.has(number)) return;
+          sung.set(number, syllable + (["begin", "middle"].includes(text(lyric, "syllabic")) ? "-" : ""));
+          verseNumbers[bar].add(number);
+          const at = [scoreParts.indexOf(part), text(item, "staff") || "1", bar, round(start)].join(":");
+          stacks.set(at, (stacks.get(at) ?? new Set()).add(number));
+        });
+        const word = sung.values().next().value ?? "";
         const prev = track.at(-1);
         if (
           children(item, "tie").some(
@@ -303,14 +318,16 @@ export function readScore(file: string, bytes: Uint8Array): Song {
         ) {
           prev.duration = round(prev.duration + duration);
         } else {
-          track.push({
+          const note = {
             ...n,
             word,
             cents: 0,
             bar,
             start: round(start),
             duration: round(duration),
-          });
+          };
+          if (sung.size) verses.set(note, sung);
+          track.push(note);
         }
         prior = track.at(-1);
         voices.set(key, track);
@@ -380,6 +397,54 @@ export function readScore(file: string, bytes: Uint8Array): Song {
       ending = -1;
     }
   }
+  // A lyric line is a further verse when it is printed under the first verse
+  // and spans at least half as many measures. Other lines, such as Sibelius
+  // chorus or above-staff text or words for another voice, extend the first.
+  const coverage = (v: number) => verseNumbers.filter((set) => set.has(v)).length;
+  const stacked = new Map<number, [number, number]>();
+  for (const set of stacks.values())
+    for (const v of set) {
+      const [under, all] = stacked.get(v) ?? [0, 0];
+      stacked.set(v, [under + Number(set.has(1)), all + 1]);
+    }
+  const verseLines = [
+    1,
+    ...[...stacked]
+      .filter(([v, [under, all]]) => v > 1 && under >= all * 0.8 && coverage(v) * 2 >= coverage(1))
+      .map(([v]) => v)
+      .sort((a, b) => a - b),
+  ];
+  const verseCount = verseLines.length;
+  const verseOf = (number: number) => verseLines.indexOf(number) + 1 || 1;
+  const sungIn = verseNumbers.map((set) => new Set([...set].map(verseOf)));
+  // Stacked verses without repeat marks mean the whole song is sung once per verse.
+  const heard = new Map<number, number>();
+  for (const i of order) heard.set(i, (heard.get(i) ?? 0) + 1);
+  const throughs = Math.max(
+    1,
+    ...sungIn.map((set, i) => (set.size ? Math.ceil(Math.max(...set) / (heard.get(i) ?? 1)) : 1)),
+  );
+  check(throughs <= 8, "Found more than 8 verses for one passage. Remove extra lyric lines.");
+  const once = order.length;
+  for (let n = 1; n < throughs; n++) order.push(...order.slice(0, once));
+  check(order.length <= 4000, "The expanded score is longer than 4000 bars.");
+  const seen = new Map<number, number>();
+  const pass = order.map((i) => {
+    seen.set(i, (seen.get(i) ?? 0) + 1);
+    return seen.get(i)!;
+  });
+  // Sing verse n on the nth pass. A note without that verse keeps silent if
+  // another line has it in the same measure, and otherwise repeats its text.
+  const lyricFor = (n: VoiceNote, written: number, time: number) => {
+    const sung = verses.get(n);
+    if (!sung) return n.word;
+    const own = new Map<number, string>();
+    for (const [number, syllable] of [...sung].sort(([a], [b]) => a - b))
+      if (!own.has(verseOf(number))) own.set(verseOf(number), syllable);
+    if (own.has(time)) return own.get(time)!;
+    if (sungIn[written].has(time)) return "";
+    return own.get(Math.min(...own.keys()))!;
+  };
   const boundaries = [0];
   for (const index of order)
     boundaries.push(round(boundaries.at(-1)! + lengths[index]));
@@ -398,7 +463,7 @@ export function readScore(file: string, bytes: Uint8Array): Song {
     const byBar = measures.map(() => [] as VoiceNote[]);
     for (const n of notes) byBar[n.bar].push(n);
     return order.flatMap((written, bar) =>
-      byBar[written].map(n => ({ ...n, bar })));
+      byBar[written].map(n => ({ ...n, bar, word: lyricFor(n, written, pass[bar]) })));
   };
   const bpm = marks.get(0)?.get(0) ?? 88;
   const tempos: TempoChange[] = [];
@@ -484,6 +549,11 @@ export function readScore(file: string, bytes: Uint8Array): Song {
             " divisi pitches"
           : "") +
         (backing.length ? " · independent divisi in accompaniment" : "") +
+        (throughs > 1
+          ? " · " + verseCount + " verses, sung through " + throughs + " times"
+          : verseCount > 1
+            ? " · " + verseCount + " verses"
+            : "") +
         (marks.get(0)?.has(0) ? "" : " · assumed 88 BPM"),
     },
   ];
@@ -502,6 +572,8 @@ export function readScore(file: string, bytes: Uint8Array): Song {
     ...(meters.some(m => m[0] !== meter[0] || m[1] !== meter[1]) ? { meters } : {}),
     ...(backing.length ? { backing } : {}),
     boundaries,
+    writtenBars: order,
+    barLabels: measures.map((m, i) => m.getAttribute("number")?.trim().slice(0, 12) || String(i + 1)),
     tracks,
     assets,
   };
@@ -550,11 +622,14 @@ function midiCheck(song: Song, file: string, data: Uint8Array): AssetCheck {
   const hint =
     song.voicing === "TTBB" ? -1 : partNumber(file.split("/").pop()!);
   const options = !song.voices && hint >= 0 ? [hint] : [-1, ...song.tracks.keys()];
+  // Exports of a strophic song may contain a single verse.
+  const ends = [...new Set([song.boundaries.at(-1)!, song.boundaries[versePeriod(song)]])];
   const best = options
-    .map((i) => {
+    .flatMap((i) => ends.map((end) => [i, end] as const))
+    .map(([i, end]) => {
       const primary = i === -1 ? song.tracks.flat() : song.tracks[i];
       const backing = (song.backing ?? []).filter(b => i === -1 || b.channel === i);
-      const expected = [...primary, ...backing.flatMap(b => b.notes)].flatMap(n => [
+      const expected = [...primary, ...backing.flatMap(b => b.notes)].filter(n => n.start < end - 1e-6).flatMap(n => [
         n, ...(n.extra ?? []).map(p => ({ midi: p.midi, start: n.start, duration: n.duration })),
       ]);
       const byPitch = new Map<number, typeof events>();
@@ -608,10 +683,12 @@ async function inspect(
       { path: file, size: data.length },
       { duration: true },
     );
-    const expected = tempoClock(song).time(song.boundaries.at(-1)!);
+    const clock = tempoClock(song);
     check(format.duration, "Cannot determine audio length.");
-    const diff = format.duration - expected;
-    const ok = Math.abs(diff) <= Math.max(1, expected * 0.02);
+    const lengths = [clock.time(song.boundaries.at(-1)!), clock.time(song.boundaries[versePeriod(song)])];
+    const near = (t: number) => Math.abs(format.duration! - t) <= Math.max(1, t * 0.02);
+    const ok = lengths.some(near);
+    const expected = lengths.find(near) ?? lengths[0];
     return {
       file,
       status: ok ? "partial" : "mismatch",
@@ -661,6 +738,10 @@ function findScore(entries:ReturnType<typeof unpack>) {
 }
 export function archivedKey(bytes:Uint8Array){
  return readKey(scoreRoot(...findScore(unpack(bytes))))
+}
+export function archivedBars(bytes: Uint8Array) {
+  const { boundaries, writtenBars, barLabels } = readScore(...findScore(unpack(bytes)));
+  return { boundaries, writtenBars: writtenBars!, barLabels: barLabels! };
 }
 export async function inspectZip(bytes: Uint8Array) {
   const entries=unpack(bytes)

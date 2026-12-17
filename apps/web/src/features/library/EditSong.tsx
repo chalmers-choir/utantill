@@ -42,6 +42,8 @@ import {
   type VoiceNote,
 } from "@utantill/core/music";
 import { signed } from "@utantill/core/take";
+import { barContext, hasRepeats, linkRepeats } from "@utantill/core/passes";
+import type { Plan } from "@utantill/core/changeset";
 import { Back, PracticeLink } from "./SongInfo";
 import { request, SongRequestError } from "./client";
 import type { Recovery } from "./draftStore";
@@ -108,6 +110,9 @@ export function Editor({ initial, file, recovered }: { initial: Song; file?: Fil
   const [tuning, showTuning] = useState(true);
   const [editing, inline] = useState(false);
   const [metadata, details] = useState(false);
+  const [linked, link] = useState(true);
+  const [plan, setPlan] = useState<Plan>();
+  const planFile = useRef<HTMLInputElement>(null);
   const lyric = useRef<HTMLInputElement>(null);
   const player = useRef<Practice>(undefined);
   const navigate = useNavigate();
@@ -138,6 +143,8 @@ export function Editor({ initial, file, recovered }: { initial: Song; file?: Fil
   useEffect(() => hide([]), [names.length]);
   const parts = names.map((_, i) => i).filter((i) => i === part || !hidden.includes(i));
   const currentKey = keyAt(song, bar);
+  const repeats = hasRepeats(song);
+  const context = barContext(song, bar);
   const symbol = note && notation(currentKey).spell(note);
   const valid =
     song.title.trim() &&
@@ -212,7 +219,38 @@ export function Editor({ initial, file, recovered }: { initial: Song; file?: Fil
     set(previous);
   }
   function replace(notes: VoiceNote[], t = beat) {
-    edit({ tracks: song.tracks.map((line, i) => (i === part ? notes : line)) }, t);
+    const lines = (next: VoiceNote[]) => song.tracks.map((line, i) => (i === part ? next : line));
+    // Repeated bars share their notes. Each pass keeps its own lyrics.
+    const copied = linked && repeats ? linkRepeats(song, track, notes) : notes;
+    if (copied !== notes && scoreProblem({ ...song, tracks: lines(copied) })) {
+      edit({ tracks: lines(notes) }, t);
+      if (!scoreProblem({ ...song, tracks: lines(notes) }))
+        fail("Changed this pass only. The same notes do not fit the other passes of this bar.");
+      return;
+    }
+    edit({ tracks: lines(copied) }, t);
+  }
+  async function openPlan(input: File) {
+    try {
+      // Load the plan schema and its validator only when a plan is opened.
+      const { planSchema } = await import("@utantill/core/changeset");
+      const parsed = planSchema.safeParse(JSON.parse(await input.text()));
+      if (!parsed.success) throw Error("This file is not a Utantill plan. Create one with utantill plan.");
+      const next = parsed.data;
+      if (next.song !== song.id) throw Error(`This plan is for “${next.title}”.`);
+      if (next.baseRevision !== base.revision)
+        throw Error(
+          `This plan was made from v${next.baseRevision}, but the song is at v${base.revision}. Dump the song and plan again.`,
+        );
+      if (dirty) throw Error("Save or undo your edits before opening a plan.");
+      const problem = scoreProblem({ ...song, tracks: next.tracks });
+      if (next.tracks.length !== song.tracks.length || problem)
+        throw Error(problem || "The plan has a different number of voices.");
+      edit({ tracks: next.tracks });
+      setPlan(next);
+    } catch (err) {
+      fail(err instanceof SyntaxError ? "This file is not valid JSON." : (err as Error).message);
+    }
   }
   function paste(e: ClipboardEvent<HTMLInputElement>) {
     const words = underlay(e.clipboardData.getData("text"));
@@ -296,10 +334,10 @@ export function Editor({ initial, file, recovered }: { initial: Song; file?: Fil
       keyChanges: song.keyChanges ?? [],
       bpm,
       tracks,
-      backing,
-      tempos,
-      voices,
-      clefs,
+      backing: backing ?? null,
+      tempos: tempos ?? null,
+      voices: voices ?? null,
+      clefs: clefs ?? null,
       revision: base.revision,
     });
     try {
@@ -327,6 +365,7 @@ export function Editor({ initial, file, recovered }: { initial: Song; file?: Fil
       }
       rememberScore(saved);
       setConflict(false);
+      setPlan(undefined);
       if (draft || recovered) {
         try {
           await backup.clear();
@@ -481,6 +520,29 @@ export function Editor({ initial, file, recovered }: { initial: Song; file?: Fil
             <Redo2 />
           </Button>
           {!draft && !dirty && <PracticeLink song={song} part={part} />}
+          {!draft && (
+            <>
+              <input
+                ref={planFile}
+                type="file"
+                accept=".json,application/json"
+                hidden
+                onChange={(e) => {
+                  const chosen = e.target.files?.[0];
+                  e.target.value = "";
+                  if (chosen) void openPlan(chosen);
+                }}
+              />
+              <Button
+                variant="outline"
+                disabled={busy}
+                title="Apply corrections planned with the utantill CLI. Review them, then save."
+                onClick={() => planFile.current?.click()}
+              >
+                Open plan
+              </Button>
+            </>
+          )}
           <Button id="saveScore" disabled={busy || !valid || (!draft && !dirty)} onClick={save}>
             {busy ? "Saving…" : draft ? "Add to library" : "Save changes"}
           </Button>
@@ -499,6 +561,39 @@ export function Editor({ initial, file, recovered }: { initial: Song; file?: Fil
             <a href={"/library/" + encodeURIComponent(song.id)} target="_blank" rel="noopener noreferrer">Open latest in new tab</a>
           </Button>
         </div>
+      )}
+      {plan && (
+        <section className="planReview" aria-label="Opened plan">
+          <div className="row">
+            <strong>
+              Plan applied · {plan.diff.length} changed {plan.diff.length === 1 ? "line" : "lines"}
+            </strong>
+            <span>Check each bar and play it, then save. Undo removes the plan.</span>
+            <span className="spacer" />
+            <Button variant="ghost" onClick={() => setPlan(undefined)}>
+              Hide
+            </Button>
+          </div>
+          <ol>
+            {plan.changes.map((c, i) => (
+              <li key={i}>
+                <b>{c.target}</b> · {c.why}
+              </li>
+            ))}
+          </ol>
+          <div className="toolLine">
+            {plan.diff.map((d, i) => (
+              <button
+                key={i}
+                aria-pressed={part === d.part && bar === d.bar}
+                onClick={() => go(song.boundaries[d.bar], d.part)}
+              >
+                {d.voice} · bar {d.bar + 1}
+                {d.verse > 1 ? " · verse " + d.verse : ""}
+              </button>
+            ))}
+          </div>
+        </section>
       )}
       <fieldset disabled={busy}>
         {(!valid || error) && (
@@ -534,6 +629,15 @@ export function Editor({ initial, file, recovered }: { initial: Song; file?: Fil
               <button aria-pressed={numbers} onClick={() => showNumbers(!numbers)}>
                 Bar numbers
               </button>
+              {repeats && (
+                <button
+                  aria-pressed={linked}
+                  title="Copy note edits to every pass through a repeated bar. Each verse keeps its own lyrics."
+                  onClick={() => link(!linked)}
+                >
+                  Link repeats
+                </button>
+              )}
               <button aria-pressed={tuning} onClick={() => showTuning(!tuning)}>
                 Tuning ¢
               </button>
@@ -640,7 +744,8 @@ export function Editor({ initial, file, recovered }: { initial: Song; file?: Fil
                 <ChevronLeft />
               </button>
               <strong>
-                Bar {bar + 1} · ♩ {+(beat - song.boundaries[bar] + 1).toFixed(3)}
+                Bar {bar + 1}
+                {context && " · " + context} · ♩ {+(beat - song.boundaries[bar] + 1).toFixed(3)}
               </strong>
               <button
                 aria-label="Next note"
