@@ -72,3 +72,42 @@ test("numbered titles sort numerically before unnumbered titles", () => {
   assert.deepEqual(titles.map(title => ({ title })).sort(compareTitles).map(s => s.title),
     ["2. Song", "10. Song", "100. Song", "135.II. Song", "135.III. Song", "Ode"]);
 });
+
+const sung = (duration: number, lyrics: Record<number, string>, tie?: "start" | "stop") =>
+  `<note><pitch><step>C</step><octave>4</octave></pitch><duration>${duration}</duration>
+   ${tie ? `<tie type="${tie}"/>` : ""}<voice>1</voice>
+   ${Object.entries(lyrics).map(([v, t]) => `<lyric number="${v}"><text>${t}</text></lyric>`).join("")}</note>`;
+const played = (song: ReturnType<typeof score>, track: number) =>
+  song.boundaries.slice(1).map((end, bar) => song.tracks[track]
+    .filter(n => n.start >= song.boundaries[bar] && n.start < end)
+    .map(n => `${n.duration}:${n.word}`).join(" "));
+
+test("a tie splits in the verses that sing a syllable on its second note", () => {
+  // Verse 1 sings "a b" across the tie, verse 2 holds "x" through it.
+  const song = score(i => `<measure>${i === 1
+    ? sung(1, { 1: "a", 2: "x" }, "start") + sung(1, { 1: "b" }, "stop") + sung(2, { 1: "c", 2: "y" })
+    : sung(1, {}, "start") + sung(1, {}, "stop") + sung(2, {})}</measure>`);
+  assert.equal(song.boundaries.length, 3);
+  for (const track of [0, 3]) assert.deepEqual(played(song, track), ["1:a 1:b 2:c", "2:x 2:y"]);
+});
+
+test("a tie with no syllable on its second note stays one note in every verse", () => {
+  const song = score(() => `<measure>${sung(1, { 1: "a", 2: "x" })}${sung(2, { 1: "b", 2: "y" }, "start")}</measure>
+    <measure>${sung(1, {}, "stop")}${sung(3, { 1: "c", 2: "z" })}</measure>`);
+  assert.deepEqual(song.tracks[0].map(n => `${n.duration}:${n.word}`),
+    ["1:a", "3:b", "3:c", "1:x", "3:y", "3:z"]);
+});
+
+test("a dynamic printed before the verse number is not sung", () => {
+  const song = score(() => `<measure>${sung(4, { 1: "f 1. Jag", 2: "mf  2. Du" })}</measure>`);
+  assert.deepEqual(song.tracks[0].map(n => n.word), ["Jag", "Du"]);
+});
+
+test("a voice with its own words holds its tie where another voice splits", () => {
+  const song = score(i => `<measure>${i === 1
+    ? sung(1, { 1: "a" }, "start") + sung(1, { 1: "b" }, "stop") + sung(2, { 1: "c" })
+    : i === 2 ? sung(1, { 1: "o" }, "start") + sung(1, {}, "stop") + sung(2, { 1: "p" })
+    : sung(2, {}) + sung(2, {})}</measure>`);
+  assert.deepEqual(played(song, 0), ["1:a 1:b 2:c"]);
+  assert.deepEqual(played(song, 1), ["2:o 2:p"]);
+});
