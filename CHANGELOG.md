@@ -1,0 +1,36 @@
+# Utantill changelog
+
+## Unreleased
+
+## v0.0.1 — 2026-12-18
+
+Choose a song, pick your part and practise it from the first read-through to a concert run. This first beta brings the score, choir playback and pitch review into one rehearsal workflow.
+
+### Find and hear your part
+
+- Search the library by song or composer. Guests can play public songs, change tempo, mix voices and loop measures.
+- Share a practice link to a specific voice and passage. Read engraved sheet music page by page with one voice highlighted.
+- Follow the written music through repeats, alternate endings, jumps and different verses.
+
+### Nine ways to rehearse
+
+- **Open score** follows the music as you sing. **Phrase by phrase** repeats a line with adjustable boundaries. **Slow build** works a difficult passage back up to tempo.
+- **Follow my voice** waits for each pitch. **Tap the rhythm** checks note onsets against the beat.
+- **Missing bars** hides measures. **Finish the line** turns lyrics into recall cards.
+- **Concert** follows the words without notation. **Concert test** mutes the guide after the count-in and reports pitch accuracy and detection coverage.
+
+### Signed-in singers
+
+- Open shared rehearsal and concert setlists with notes for each piece. Comment on a song, measure, voice or note and revisit unresolved passages.
+- Check microphone levels and delay, use live pitch feedback without recording or record a take for private review. Compare pitch with the target and listen back with the mix.
+- Download available source archives. Personal scores and takes stay scoped to their singer.
+
+### Editors
+
+- Start with a blank SATB or TTBB score, or import MusicXML, MXL or a ZIP. Review interpretation decisions for divisi, lyrics, accompaniment, repeats and octaves. Check optional MIDI, audio and PDF sources.
+- Edit written measures, voices, notes, rests, key, meter, tempo and syllables. Audition changes, use undo and redo, and detect stale revisions when saving.
+- Arrange setlists and choose public, member or editor visibility. The library now includes a dismissible release summary with editor guidance for editors.
+
+### Beta setup
+
+Guest playback works without CSK Hub. Sign-in unlocks singer features and the editor role controls shared content. Use headphones for pitch work. The current schema replaces earlier development migrations. Preserve existing data before changing databases and review the [setup and import guide](https://github.com/liamcco/utantill/blob/v0.0.1/README.md).
