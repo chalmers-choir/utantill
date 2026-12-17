@@ -329,13 +329,10 @@ export function readScore(file: string, bytes: Uint8Array): Song {
         prior = note;
         voices.set(key, track);
       }
+      // A measure lasts as long as its notes, so pickups and irregular bars
+      // such as a free recitative keep their written length.
       const [beats, unit] = writtenMeters[bar];
-      const capacity = beats * 4 / unit;
-      const length = round(end || capacity);
-      check(
-        length <= capacity + 0.00001,
-        "Overfull measure " + (bar + 1),
-      );
+      const length = round(end || beats * 4 / unit);
       check(
         lengths[bar] === undefined || lengths[bar] === length,
         "Parts are out of sync at measure " + (bar + 1),
@@ -357,41 +354,50 @@ export function readScore(file: string, bytes: Uint8Array): Song {
   );
   const indexes = lines.map((l) => partNumber(l.name));
   const named = lines.length === 4 && indexes.every((n) => n >= 0) && new Set(indexes).size === 4;
+  // Play the measures in order, taking each backward repeat until its section
+  // has had all its passes. A volta ending plays only in the passes it lists.
+  const barMarks = (i: number, name: string) => children(measures[i], "barline").flatMap(b => children(b, name));
+  const endings: (number[] | undefined)[] = [];
+  let open: number[] | undefined;
+  for (let i = 0; i < measures.length; i++) {
+    const marks = barMarks(i, "ending");
+    // Some exports start the next ending on the same measure; the first one counts.
+    const start = marks.find(e => e.getAttribute("type") === "start");
+    if (start) open = (start.getAttribute("number") ?? "").match(/\d+/g)?.map(Number);
+    endings.push(open);
+    // An ending closes at its stop mark, or else at its backward repeat.
+    if (marks.some(e => e.getAttribute("type") !== "start") ||
+      barMarks(i, "repeat").some(n => n.getAttribute("direction") === "backward"))
+      open = undefined;
+  }
+  // A section without a repeat count plays once per number its endings use.
+  const passesAt = (start: number, i: number, mark: Element) => {
+    if (mark.getAttribute("times")) return Number(mark.getAttribute("times"));
+    let last = i;
+    while (endings[last + 1]) last++;
+    return Math.max(2, ...endings.slice(start, last + 1).flatMap(e => e ?? []));
+  };
   const order: number[] = [];
-  let repeatStart = 0,
-    ending = -1;
-  for (const [i, m] of measures.entries()) {
-    const repeats = Array.from(m.getElementsByTagName("repeat"));
-    if (repeats.some((n) => n.getAttribute("direction") === "forward"))
+  let repeatStart = 0, turn = 1;
+  for (let i = 0; i < measures.length; i++) {
+    check(order.length <= 4000, "The expanded score is longer than 4000 bars.");
+    const repeats = barMarks(i, "repeat");
+    if (repeats.some(n => n.getAttribute("direction") === "forward") && i !== repeatStart) {
       repeatStart = i;
-    if (
-      Array.from(m.getElementsByTagName("ending")).some(
-        (n) =>
-          n.getAttribute("type") === "start" &&
-          n.getAttribute("number") === "1",
-      )
-    )
-      ending = i;
+      turn = 1;
+    }
+    if (endings[i] && !endings[i]!.includes(turn)) continue;
     order.push(i);
-    const again = repeats.find(
-      (n) => n.getAttribute("direction") === "backward",
-    );
-    if (again) {
-      const times = Number(again.getAttribute("times") || 2);
-      check(
-        Number.isInteger(times) && times >= 2 && times <= 8,
-        "Unsupported repeat count.",
-      );
-      for (let pass = 1; pass < times; pass++) {
-        for (
-          let j = repeatStart;
-          j <= (ending >= 0 && pass === times - 1 ? ending - 1 : i);
-          j++
-        )
-          order.push(j);
-      }
+    const again = repeats.find(n => n.getAttribute("direction") === "backward");
+    if (!again) continue;
+    const times = passesAt(repeatStart, i, again);
+    check(Number.isInteger(times) && times >= 2 && times <= 8, "Unsupported repeat count.");
+    if (turn < times) {
+      turn++;
+      i = repeatStart - 1;
+    } else {
       repeatStart = i + 1;
-      ending = -1;
+      turn = 1;
     }
   }
   // A lyric line is a further verse when it is printed under the first verse
@@ -414,22 +420,28 @@ export function readScore(file: string, bytes: Uint8Array): Song {
   const verseCount = verseLines.length;
   const verseOf = (number: number) => verseLines.indexOf(number) + 1 || 1;
   const sungIn = verseNumbers.map((set) => new Set([...set].map(verseOf)));
+  // A bar is on its nth pass the nth time it is heard. A volta ending takes
+  // the pass of the bar it follows, so a third ending sings the third verse.
+  const passesOf = (played: number[]) => {
+    const seen = new Map<number, number>();
+    return played.reduce<number[]>((passes, i, k) => {
+      seen.set(i, (seen.get(i) ?? 0) + 1);
+      passes.push(endings[i] && k ? passes[k - 1] : seen.get(i)!);
+      return passes;
+    }, []);
+  };
   // Stacked verses without repeat marks mean the whole song is sung once per verse.
-  const heard = new Map<number, number>();
-  for (const i of order) heard.set(i, (heard.get(i) ?? 0) + 1);
+  const reached = new Map<number, number>();
+  passesOf(order).forEach((p, k) => reached.set(order[k], Math.max(p, reached.get(order[k]) ?? 0)));
   const throughs = Math.max(
     1,
-    ...sungIn.map((set, i) => (set.size ? Math.ceil(Math.max(...set) / (heard.get(i) ?? 1)) : 1)),
+    ...sungIn.map((set, i) => (set.size ? Math.ceil(Math.max(...set) / (reached.get(i) ?? 1)) : 1)),
   );
   check(throughs <= 8, "Found more than 8 verses for one passage. Remove extra lyric lines.");
   const once = order.length;
   for (let n = 1; n < throughs; n++) order.push(...order.slice(0, once));
   check(order.length <= 4000, "The expanded score is longer than 4000 bars.");
-  const seen = new Map<number, number>();
-  const pass = order.map((i) => {
-    seen.set(i, (seen.get(i) ?? 0) + 1);
-    return seen.get(i)!;
-  });
+  const pass = passesOf(order);
   // Sing verse n on the nth pass. A note without that verse keeps silent if
   // another line has it in the same measure, and otherwise repeats its text.
   const lyricFor = (n: VoiceNote, written: number, time: number) => {
