@@ -130,3 +130,21 @@ test("printed verse labels and footnote marks are not sung", () => {
   assert.deepEqual(song.tracks[0].slice(0, 5).map(n => n.word), ["Kri", "Men", "Nos", "lin,", "stam"]);
   assert.ok(song.tracks[0].some(n => n.word === "Och"));
 });
+
+const slurred = (duration: number, lyrics: Record<number, string>, slur?: "start" | "stop") =>
+  sung(duration, lyrics).replace("</note>", slur ? `<notations><slur type="${slur}"/></notations></note>` : "</note>");
+
+test("a voice without words borrows from the voice that shares its rhythm", () => {
+  // Parts 1 and 3 share a rhythm; part 2 sings other words at the same attacks.
+  const song = score(i => `<measure>${i === 1 ? sung(2, { 1: "a" }) + sung(2, { 1: "b" })
+    : i === 2 ? sung(1, { 1: "x" }) + sung(1, { 1: "y" }) + sung(2, { 1: "z" })
+    : sung(2, {}) + sung(2, {})}</measure>`);
+  assert.deepEqual(played(song, 2), ["2:a 2:b"]);
+});
+
+test("a melisma on a voice's own syllable does not borrow another voice's words", () => {
+  const song = score(i => `<measure>${i === 1
+    ? sung(1, { 1: "a" }) + sung(0.5, { 1: "b" }) + sung(0.5, { 1: "d" }) + sung(2, { 1: "c" })
+    : slurred(1, { 1: "ah" }, "start") + slurred(1, {}, "stop") + sung(2, {})}</measure>`);
+  assert.deepEqual(played(song, 1), ["1:ah 1: 2:c"]);
+});
