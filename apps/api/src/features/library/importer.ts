@@ -73,7 +73,9 @@ function scoreRoot(file: string, bytes: Uint8Array) {
   return xml(body[1]);
 }
 const round = (v: number) => Math.round(v * 1e6) / 1e6;
-const dynamics = "(?:p{1,4}|mp|mf|f{1,4}|sfz?|fp|rfz?)";
+// A printed verse label such as "2. Du", "mf 2. Du" or "(mf) 2. Du" is not sung,
+// whichever lyric line it is on. Neither is a footnote mark such as "*" or "*)".
+const verseLabel = /^(?:\(?(?:p{1,4}|mp|mf|f{1,4}|sfz?|fp|rfz?)\)?\s+)?\d{1,2}\.\s+/;
 const partNumber = (name: string) =>
   parts.findIndex((p) =>
     new RegExp("(?:^|[^a-z])(?:" + p + "|" + p[0] + ")(?:$|[^a-z])", "i").test(
@@ -300,8 +302,7 @@ export function readScore(file: string, bytes: Uint8Array): Song {
         children(item, "lyric").forEach((lyric, i) => {
           const label = /(\d+)\D*$/.exec(lyric.getAttribute("number") ?? "");
           const number = label && +label[1] > 0 ? +label[1] : i + 1;
-          // Drop a printed verse number such as "2. Du" or "mf 2. Du" from the first syllable.
-          const syllable = text(lyric, "text").replace(new RegExp("^(?:" + dynamics + "\\s+)?" + number + "\\.\\s+"), "");
+          const syllable = text(lyric, "text").replace(verseLabel, "").replace(/\*+\)?/g, "").trim();
           if (!syllable) return;
           if (sung.has(number)) return;
           sung.set(number, syllable + (["begin", "middle"].includes(text(lyric, "syllabic")) ? "-" : ""));

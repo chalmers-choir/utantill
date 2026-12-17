@@ -123,3 +123,10 @@ test("volta endings play only in the passes they list", () => {
     ending("1", back) + ending("2", back) + ending("3") + bar());
   assert.deepEqual(song.writtenBars, [0, 1, 2, 3, 1, 2, 4, 1, 5, 6]);
 });
+
+test("printed verse labels and footnote marks are not sung", () => {
+  const song = score(() => `<measure>${sung(1, { 1: "1. Kri", 3: "2. Och" })}${sung(1, { 1: "(mf) 3. Men" })}${
+    sung(1, { 1: "1.\tNos" })}${sung(1, { 1: "lin,*" })}</measure><measure>${sung(4, { 1: "*) stam" })}</measure>`);
+  assert.deepEqual(song.tracks[0].slice(0, 5).map(n => n.word), ["Kri", "Men", "Nos", "lin,", "stam"]);
+  assert.ok(song.tracks[0].some(n => n.word === "Och"));
+});
