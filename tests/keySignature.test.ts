@@ -1,20 +1,9 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import {readFileSync} from "node:fs"
-import {unzipSync,strToU8,strFromU8} from "fflate"
-import {readScore} from "../apps/api/src/features/library/importer"
+import {TPQ,activeKeys,blankScore,enterNote,letterPitch,setKey,unroll} from "@utantill/core/score"
 import {demo,pitch,tuned} from "@utantill/core/music"
 import {cMajor,keyAt,writtenStaff,keys,keyName,notation,signatureSteps} from "@utantill/core/keySignature"
 
-test("opening MusicXML key is available on import",()=>{
- const file="Evening Bells.musicxml"
- const raw=unzipSync(readFileSync("apps/web/public/example-choir.zip"))[file]
- assert.deepEqual(readScore(file,raw).key,cMajor)
- for(const key of [{fifths:-4,mode:"major"},{fifths:0,mode:"minor"}]){
-   const xml=strToU8(strFromU8(raw).replace("<attributes>",`<attributes><key><fifths>${key.fifths}</fifths><mode>${key.mode}</mode></key>`))
-   assert.deepEqual(readScore(file,xml).key,key)
- }
-})
 test("major and minor signatures place accidentals on the correct clef",()=>{
  assert.equal(new Set(keys.map(keyName)).size,30)
  assert.equal(keyName({mode:"major",fifths:-4}),"A♭ major")
@@ -42,16 +31,15 @@ test("respelling a note can cross octave boundaries without changing its tuning"
  assert.equal(n.name,"F♯4")
 })
 
-test("a later MusicXML key changes spelling from that bar without changing earlier pitches", () => {
-  const file = "Evening Bells.musicxml";
-  const raw = unzipSync(readFileSync("apps/web/public/example-choir.zip"))[file];
-  const xml = strFromU8(raw).replace('<measure number="2">',
-    '<measure number="2"><attributes><key><fifths>1</fifths></key></attributes>');
-  const song = readScore(file, strToU8(xml));
+test("a later key changes spelling from that measure without changing earlier pitches", () => {
+  let score = blankScore(3, { beats: 4, unit: 4 }, "SATB");
+  for (const m of [0, 1, 2]) score = enterNote(score, "P1V1", { m, offset: 0 }, TPQ, letterPitch("F", activeKeys(score)[m], 34));
+  score = setKey(score, 1, { fifths: 1, mode: "major" });
+  const song = unroll(score, { id: "k", revision: 1 });
   assert.deepEqual(keyAt(song, 0), cMajor);
   assert.equal(keyName(keyAt(song, 1)), "G major");
-  const f = {...song.tracks[0][0], ...pitch("F4")};
-  const track = [f, {...f, bar:1}, {...f, bar:1}];
-  assert.deepEqual(writtenStaff(song,track).map(s=>s.accidental), ["","♮",""]);
-  assert.equal(track[1].midi,65);
+  const f = { ...song.tracks[0][0], explicit: true };
+  const track = [f, { ...f, bar: 1 }, { ...f, bar: 1 }];
+  assert.deepEqual(writtenStaff(song, track).map((s) => s.accidental), ["", "♮", ""]);
+  assert.equal(track[1].midi, 65);
 });

@@ -29,6 +29,10 @@ describe("playOrder", () => {
     const s = score([{}, { repeatEnd: 2, fine: true }, { jump: { to: "start", until: "fine" } }]);
     expect(ms(s)).toEqual([1, 2, 1, 2, 3, 1, 2]);
   });
+  test("D.C. al fine stops inside a first ending", () => {
+    const s = score([{ repeatStart: true }, { ending: [1], repeatEnd: 2, fine: true }, { ending: [2] }, { jump: { to: "start", until: "fine" } }]);
+    expect(ms(s)).toEqual([1, 2, 1, 3, 4, 1, 2]);
+  });
   test("D.S. al coda", () => {
     const s = score([{}, { segno: true }, { toCoda: true }, { jump: { to: "segno", until: "coda" } }, { coda: true }]);
     expect(ms(s)).toEqual([1, 2, 3, 4, 2, 3, 5]);

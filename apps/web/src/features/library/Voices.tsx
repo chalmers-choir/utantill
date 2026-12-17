@@ -1,101 +1,92 @@
-import { type Song, type VoiceNote, voiceNames } from "@utantill/core/music";
-import { alignLyrics, clefFor } from "@utantill/core/edit";
+import {
+  addVoice,
+  duplicateVoice,
+  extractDivisi,
+  findVoice,
+  removeVoice,
+  renameVoice,
+  setClef,
+  setRole,
+  MAX_VOCAL_LINES,
+  type Clef,
+  type Score,
+} from "@utantill/core/score";
 import { Plus } from "lucide-react";
 
 export function Voices({
-  song,
-  part,
-  beat,
+  score,
+  voice: voiceId,
   edit,
 }: {
-  song: Song;
-  part: number;
-  beat: number;
-  edit: (patch: Partial<Song>, beat?: number, part?: number) => void;
+  score: Score;
+  voice: string;
+  // Applies a change; `voice` selects another line afterwards.
+  edit: (change: (score: Score) => Score, voice?: string) => void;
 }) {
-  const names = voiceNames(song);
-  const track = song.tracks[part];
-  const canSplit = track.some((n) => n.extra?.length) || song.backing?.some((b) => b.channel === part);
-  function addVoice(notes: VoiceNote[], changes: Partial<Song> = {}) {
-    const voices = [...names];
-    let number = 2;
-    const stem = names[part].slice(0, 38);
-    while (voices.includes(stem + " " + number)) number++;
-    voices.push(stem + " " + number);
-    const clefs = voices.map((_, i) => clefFor(song, i === names.length ? part : i));
-    edit(
-      { ...changes, voices, clefs, tracks: [...(changes.tracks ?? song.tracks), notes] },
-      notes[0]?.start ?? beat,
-      names.length,
-    );
-  }
-  function separate() {
-    const line = song.backing?.find((b) => b.channel === part);
-    if (line)
-      return addVoice(alignLyrics(line.notes, track), { backing: song.backing?.filter((b) => b !== line) });
-    const notes: VoiceNote[] = [];
-    const original = track.map((n) => {
-      if (!n.extra?.length) return n;
-      const [pitch, ...extra] = n.extra;
-      notes.push({ ...n, ...pitch, extra: undefined, cents: 0 });
-      return { ...n, extra };
-    });
-    addVoice(notes, { tracks: song.tracks.map((t, i) => (i === part ? original : t)) });
+  const { part, voice } = findVoice(score, voiceId);
+  const lines = score.parts.filter((p) => p.role === "voice").flatMap((p) => p.voices).length;
+  const full = lines >= MAX_VOCAL_LINES && part.role === "voice";
+  const chords = voice.notes.some((n) => n.pitches.length > 1);
+  const divisi = part.voices[0] !== voice;
+  function create(make: (score: Score) => { score: Score; id: string }) {
+    const made = make(score);
+    edit(() => made.score, made.id);
   }
   return (
     <section>
       <h2>
-        Voice lines <small>{names.length} / 16</small>
+        Voice lines <small>{lines} / {MAX_VOCAL_LINES}</small>
       </h2>
       <div className="toolLine">
         <input
           aria-label="Voice name"
           maxLength={48}
-          value={names[part]}
-          onChange={(e) => edit({ voices: names.map((n, i) => (part === i ? e.target.value : n)) })}
+          value={voice.name}
+          onChange={(e) => edit((s) => renameVoice(s, voiceId, e.target.value))}
         />
-        <select
-          aria-label="Clef"
-          value={clefFor(song, part)}
-          onChange={(e) =>
-            edit({ clefs: names.map((_, i) => (i === part ? +e.target.value : clefFor(song, i))) })
-          }
-        >
-          <option value="0">Treble</option>
-          <option value="1">Treble II</option>
-          <option value="2">Tenor 8vb</option>
-          <option value="3">Bass</option>
+        <select aria-label="Clef" value={part.clef} onChange={(e) => edit((s) => setClef(s, part.id, e.target.value as Clef))}>
+          <option value="treble">Treble</option>
+          <option value="treble8">Tenor 8vb</option>
+          <option value="bass">Bass</option>
         </select>
       </div>
       <div className="toolLine">
-        <button
-          disabled={names.length >= 16}
-          onClick={() => addVoice(track.map((n) => ({ ...n, extra: undefined })))}
+        <select
+          aria-label="Part role"
+          value={part.role}
+          title="Accompaniment parts play along but are not sung, practised or scored."
+          onChange={(e) => edit((s) => setRole(s, part.id, e.target.value === "voice" ? "voice" : "accompaniment"))}
         >
+          <option value="voice">Sung part</option>
+          <option value="accompaniment">Accompaniment</option>
+        </select>
+        {divisi && <small>Divisi of {part.name}</small>}
+      </div>
+      <div className="toolLine">
+        <button disabled={full} title="Copy this line to a new part" onClick={() => create((s) => duplicateVoice(s, voiceId))}>
           <Plus />
           Duplicate
         </button>
-        {canSplit && (
-          <button disabled={names.length >= 16} onClick={separate}>
+        <button disabled={full} title="Add an empty divisi line to this part" onClick={() => create((s) => addVoice(s, part.id))}>
+          <Plus />
+          Divisi
+        </button>
+        {chords && (
+          <button
+            disabled={full}
+            title="Move the second note of each chord to its own divisi line"
+            onClick={() => create((s) => extractDivisi(s, voiceId))}
+          >
             Extract divisi
           </button>
         )}
-        {names.length > 1 && (
+        {(score.parts.length > 1 || part.voices.length > 1) && (
           <button
             onClick={() => {
-              if (!window.confirm("Remove " + names[part] + " and its notes?")) return;
-              edit(
-                {
-                  voices: names.filter((_, i) => i !== part),
-                  clefs: names.map((_, i) => clefFor(song, i)).filter((_, i) => i !== part),
-                  tracks: song.tracks.filter((_, i) => i !== part),
-                  backing: song.backing
-                    ?.filter((b) => b.channel !== part)
-                    .map((b) => ({ ...b, channel: b.channel > part ? b.channel - 1 : b.channel })),
-                },
-                beat,
-                Math.max(0, part - 1),
-              );
+              if (!window.confirm("Remove " + voice.name + " and its notes?")) return;
+              const siblings = score.parts.flatMap((p) => p.voices);
+              const next = siblings[siblings.indexOf(voice) - 1] ?? siblings[siblings.indexOf(voice) + 1];
+              edit((s) => removeVoice(s, voiceId), next.id);
             }}
           >
             Remove

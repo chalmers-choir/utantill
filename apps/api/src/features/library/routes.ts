@@ -1,56 +1,61 @@
-import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi";
+import { createRoute, z } from "@hono/zod-openapi";
 import { and, eq, sql } from "drizzle-orm";
-import { songs } from "./storage";
 import { bodyLimit } from "hono/body-limit";
 import { randomUUID } from "node:crypto";
-import { type Song } from "@utantill/core/music";
-import { inspectZip } from "./importer";
-import type { Database } from "../../db/connection";
-import { blankScore, scoreProblem } from "@utantill/core/edit";
 import { zipSync } from "fflate";
-import { voiceList, tempoList, voiceSchema } from "@utantill/core/report";
-const label = z.string().trim().min(1).max(300);
-const keySchema = z.object({
-  fifths: z.number().int().min(-7).max(7),
-  mode: z.enum(["major", "minor"]),
+import { visibilitySchema, type ImportResult, type SongRecord, type SongSummary } from "@utantill/core/api";
+import { scoreProblem, scoreSchema, type Score } from "@utantill/core/score";
+import { userOf, type Api } from "../../auth/routes";
+import { sha256, sourceKey, type BlobStore } from "../../blob";
+import type { Database } from "../../db/connection";
+import { songs, sources } from "../../db/schema";
+import { findVisible, visibleSongs } from "./access";
+import { importBundle } from "./import";
+
+const assetSchema = z.object({
+  file: z.string(),
+  status: z.enum(["score", "matched", "partial", "unchecked", "mismatch"]),
+  detail: z.string(),
 });
-const metadata = z.object({
-  title: label,
-  composer: z.string().max(300),
-  bpm: z.number().int().min(40).max(160),
+const decisionSchema = z.object({
+  key: z.string(),
+  rule: z.string(),
+  summary: z.string(),
+  detail: z.string().optional(),
+  measures: z.tuple([z.number(), z.number()]).optional(),
+  severity: z.enum(["info", "warning"]),
+  options: z.array(z.object({ value: z.string(), label: z.string() })).optional(),
+  value: z.string().optional(),
 });
-const content = metadata.extend({
-  voices: voiceList.optional(),
-  clefs: z.array(z.number().int().min(0).max(3)).max(16).optional(),
-  tempos: tempoList.optional(),
-  keyChanges: z.array(z.object({ bar: z.number().int().positive(), key: keySchema })).optional(),
-  tracks: z.array(z.array(voiceSchema)).min(1).max(16),
-  backing: z
-    .array(z.object({ channel: z.number().int().min(0).max(15), notes: z.array(voiceSchema) }))
-    .optional(),
-});
-export const schema = content.extend({
-  key: keySchema,
-  voicing: z.enum(["SATB", "TTBB"]).optional(),
+const recordSchema = z.object({
   id: z.string(),
   revision: z.number().int(),
-  meter: z.tuple([z.number(), z.number()]),
-  meters: z.array(z.tuple([z.number(), z.number()])).optional(),
-  boundaries: z.array(z.number()),
-  writtenBars: z.array(z.number().int().nonnegative()).optional(),
-  barLabels: z.array(z.string()).optional(),
-  assets: z.array(
-    z.object({
-      file: z.string(),
-      status: z.enum(["score", "matched", "partial", "unchecked", "mismatch"]),
-      detail: z.string(),
-    }),
-  ),
+  visibility: visibilitySchema,
+  score: scoreSchema,
+  assets: z.array(assetSchema),
+  source: z.string().optional(),
+  decisions: z.array(decisionSchema).optional(),
+  updatedAt: z.string(),
 });
+const summarySchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  composer: z.string(),
+  visibility: visibilitySchema,
+  lines: z.array(z.string()),
+  updatedAt: z.string(),
+});
+const resultSchema = z.object({ score: scoreSchema, assets: z.array(assetSchema), decisions: z.array(decisionSchema) });
+const overridesSchema = z.record(z.string(), z.string());
+
 const params = z.object({ id: z.string() });
 const error = { description: "Song unavailable or invalid" };
-const json = <T extends z.ZodType>(schema: T) => ({
-  description: "Song data",
+export const json = <T extends z.ZodType>(schema: T, description = "Song data") => ({
+  description,
+  content: { "application/json": { schema } },
+});
+const body = <T extends z.ZodType>(schema: T) => ({
+  required: true,
   content: { "application/json": { schema } },
 });
 const path = "/api/songs/{id}";
@@ -59,30 +64,80 @@ export function compareTitles(a: { title: string }, b: { title: string }) {
   const number = (title: string) => Number(/^\s*(\d+)\./.exec(title)?.[1] ?? Infinity);
   return number(a.title) - number(b.title) || titles.compare(a.title, b.title);
 }
+const iso = (time: string) => new Date(time).toISOString();
 
-export function registerSongs(api: OpenAPIHono, db: Database) {
+// Wraps a single score file in a ZIP. A fixed date keeps the bundle, and so
+// its content hash, the same for the same file.
+export function bundleUpload(name: string, bytes: Uint8Array) {
+  return /\.(musicxml|xml|mxl)$/i.test(name) ? zipSync({ [name]: [bytes, { mtime: new Date(2000, 0, 1) }] }) : bytes;
+}
+
+export function record(row: typeof songs.$inferSelect): SongRecord {
+  return {
+    id: row.id,
+    revision: row.revision,
+    visibility: row.visibility,
+    score: row.score,
+    assets: row.assets,
+    ...(row.sourceHash && { source: row.sourceHash }),
+    ...(row.decisions && { decisions: row.decisions }),
+    updatedAt: iso(row.updatedAt),
+  };
+}
+
+// The listed copy of title and composer follows every score change.
+const fromScore = (score: Score) => ({ score, title: score.title, composer: score.composer });
+
+function parseScore(raw: unknown): Score {
+  const score = scoreSchema.parse(raw);
+  const problem = scoreProblem(score);
+  if (problem) throw new Error(problem);
+  return score;
+}
+const messageOf = (err: unknown, fallback: string) =>
+  err instanceof z.ZodError ? "Invalid score: " + err.issues[0]?.path.join(".") + " " + err.issues[0]?.message
+  : err instanceof Error ? err.message : fallback;
+
+export function registerSongs(api: Api, db: Database, blobs: BlobStore) {
   const limitJson = bodyLimit({ maxSize: 16 * 1024 * 1024 });
   const limitImport = bodyLimit({ maxSize: 75 * 1024 * 1024 });
   api.use("/api/songs/*", (c, next) =>
     c.req.path === "/api/songs/import" ? limitImport(c, next) : limitJson(c, next),
   );
+
   api.openapi(
-    createRoute({
-      method: "get",
-      path: "/api/songs",
-      responses: {
-        200: json(z.array(schema.omit({ tracks: true, backing: true, writtenBars: true, barLabels: true }))),
-      },
-    }),
+    createRoute({ method: "get", path: "/api/songs", responses: { 200: json(z.array(summarySchema)) } }),
     async (c) => {
       const rows = await db
         .select({
-          info: sql<Omit<Song, "tracks" | "backing">>`${songs.score} - 'tracks' - 'backing' - 'writtenBars' - 'barLabels'`,
+          id: songs.id,
+          title: songs.title,
+          composer: songs.composer,
+          visibility: songs.visibility,
+          lines: sql<string[]>`jsonb_path_query_array(${songs.score}, '$.parts[*] ? (@.role == "voice").voices[*].name')`,
+          updatedAt: songs.updatedAt,
         })
-        .from(songs);
-      return c.json(rows.map((row) => row.info).sort(compareTitles));
+        .from(songs)
+        .where(visibleSongs(userOf(c)));
+      const list: SongSummary[] = rows.map((row) => ({ ...row, updatedAt: iso(row.updatedAt) }));
+      return c.json(list.sort(compareTitles));
     },
   );
+
+  api.openapi(
+    createRoute({ method: "get", path, request: { params }, responses: { 200: json(recordSchema), 401: error, 404: error } }),
+    async (c) => {
+      const { id } = c.req.valid("param");
+      const user = userOf(c);
+      const row = await findVisible(db, id, user);
+      if (row) return c.json(record(row), 200);
+      // A shared link to a members' song: tell a guest to sign in.
+      if (!user && (await db.select({ id: songs.id }).from(songs).where(eq(songs.id, id))).length)
+        return c.json({ message: "Sign in to open this song." }, 401);
+      return c.json({ message: "Song not found." }, 404);
+    },
+  );
+
   api.openapi(
     createRoute({
       method: "post",
@@ -94,203 +149,179 @@ export function registerSongs(api: OpenAPIHono, db: Database) {
             "multipart/form-data": {
               schema: z.object({
                 file: z.instanceof(File).openapi({ type: "string", format: "binary" }),
-                draft: z.string().optional(),
                 mode: z.enum(["preview", "save"]),
+                // JSON ImportOverrides.
+                overrides: z.string().optional(),
+                // JSON Score: an edited score to save instead of the imported one.
+                draft: z.string().optional(),
+                visibility: visibilitySchema.optional(),
               }),
             },
           },
         },
       },
-      responses: { 200: json(schema), 400: error },
+      responses: { 200: json(z.union([resultSchema, recordSchema]), "Preview or saved song"), 400: error },
     }),
     async (c) => {
-      const { file, mode, draft } = c.req.valid("form");
+      const { file, mode, overrides, draft, visibility } = c.req.valid("form");
       if (file.size > 64 * 1024 * 1024) return c.json({ message: "ZIP limit is 64 MB." }, 400);
-      const input = Buffer.from(await file.arrayBuffer());
-      const bytes = /\.(musicxml|xml|mxl)$/i.test(file.name)
-        ? Buffer.from(zipSync({ [file.name.split(/[\\/]/).pop()!]: input }))
-        : input;
-      let song: Song;
+      const input = new Uint8Array(await file.arrayBuffer());
+      const name = file.name.split(/[\\/]/).pop() || "score.zip";
+      const bytes = bundleUpload(name, input);
+      let result: ImportResult;
+      let score: Score;
       try {
-        song = await inspectZip(bytes);
-        if (draft && mode === "save") {
-          const raw = JSON.parse(draft);
-          // A draft omits nothing: null means the line has no such data.
-          for (const name of ["voices", "clefs", "tempos", "backing"]) if (raw?.[name] === null) delete raw[name];
-          const edits = content.extend({ key: keySchema }).parse(raw);
-          song = {
-            ...song,
-            backing: undefined,
-            voices: undefined,
-            clefs: undefined,
-            tempos: undefined,
-            keyChanges: undefined,
-            ...edits,
-          };
-        }
-        schema.parse(song);
-        const problem = scoreProblem(song);
-        if (problem) throw Error(problem);
+        result = await importBundle(bytes, overrides ? overridesSchema.parse(JSON.parse(overrides)) : {});
+        score = parseScore(draft && mode === "save" ? JSON.parse(draft) : result.score);
       } catch (err) {
-        return c.json({ message: err instanceof Error ? err.message : "Cannot read ZIP." }, 400);
+        return c.json({ message: messageOf(err, "Cannot read ZIP.") }, 400);
       }
-      if (mode === "save") {
-        if (song.assets.some((a) => a.status === "mismatch"))
-          return c.json({ message: "Resolve mismatched files before importing." }, 400);
-        song.id = randomUUID();
-        await db.insert(songs).values({
-          id: song.id,
-          revision: 1,
-          score: song,
-          archive: bytes.toString("base64"),
-        });
-      }
-      return c.json(song, 200);
+      if (mode === "preview") return c.json({ ...result, score }, 200);
+      if (result.assets.some((a) => a.status === "mismatch"))
+        return c.json({ message: "Resolve mismatched files before importing." }, 400);
+
+      // Content addressed: the same upload is stored once.
+      const hash = sha256(bytes);
+      const [known] = await db.select({ hash: sources.hash }).from(sources).where(eq(sources.hash, hash));
+      if (!known) await blobs.put(sourceKey(hash), bytes, "application/zip");
+      const user = userOf(c)!;
+      const saved = await db.transaction(async (tx) => {
+        await tx
+          .insert(sources)
+          .values({ hash, filename: name, bytes: bytes.byteLength, contentType: "application/zip" })
+          .onConflictDoNothing();
+        const [row] = await tx
+          .insert(songs)
+          .values({
+            id: randomUUID(),
+            ...fromScore(score),
+            visibility,
+            assets: result.assets,
+            decisions: result.decisions,
+            sourceHash: hash,
+            createdBy: user.singer,
+            updatedBy: user.singer,
+          })
+          .returning();
+        return row;
+      });
+      return c.json(record(saved), 200);
     },
   );
+
   api.openapi(
     createRoute({
       method: "post",
-      path: "/api/songs/new",
-      request: {
-        body: {
-          required: true,
-          content: {
-            "application/json": {
-              schema: content.extend({
-                key: keySchema,
-                bars: z.number().int().min(1).max(1000),
-                meter: z.tuple([
-                  z.number().int().min(1).max(12),
-                  z.union([z.literal(2), z.literal(4), z.literal(8)]),
-                ]),
-                voicing: z.enum(["SATB", "TTBB"]),
-              }),
-            },
-          },
-        },
-      },
-      responses: { 200: json(schema), 400: error },
+      path: "/api/songs",
+      request: { body: body(z.object({ score: z.unknown(), visibility: visibilitySchema.optional() })) },
+      responses: { 201: json(recordSchema), 400: error },
     }),
     async (c) => {
-      const { bars, meter, voicing, ...draft } = c.req.valid("json");
-      const song = { ...blankScore(bars, meter, voicing), ...draft, id: randomUUID() };
-      const problem = scoreProblem(song);
-      if (problem) return c.json({ message: problem }, 400);
-      await db.insert(songs).values({ id: song.id, revision: 1, score: song });
-      return c.json(song, 200);
+      const { score: raw, visibility } = c.req.valid("json");
+      let score: Score;
+      try {
+        score = parseScore(raw);
+      } catch (err) {
+        return c.json({ message: messageOf(err, "Invalid score.") }, 400);
+      }
+      const { singer } = userOf(c)!;
+      const [row] = await db
+        .insert(songs)
+        .values({ id: randomUUID(), ...fromScore(score), visibility, createdBy: singer, updatedBy: singer })
+        .returning();
+      return c.json(record(row), 201);
     },
   );
-  async function find(id: string) {
-    return (await db.select({ song: songs.score }).from(songs).where(eq(songs.id, id)))[0]?.song;
-  }
+
   api.openapi(
     createRoute({
-      method: "get",
+      method: "put",
       path,
-      request: { params },
-      responses: { 200: json(schema), 404: error },
+      request: { params, body: body(z.object({ revision: z.number().int(), score: z.unknown() })) },
+      responses: {
+        200: json(recordSchema),
+        400: error,
+        404: error,
+        409: json(z.object({ message: z.string(), revision: z.number().int() }), "A newer revision exists"),
+      },
     }),
     async (c) => {
-      const song = await find(c.req.valid("param").id);
-      return song ? c.json(song, 200) : c.json({ message: "Song not found." }, 404);
+      const { id } = c.req.valid("param");
+      const { revision, score: raw } = c.req.valid("json");
+      let score: Score;
+      try {
+        score = parseScore(raw);
+      } catch (err) {
+        return c.json({ message: messageOf(err, "Invalid score.") }, 400);
+      }
+      const [saved] = await db
+        .update(songs)
+        .set({ ...fromScore(score), revision: revision + 1, updatedBy: userOf(c)!.singer, updatedAt: sql`now()` })
+        .where(and(eq(songs.id, id), eq(songs.revision, revision)))
+        .returning();
+      if (saved) return c.json(record(saved), 200);
+      const [current] = await db.select({ revision: songs.revision }).from(songs).where(eq(songs.id, id));
+      if (!current) return c.json({ message: "Song not found." }, 404);
+      return c.json(
+        { message: "The song changed in another window. Your changes are still open here.", revision: current.revision },
+        409,
+      );
     },
   );
+
+  api.openapi(
+    createRoute({
+      method: "patch",
+      path,
+      request: { params, body: body(z.object({ visibility: visibilitySchema.optional() })) },
+      responses: { 200: json(recordSchema), 404: error },
+    }),
+    async (c) => {
+      const { id } = c.req.valid("param");
+      const { visibility } = c.req.valid("json");
+      const [row] = await db
+        .update(songs)
+        .set({ ...(visibility && { visibility }), updatedBy: userOf(c)!.singer, updatedAt: sql`now()` })
+        .where(eq(songs.id, id))
+        .returning();
+      return row ? c.json(record(row), 200) : c.json({ message: "Song not found." }, 404);
+    },
+  );
+
+  api.openapi(
+    createRoute({ method: "delete", path, request: { params }, responses: { 204: { description: "Deleted" }, 404: error } }),
+    async (c) => {
+      // The archived source stays: other songs may share it.
+      const deleted = await db.delete(songs).where(eq(songs.id, c.req.valid("param").id)).returning({ id: songs.id });
+      return deleted.length ? c.body(null, 204) : c.json({ message: "Song not found." }, 404);
+    },
+  );
+
   api.openapi(
     createRoute({
       method: "get",
-      path: path + "/archive",
+      path: path + "/source",
       request: { params },
       responses: {
         200: {
-          description: "Original ZIP",
-          content: {
-            "application/zip": {
-              schema: z.string().openapi({ format: "binary" }),
-            },
-          },
+          description: "The archived upload bundle",
+          content: { "application/zip": { schema: z.string().openapi({ format: "binary" }) } },
         },
         404: error,
       },
     }),
     async (c) => {
-      const [row] = await db
-        .select({ archive: songs.archive })
-        .from(songs)
-        .where(eq(songs.id, c.req.valid("param").id));
-      if (!row?.archive) return c.json({ message: "No source ZIP." }, 404);
-      return c.body(Buffer.from(row.archive, "base64"), 200, {
-        "Content-Type": "application/zip",
-        "Content-Disposition": 'attachment; filename="score.zip"',
+      const song = await findVisible(db, c.req.valid("param").id, userOf(c));
+      const [source] = song?.sourceHash
+        ? await db.select().from(sources).where(eq(sources.hash, song.sourceHash))
+        : [];
+      const bytes = source && (await blobs.get(sourceKey(source.hash)));
+      if (!bytes) return c.json({ message: "No source file." }, 404);
+      const name = source.filename.replace(/\.(musicxml|xml|mxl)$/i, "").replace(/\.zip$/i, "") + ".zip";
+      return c.body(Buffer.from(bytes), 200, {
+        "Content-Type": source.contentType,
+        "Content-Disposition": `attachment; filename="${name.replace(/[^\w .()-]/g, "_")}"; filename*=UTF-8''${encodeURIComponent(name)}`,
       });
-    },
-  );
-  // With tracks, an omitted voice list, clef list, tempo map or backing stays
-  // as stored and null removes it.
-  const edits = content.partial().extend({
-    ...metadata.shape,
-    voices: content.shape.voices.unwrap().nullish(),
-    clefs: content.shape.clefs.unwrap().nullish(),
-    tempos: content.shape.tempos.unwrap().nullish(),
-    backing: content.shape.backing.unwrap().nullish(),
-    key: keySchema.optional(),
-    revision: z.number().int(),
-    offsets: z.array(z.array(voiceSchema.shape.cents)).optional(),
-  });
-  api.openapi(
-    createRoute({
-      method: "put",
-      path,
-      request: {
-        params,
-        body: {
-          required: true,
-          content: { "application/json": { schema: edits } },
-        },
-      },
-      responses: { 200: json(schema), 400: error, 404: error, 409: error },
-    }),
-    async (c) => {
-      const { id } = c.req.valid("param");
-      const { offsets, title, composer, bpm, revision, key, tracks, voices, clefs, tempos, keyChanges, backing } =
-        c.req.valid("json");
-      const song = await find(id);
-      if (!song) return c.json({ message: "Song not found." }, 404);
-      if (revision !== song.revision)
-        return c.json({ message: "A newer version exists. Your changes are still open here." }, 409);
-      if (tracks) {
-        song.tracks = tracks;
-        const lines = { voices, clefs, tempos, backing };
-        for (const [name, value] of Object.entries(lines) as [keyof typeof lines, unknown][]) {
-          if (value === null) delete song[name];
-          else if (value !== undefined) Object.assign(song, { [name]: value });
-        }
-        if (keyChanges) song.keyChanges = keyChanges;
-        const problem = scoreProblem(song);
-        if (problem) return c.json({ message: problem }, 400);
-      } else {
-        if (
-          !offsets ||
-          offsets.length !== song.tracks.length ||
-          song.tracks.some((t, i) => t.length !== offsets[i]?.length)
-        )
-          return c.json({ message: "Offsets do not match this score." }, 400);
-        song.tracks.forEach((t, i) => t.forEach((n, j) => (n.cents = offsets[i][j])));
-      }
-      Object.assign(song, { key: key ?? song.key, title, composer, bpm, revision: revision + 1 });
-      const saved = await db
-        .update(songs)
-        .set({ revision: revision + 1, score: song })
-        .where(and(eq(songs.id, id), eq(songs.revision, revision)))
-        .returning({ id: songs.id });
-      if (!saved.length)
-        return c.json(
-          {
-            message: "The song changed in another window. Reload before editing.",
-          },
-          409,
-        );
-      return c.json(song, 200);
     },
   );
 }

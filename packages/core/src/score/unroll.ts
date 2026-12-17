@@ -35,12 +35,15 @@ export function playOrder(score: Score): Played[] {
   let repeatStart = 0,
     turn = 1,
     jumped: Measure["jump"] | undefined;
-  const lastPass = (i: number) => {
-    // The final ending of the volta group that contains i.
+  // After a jump, a volta group plays its final ending, or the ending that
+  // holds the Fine (or To coda) the jump is heading for.
+  const passAfterJump = (i: number) => {
     let a = i, b = i;
     while (a > 0 && measures[a - 1].ending) a--;
     while (b + 1 < measures.length && measures[b + 1].ending) b++;
-    return Math.max(...measures.slice(a, b + 1).flatMap((m) => m.ending ?? []));
+    const group = measures.slice(a, b + 1);
+    const stop = group.find((m) => (jumped?.until === "fine" && m.fine) || (jumped?.until === "coda" && m.toCoda));
+    return stop?.ending?.[0] ?? Math.max(...group.flatMap((m) => m.ending ?? []));
   };
   for (let i = 0; i < measures.length; i++) {
     if (order.length > 4000) throw new Error("The played score is longer than 4000 bars.");
@@ -49,7 +52,7 @@ export function playOrder(score: Score): Played[] {
       repeatStart = i;
       turn = 1;
     }
-    if (m.ending && !m.ending.includes(jumped ? lastPass(i) : turn)) continue;
+    if (m.ending && !m.ending.includes(jumped ? passAfterJump(i) : turn)) continue;
     order.push(i);
     if (jumped?.until === "fine" && m.fine) break;
     if (jumped?.until === "coda" && m.toCoda) {

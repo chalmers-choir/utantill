@@ -1,34 +1,95 @@
 import { type ClipboardEventHandler, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { keyAt, keyName, writtenStaff } from "@utantill/core/keySignature";
-import { clefFor } from "@utantill/core/edit";
-import { voiceNames, type Song } from "@utantill/core/music";
+import {
+  activeKeys,
+  activeTimes,
+  legacyPitch,
+  quarters,
+  syllableText,
+  ticks,
+  writtenStarts,
+  type At,
+  type Measure,
+  type Part,
+  type Score,
+  type Voice,
+} from "@utantill/core/score";
 import { signed } from "@utantill/core/take";
 import { tempoLabel } from "@utantill/core/tempo";
 import { bottom, clefs, lineY, Note, Rest, Signature, TimeSignature } from "../practice/Symbols";
-import { layoutScore, visible } from "../practice/engraving";
+import { layoutScore, visible, type LayoutNote } from "../practice/engraving";
+import type { Selection } from "./draftStore";
+
+export const clefNumber = { treble: 0, treble8: 2, bass: 3 } as const;
+export type Row = { part: Part; voice: Voice; divisi: boolean };
+// One staff line per voice; divisi voices follow the main voice of their part.
+export const rowsOf = (score: Score): Row[] =>
+  score.parts.flatMap((part) => part.voices.map((voice, i) => ({ part, voice, divisi: i > 0 })));
+
+// The written score in the shape engraving reads: every written measure once,
+// in order, positions in quarter notes. Ties stay separate written notes.
+export function writtenView(score: Score, verses: number[]) {
+  const starts = writtenStarts(score).map(quarters);
+  const times = activeTimes(score);
+  const keys = activeKeys(score);
+  const tracks: LayoutNote[][] = rowsOf(score).map(({ voice }) =>
+    voice.notes.map((n) => {
+      const [main, ...extra] = n.pitches;
+      const word = verses.map((v) => syllableText(n.lyrics?.[v])).reduce((a, b) => (b.length > a.length ? b : a), "");
+      return {
+        ...legacyPitch(main),
+        start: starts[n.m] + quarters(n.offset),
+        duration: quarters(n.duration),
+        bar: n.m,
+        word,
+        cents: n.cents ?? 0,
+        // Written spelling is kept as stored.
+        explicit: true,
+        ...(extra.length ? { extra: extra.map(legacyPitch) } : {}),
+        ...(n.tie ? { tie: true } : {}),
+      };
+    }),
+  );
+  const keyChanges = keys.flatMap((key, m) =>
+    m && (key.fifths !== keys[m - 1].fifths || key.mode !== keys[m - 1].mode) ? [{ bar: m, key }] : [],
+  );
+  const tempos = score.tempos.map((t) => {
+    const start = starts[t.m] + quarters(t.offset);
+    return { start, end: Math.min(start + quarters(t.ramp ?? 0), starts.at(-1)!), bpm: t.bpm };
+  });
+  const meters = times.map((t) => [t.beats, t.unit] as [number, number]);
+  return { starts, song: { boundaries: starts, key: keys[0], keyChanges, meters, tempos, tracks, bpm: score.bpm } };
+}
+
+const jumpText = (j: NonNullable<Measure["jump"]>) =>
+  (j.to === "start" ? "D.C." : "D.S.") + (j.until === "fine" ? " al Fine" : j.until === "coda" ? " al Coda" : "");
 
 type Props = {
-  song: Song;
-  part: number;
-  beat: number;
+  score: Score;
+  // Visible rows, by voice id.
+  shown: string[];
+  selection: Selection;
+  verses: number[];
+  verse: number;
+  // Playback position in written quarter notes.
   playing?: number;
-  parts: number[];
   numbers: boolean;
   tuning: boolean;
-  select: (beat: number, part: number) => void;
+  select: (voice: string, at: At) => void;
   editing: boolean;
   close: () => void;
   paste: ClipboardEventHandler<HTMLInputElement>;
-  write: (word: string) => void;
+  write: (text: string) => void;
   advance: (direction: number, hyphen: boolean) => void;
 };
 
 export function Staff({
-  song,
-  part,
-  beat,
+  score,
+  shown: shownIds,
+  selection,
+  verses,
+  verse,
   playing,
-  parts,
   numbers,
   tuning,
   select,
@@ -41,36 +102,42 @@ export function Staff({
   const host = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const [view, setView] = useState({ left: 0, top: 0, width: 1200 });
-  const names = voiceNames(song);
+  const allRows = useMemo(() => rowsOf(score), [score]);
+  const { starts, song } = useMemo(() => writtenView(score, verses), [score, verses]);
   const written = useMemo(() => song.tracks.map((track) => writtenStaff(song, track)), [song]);
-  const { at, rests, notes, inset, signatures, meterChanges } = useMemo(
-    () => layoutScore(song, 63),
-    [song],
-  );
+  const { at, rests, notes, inset, signatures, meterChanges } = useMemo(() => layoutScore(song, 63), [song]);
+  const rows = allRows.map((r, p) => ({ ...r, p })).filter((r) => shownIds.includes(r.voice.id));
   const x = (t: number) => 40 + (inset.get(0) ?? 0) + at(t);
-  const width = x(song.boundaries.at(-1)!) + 20;
+  const width = x(starts.at(-1)!) + 20;
+  const beat = starts[selection.m] + quarters(selection.offset);
   const cursor = x(playing ?? beat);
-  const showOffsets = tuning && parts.some((p) => song.tracks[p].some((n) => n.cents));
-  const row = showOffsets ? 146 : 126;
-  const top = song.tempos?.length ? 28 : 10;
-  const height = top + row * parts.length + 6;
+  const showOffsets = tuning && rows.some((r) => r.voice.notes.some((n) => n.cents));
+  const lyricLines = Math.max(1, verses.length);
+  const row = (showOffsets ? 146 : 126) + 15 * (lyricLines - 1);
+  const form = score.measures.some((m) => m.ending || m.segno || m.coda || m.toCoda || m.fine || m.jump);
+  const top = (song.tempos.length ? 28 : 10) + (form ? 18 : 0);
+  const height = top + row * rows.length + 6;
   const center = (i: number) => top + row * i + 55;
   const left = (t: number) =>
     x(t) - 26 - (inset.get(t) ?? 0) - (signatures.get(t)?.width ?? 0) - (meterChanges.has(t) ? 34 : 0);
   const bars = useMemo(
-    () =>
-      song.boundaries
-        .slice(0, -1)
-        .map((start, bar) => ({ bar, start, duration: song.boundaries[bar + 1] - start })),
-    [song.boundaries],
+    () => starts.slice(0, -1).map((start, bar) => ({ bar, start, duration: starts[bar + 1] - start })),
+    [starts],
   );
-  const shown = visible(bars, x, view.left - 250, view.left + view.width + 250);
-  const first = shown.find((b) => left(b.start + b.duration) > view.left)?.bar ?? 0;
+  const visibleBars = visible(bars, x, view.left - 250, view.left + view.width + 250);
+  const first = visibleBars.find((b) => left(b.start + b.duration) > view.left)?.bar ?? 0;
   const firstRow = Math.max(0, Math.ceil((view.top - top - 18) / row));
   const key = keyAt(song, first);
   const sig = 76 + Math.abs(key.fifths) * 11;
-  const activeRow = parts.indexOf(part);
-  const selected = song.tracks[part].find((n) => n.start === beat);
+  const activeRow = rows.findIndex((r) => r.voice.id === selection.voice);
+  const selected = allRows
+    .find((r) => r.voice.id === selection.voice)
+    ?.voice.notes.find((n) => n.m === selection.m && n.offset === selection.offset);
+  const position = (t: number): At => {
+    let m = 0;
+    while (m < starts.length - 2 && starts[m + 1] <= t + 1e-9) m++;
+    return { m, offset: ticks(t - starts[m]) };
+  };
 
   useLayoutEffect(() => {
     const el = host.current!;
@@ -94,7 +161,7 @@ export function Staff({
       input.current?.focus({ preventScroll: true });
       input.current?.select();
     }
-  }, [editing, beat, part]);
+  }, [editing, selection]);
 
   const stride = Math.max(1, Math.ceil((bars.length * 36) / view.width));
   return (
@@ -109,7 +176,7 @@ export function Staff({
             .filter((b) => b.bar % stride === 0)
             .map((b) => (
               <span key={b.bar} style={{ left: (left(b.start) / width) * 100 + "%" }}>
-                {numbers && b.bar + 1}
+                {numbers && score.measures[b.bar].label}
               </span>
             ))}
           <i style={{ left: (cursor / width) * 100 + "%" }} />
@@ -120,7 +187,7 @@ export function Staff({
             max={width}
             step="any"
             value={view.left + view.width / 2}
-            aria-valuetext={"Bar " + (first + 1)}
+            aria-valuetext={"Bar " + score.measures[first].label}
             onChange={(e) => {
               host.current!.scrollLeft = +e.target.value - view.width / 2;
             }}
@@ -133,23 +200,18 @@ export function Staff({
         </div>
       )}
       <div className="staffView">
-        <svg
-          width={sig}
-          height={height}
-          aria-hidden="true"
-          style={{ transform: "translateY(" + -view.top + "px)" }}
-        >
-          {parts.map((p, i) => {
-            const clef = clefFor(song, p);
+        <svg width={sig} height={height} aria-hidden="true" style={{ transform: "translateY(" + -view.top + "px)" }}>
+          {rows.map(({ part, voice, divisi }, i) => {
+            const clef = clefNumber[part.clef];
             return (
               <g
-                key={p}
+                key={voice.id}
                 transform={`translate(0 ${center(i)})`}
-                fill={part === p ? "#b84014" : "#292825"}
-                onClick={() => select(beat, p)}
+                fill={selection.voice === voice.id ? "#b84014" : part.role === "voice" ? "#292825" : "#76746e"}
+                onClick={() => select(voice.id, { m: selection.m, offset: 0 })}
               >
-                <text x="10" y="-36" fontSize="12" fontWeight="650">
-                  {names[p].slice(0, Math.floor(sig / 8))}
+                <text x="10" y="-36" fontSize="12" fontWeight="650" fontStyle={divisi ? "italic" : undefined}>
+                  {voice.name.slice(0, Math.floor(sig / 8))}
                 </text>
                 {[0, 2, 4, 6, 8].map((step) => (
                   <path key={step} d={`M8 ${lineY(step)}H${sig}`} stroke="#97968f" />
@@ -158,7 +220,7 @@ export function Staff({
                   {clefs[clef]}
                 </text>
                 <Signature fifths={key.fifths} bass={clef === 3} x={43} />
-                <TimeSignature meter={song.meters?.[first] ?? song.meter} x={sig - 16} />
+                <TimeSignature meter={song.meters[first]} x={sig - 16} />
               </g>
             );
           })}
@@ -174,12 +236,12 @@ export function Staff({
           }
         >
           <svg width={width} height={height} aria-label="Editable staff">
-            {song.tempos?.map((m, i) => (
+            {song.tempos.map((m, i) => (
               <g
                 key={m.start}
                 transform={`translate(${x(m.start)} 16)`}
                 fill="#ac441d"
-                onClick={() => select(m.start, part)}
+                onClick={() => select(selection.voice, position(m.start))}
               >
                 <text fontStyle="italic" fontSize="13">
                   {tempoLabel(song, i)}
@@ -187,90 +249,153 @@ export function Staff({
                 <path d={`M0 5H${x(m.end) - x(m.start)}`} stroke="#ac441d" strokeDasharray="4 3" />
               </g>
             ))}
-            {parts.map((p, i) => {
-              const clef = clefFor(song, p);
-              const track = song.tracks[p];
+            {rows.map(({ part, voice, p }, i) => {
+              const clef = clefNumber[part.clef];
               return (
-                <g key={p} transform={`translate(0 ${center(i)})`}>
+                <g key={voice.id} transform={`translate(0 ${center(i)})`}>
                   {[0, 2, 4, 6, 8].map((step) => (
                     <path key={step} d={`M0 ${lineY(step)}H${width - 12}`} stroke="#97968f" />
                   ))}
                   <path d={`M${width - 12} -18v36`} stroke="#716f6a" />
-                  {shown.map(({ start: t, bar }) => {
+                  {visibleBars.map(({ start: t, bar }) => {
                     const signature = signatures.get(t);
+                    const measure = score.measures[bar];
+                    const w = left(starts[bar + 1]) - left(t);
+                    const marks = i === firstRow;
                     return (
-                      <g key={bar} transform={`translate(${left(t)} 0)`} onClick={() => select(t, p)}>
-                        <rect
-                          y="-51"
-                          width={left(song.boundaries[bar + 1]) - left(t)}
-                          height="113"
-                          fill="transparent"
-                        />
+                      <g key={bar} transform={`translate(${left(t)} 0)`} onClick={() => select(voice.id, { m: bar, offset: 0 })}>
+                        <rect y="-51" width={w} height="113" fill="transparent" />
                         <path d="M0 -18v36" stroke="#716f6a" />
-                        {numbers && i === firstRow && (
+                        {measure.repeatStart && (
+                          <g fill="#3d3c38">
+                            <rect x="1" y="-18" width="3" height="36" />
+                            <path d="M7 -18v36" stroke="#3d3c38" />
+                            <circle cx="11" cy={lineY(5)} r="1.8" />
+                            <circle cx="11" cy={lineY(3)} r="1.8" />
+                          </g>
+                        )}
+                        {measure.repeatEnd && (
+                          <g fill="#3d3c38">
+                            <rect x={w - 3} y="-18" width="3" height="36" />
+                            <path d={`M${w - 6} -18v36`} stroke="#3d3c38" />
+                            <circle cx={w - 10} cy={lineY(5)} r="1.8" />
+                            <circle cx={w - 10} cy={lineY(3)} r="1.8" />
+                            {marks && measure.repeatEnd > 2 && (
+                              <text x={w - 4} y="-23" fontSize="11" textAnchor="end" fill="#686763">
+                                ×{measure.repeatEnd}
+                              </text>
+                            )}
+                          </g>
+                        )}
+                        {numbers && marks && (
                           <text y="-23" textAnchor="middle" fontSize="11" fill="#686763">
-                            {bar + 1}
+                            {measure.label}
+                          </text>
+                        )}
+                        {marks && measure.ending && (
+                          <g stroke="#3d3c38" fill="#3d3c38">
+                            <path d={`M2 -30V-46H${w - 4}`} fill="none" />
+                            {score.measures[bar - 1]?.ending?.join() !== measure.ending.join() && (
+                              <text x="6" y="-35" fontSize="11" stroke="none">
+                                {measure.ending.join(", ")}.
+                              </text>
+                            )}
+                          </g>
+                        )}
+                        {marks && (measure.segno || measure.coda) && (
+                          <text x="8" y="-28" fontFamily="Bravura" fontSize="26" fill="#3d3c38">
+                            {measure.segno ? "" : ""}
+                          </text>
+                        )}
+                        {marks && (measure.toCoda || measure.fine || measure.jump) && (
+                          <text x={w - 6} y="-27" fontSize="12" fontStyle="italic" textAnchor="end" fill="#3d3c38">
+                            {[measure.fine && "Fine", measure.toCoda && "To Coda", measure.jump && jumpText(measure.jump)]
+                              .filter(Boolean)
+                              .join(" · ")}
                           </text>
                         )}
                         {signature && <Signature {...signature} x={7} bass={clef === 3} />}
-                        {signature && i === firstRow && (
+                        {signature && marks && (
                           <text x="4" y="-42" fontSize="12" fill="#a33a13">
                             {keyName(keyAt(song, bar))}
                           </text>
                         )}
                         {meterChanges.has(t) && (
-                          <TimeSignature meter={song.meters![bar]} x={17 + (signature?.width ?? 0)} />
+                          <TimeSignature meter={song.meters[bar]} x={17 + (signature?.width ?? 0)} />
                         )}
                       </g>
                     );
                   })}
-                  {visible(rests[p], x, view.left - 200, view.left + view.width + 200).map((r) => (
-                    <g
-                      key={r.start}
-                      transform={`translate(${x(r.start)} 0)`}
-                      onClick={() => select(r.start, p)}
-                      fill={p === part && beat === r.start ? "#b84014" : "#666"}
-                    >
-                      <rect x="-16" y="-34" width="32" height="85" fill="transparent" />
-                      <Rest whole={r.whole} duration={r.duration} />
-                    </g>
-                  ))}
+                  {visible(rests[p], x, view.left - 200, view.left + view.width + 200).map((r) => {
+                    const pos = position(r.start);
+                    const active = voice.id === selection.voice && pos.m === selection.m && pos.offset === selection.offset;
+                    return (
+                      <g
+                        key={r.start}
+                        transform={`translate(${x(r.start)} 0)`}
+                        onClick={() => select(voice.id, pos)}
+                        fill={active ? "#b84014" : "#666"}
+                      >
+                        <rect x="-16" y="-34" width="32" height="85" fill="transparent" />
+                        <Rest whole={r.whole} duration={r.duration} />
+                      </g>
+                    );
+                  })}
                   {visible(notes[p], x, view.left - 200, view.left + view.width + 200).map((n) => {
                     const s = written[p][n.index],
-                      attack = track[n.index];
-                    const active = p === part && attack.start === beat;
+                      note = voice.notes[n.index];
+                    const active = voice.id === selection.voice && note.m === selection.m && note.offset === selection.offset;
                     const dx = x(n.start);
+                    const low = Math.min(s.line, ...s.extra.map((e) => e.line)) - bottom[clef];
+                    const spacing = (x(n.start + n.duration) - dx) / n.duration;
+                    const held = !!voice.notes[n.index - 1]?.tie;
                     return (
-                      <g key={n.start} className="attack" onClick={() => select(attack.start, p)}>
-                        <rect
-                          className="hoverNote"
-                          x={dx - 18}
-                          y="-41"
-                          width="36"
-                          height="105"
-                          rx="5"
-                          fill="transparent"
-                        />
+                      <g key={n.start} className="attack" onClick={() => select(voice.id, note)}>
+                        <rect className="hoverNote" x={dx - 18} y="-41" width="36" height="105" rx="5" fill="transparent" />
                         <Note
                           tie={n.tie}
                           continuation={n.continuation}
                           selected={active}
                           step={s.line - bottom[clef]}
-                          accidental={s.accidental}
-                          extra={s.extra.map((v) => ({
-                            step: v.line - bottom[clef],
-                            accidental: v.accidental,
-                          }))}
+                          accidental={held ? "" : s.accidental}
+                          extra={s.extra.map((v) => ({ step: v.line - bottom[clef], accidental: v.accidental }))}
                           x={dx}
                           duration={n.duration}
-                          word={active && editing ? "" : n.word}
-                          ink={active ? "#c24212" : "#212323"}
+                          word=""
+                          ink={active ? "#c24212" : part.role === "voice" ? "#212323" : "#6f6d68"}
                           onSeek={() => {}}
-                          spacing={(x(n.start + n.duration) - dx) / n.duration}
+                          spacing={spacing}
                         />
-                        {tuning && !!attack.cents && !n.continuation && (
-                          <text x={dx} y="79" fontSize="12" textAnchor="middle" fill="#a33a13">
-                            {signed(attack.cents)}¢
+                        {!n.continuation &&
+                          verses.map((v, k) => {
+                            const syllable = note.lyrics?.[v];
+                            if (!syllable || (active && editing && v === verse)) return null;
+                            const y = (low <= -4 ? 60 : 50) + 15 * k;
+                            const end = spacing * quarters(note.duration);
+                            return (
+                              <g
+                                key={v}
+                                className="lyrics"
+                                fontWeight={active && v === verse ? 600 : 400}
+                                fill={v === verse ? undefined : "#77756f"}
+                              >
+                                <text x={dx} y={y} textAnchor="middle">
+                                  {syllable.text}
+                                </text>
+                                {(syllable.syllabic === "begin" || syllable.syllabic === "middle") && (
+                                  <text x={dx + end / 2} y={y} textAnchor="middle">
+                                    -
+                                  </text>
+                                )}
+                                {syllable.extend && (
+                                  <path d={`M${dx + 4 + syllable.text.length * 3.5} ${y + 1}H${dx + end - 4}`} stroke="currentColor" />
+                                )}
+                              </g>
+                            );
+                          })}
+                        {tuning && !!note.cents && !n.continuation && (
+                          <text x={dx} y={79 + 15 * (lyricLines - 1)} fontSize="12" textAnchor="middle" fill="#a33a13">
+                            {signed(note.cents)}¢
                           </text>
                         )}
                       </g>
@@ -280,21 +405,19 @@ export function Staff({
               );
             })}
             {playing !== undefined && (
-              <path
-                d={`M${cursor} 25V${height - 10}`}
-                stroke="#d45124"
-                strokeWidth="2"
-                pointerEvents="none"
-              />
+              <path d={`M${cursor} 25V${height - 10}`} stroke="#d45124" strokeWidth="2" pointerEvents="none" />
             )}
           </svg>
           {editing && selected && (
             <input
               ref={input}
               className="inlineLyric"
-              aria-label="Inline lyric"
-              style={{ left: Math.max(3, x(beat) - 51), top: center(activeRow) + 30 }}
-              value={selected.word}
+              aria-label={"Inline lyric, verse " + verse}
+              style={{
+                left: Math.max(3, x(beat) - 51),
+                top: center(activeRow) + 30 + 15 * Math.max(0, verses.indexOf(verse)),
+              }}
+              value={syllableText(selected.lyrics?.[verse])}
               onPaste={paste}
               onChange={(e) => write(e.target.value)}
               onBlur={close}

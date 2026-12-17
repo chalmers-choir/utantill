@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { SlidersVertical, Volume2, VolumeX } from "lucide-react";
 import { Button } from "../../shared/ui/button";
 import { Link } from "@tanstack/react-router";
@@ -5,7 +6,15 @@ import { modes, type Mode } from "./modes";
 import { Range, Popup } from "./Controls";
 import { practice } from "./session";
 
-export function Title({ selectPart, mode }: { selectPart: (index: number) => void; mode: Mode }) {
+export function Title({
+  selectPart,
+  mode,
+  children,
+}: {
+  selectPart: (index: number) => void;
+  mode: Mode;
+  children?: ReactNode;
+}) {
   const Icon = modes[mode].icon;
   const mixer = !["test", "follow", "rhythm", "cards"].includes(mode);
   return (
@@ -32,7 +41,7 @@ export function Title({ selectPart, mode }: { selectPart: (index: number) => voi
         </Link>
       </div>
       <div className="partControls">
-        {practice.song.voices ? (
+        {practice.parts.length > 4 ? (
           <select
             className="voicePicker"
             aria-label="Your voice part"
@@ -86,6 +95,28 @@ export function Title({ selectPart, mode }: { selectPart: (index: number) => voi
                 />
               </div>
             ))}
+            {practice.hasAccompaniment && (
+              <div className="mixRow">
+                <button
+                  aria-label={practice.accompanimentLevel ? "Mute accompaniment" : "Unmute accompaniment"}
+                  onClick={() => {
+                    practice.accompanimentLevel = practice.accompanimentLevel ? 0 : 0.4;
+                    practice.mix();
+                  }}
+                >
+                  {practice.accompanimentLevel ? <Volume2 /> : <VolumeX />}
+                </button>
+                <span>Accompaniment</span>
+                <Range
+                  name="Accompaniment level"
+                  value={Math.round(100 * practice.accompanimentLevel)}
+                  set={(n) => {
+                    practice.accompanimentLevel = n / 100;
+                    practice.mix();
+                  }}
+                />
+              </div>
+            )}
             <div className="row">
               {["Solo me", "Choir only", "Reset"].map((t, i) => (
                 <Button
@@ -102,6 +133,7 @@ export function Title({ selectPart, mode }: { selectPart: (index: number) => voi
                             ? 0.85
                             : 0.48,
                     );
+                    practice.accompanimentLevel = i === 0 ? 0 : 0.4;
                     practice.mix();
                   }}
                 >
@@ -111,6 +143,7 @@ export function Title({ selectPart, mode }: { selectPart: (index: number) => voi
             </div>
           </Popup>
         )}
+        {children}
       </div>
     </section>
   );

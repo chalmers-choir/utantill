@@ -25,6 +25,12 @@ services:
       UTANTILL_HUB_ISSUER: ${UTANTILL_HUB_ISSUER:-}
       UTANTILL_HUB_CLIENT_ID: ${UTANTILL_HUB_CLIENT_ID:-}
       UTANTILL_HUB_CLIENT_SECRET: ${UTANTILL_HUB_CLIENT_SECRET:-}
+      # The app applies migrations on startup. Sources go to Vercel Blob when
+      # BLOB_READ_WRITE_TOKEN is set, otherwise to the blobs volume.
+      BLOB_READ_WRITE_TOKEN: ${BLOB_READ_WRITE_TOKEN:-}
+      UTANTILL_BLOB_DIR: /app/.data/blobs
+    volumes:
+      - blobs:/app/.data/blobs
     depends_on:
       db:
         condition: service_healthy
@@ -37,3 +43,4 @@ services:
       retries: 5
 volumes:
   postgres:
+  blobs:

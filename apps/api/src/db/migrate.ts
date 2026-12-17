@@ -1,9 +1,10 @@
+import { fileURLToPath } from "node:url";
 import { connect } from "./connection";
-import { initialize } from "./initialize";
+import { setUp } from "./setup";
 
 const db = connect();
 try {
-  await initialize(db);
+  await setUp(db, fileURLToPath(new URL("../../drizzle", import.meta.url)));
 } finally {
   await db.$client.end();
 }

@@ -79,5 +79,5 @@ export function ResumeDraft() {
         This draft is unavailable on this device.
       </main>
     );
-  return <Editor key={draftId} initial={data.song} file={data.file} recovered={data} />;
+  return <Editor key={draftId} initial={data.base} file={data.file} overrides={data.overrides} recovered={data} />;
 }

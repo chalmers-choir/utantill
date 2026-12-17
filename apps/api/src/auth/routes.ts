@@ -5,7 +5,11 @@ import { deleteCookie, getSignedCookie, setSignedCookie } from "hono/cookie";
 import { hubCallbackPath, type HubSignIn, type SignInTransaction } from "./hub";
 
 const lifetime = 12 * 60 * 60;
-type Session = { singer: string; expires: number; canEdit?: boolean };
+// `name` is the display name for comments. Sessions issued before it existed lack it.
+export type Session = { singer: string; expires: number; canEdit?: boolean; name?: string };
+export type AppEnv = { Variables: { user?: Session } };
+export type Api = OpenAPIHono<AppEnv>;
+export const userOf = (c: Context<AppEnv>) => c.get("user");
 
 export type SignIn =
   | HubSignIn
@@ -17,12 +21,19 @@ export type SignIn =
     };
 
 export function createAuthenticatedApp(hub?: SignIn) {
-  const app = new OpenAPIHono();
+  const app: Api = new OpenAPIHono<AppEnv>({
+    defaultHook: (result, c) => {
+      if (!result.success) {
+        const issue = result.error.issues[0];
+        return c.json({ message: `Invalid request: ${issue?.path.join(".")} ${issue?.message}` }, 400);
+      }
+    },
+  });
   app.use("*", async (c, next) => {
     c.header("X-Content-Type-Options", "nosniff");
     c.header("Referrer-Policy", "same-origin");
     c.header("Permissions-Policy", "microphone=(self), camera=(), geolocation=()");
-    c.header("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'");
+    c.header("Content-Security-Policy", "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'");
     await next();
   });
   const local = !!hub && "local" in hub;
@@ -44,6 +55,11 @@ export function createAuthenticatedApp(hub?: SignIn) {
 
   app.use("/api/*", async (c, next) => {
     const { path, method } = c.req;
+    // Song data depends on who asks, so no response may be shared.
+    c.header("Cache-Control", "private, no-store");
+    const user = await read<Session>(c, session);
+    c.set("user", user);
+    // Public reads filter by visibility themselves.
     if (
       method === "GET" &&
       (/^\/api\/songs(?:\/[^/]+)?$/.test(path) ||
@@ -52,7 +68,6 @@ export function createAuthenticatedApp(hub?: SignIn) {
     )
       return next();
 
-    c.header("Cache-Control", "private, no-store");
     const origin = c.req.header("Origin");
     const vite =
       local && (origin === "http://127.0.0.1:5173" || origin === "http://localhost:5173");
@@ -60,9 +75,13 @@ export function createAuthenticatedApp(hub?: SignIn) {
       return c.json({ message: "Invalid request origin." }, 403);
     if (path.startsWith("/api/auth/")) return next();
 
-    const user = await read<Session>(c, session);
     if (!user) return c.json({ message: "Sign in with CSK Hub." }, 401);
-    if (path.startsWith("/api/songs/") && method !== "GET" && user.canEdit !== true)
+    // Singers may comment. Every other library or setlist change is for editors.
+    const editing =
+      method !== "GET" &&
+      ((/^\/api\/songs(?:\/|$)/.test(path) && !/^\/api\/songs\/[^/]+\/comments$/.test(path)) ||
+        /^\/api\/setlists(?:\/|$)/.test(path));
+    if (editing && user.canEdit !== true)
       return c.json({ message: "Editing the song library requires utantill-admin." }, 403);
     // A stale tab must never read or save another account's takes after a switch.
     if (path.startsWith("/api/practice/") && path.split("/")[3] !== user.singer)
@@ -75,11 +94,11 @@ export function createAuthenticatedApp(hub?: SignIn) {
     return c.json({ enabled: !!hub, local, user: user ?? null });
   });
 
-  async function signIn(c: Context, issuer: string, subject: string, canEdit: boolean) {
+  async function signIn(c: Context, issuer: string, subject: string, canEdit: boolean, name: string) {
     const singer = createHash("sha256")
       .update(JSON.stringify([issuer, subject]))
       .digest("hex");
-    const user = { singer, canEdit, expires: Date.now() + lifetime * 1000 };
+    const user: Session = { singer, canEdit, name, expires: Date.now() + lifetime * 1000 };
     await setSignedCookie(c, session, JSON.stringify(user), key(session), {
       ...options,
       maxAge: lifetime,
@@ -91,7 +110,7 @@ export function createAuthenticatedApp(hub?: SignIn) {
     app.post("/api/auth/dev/sign-in", async (c) => {
       const { singer } = await c.req.parseBody();
       if (singer !== "alice" && singer !== "bob") return c.text("Choose a local singer.", 400);
-      return signIn(c, hub.issuer, singer, singer === "alice");
+      return signIn(c, hub.issuer, singer, singer === "alice", singer === "alice" ? "Local Alice" : "Local Bob");
     });
   }
 
@@ -120,8 +139,8 @@ export function createAuthenticatedApp(hub?: SignIn) {
     deleteCookie(c, login, options);
     if (!hub || local || !transaction) return c.redirect("/?login=failed");
     try {
-      const { subject, canEdit } = await hub.finish(new URL(c.req.url).search, transaction);
-      return await signIn(c, hub.issuer, subject, canEdit);
+      const { subject, canEdit, name } = await hub.finish(new URL(c.req.url).search, transaction);
+      return await signIn(c, hub.issuer, subject, canEdit, name);
     } catch {
       return c.redirect("/?login=failed");
     }

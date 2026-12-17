@@ -1,0 +1,36 @@
+.sheet {
+  --sheet-accent: #c2410c;
+  width: 100%;
+  min-width: 0;
+}
+.sheetPage {
+  background: white;
+  border: 1px solid #e2ded6;
+  border-radius: 8px;
+  padding: 12px 0;
+}
+.sheetPage svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.sheetPager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+.sheetScreen .heading {
+  display: flex;
+  align-items: center;
+}
+.sheetScreen h1 {
+  flex: 1;
+  margin: 0;
+}
+.sheetVoice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}

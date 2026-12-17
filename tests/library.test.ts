@@ -2,10 +2,15 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { unzipSync, zipSync, strToU8, strFromU8 } from "fflate";
-import { inspectZip } from "../apps/api/src/features/library/importer";
+import { importBundle } from "../apps/api/src/features/library/import";
 import { frequency, tuned } from "@utantill/core/music";
 import { Practice } from "../apps/web/src/features/practice/engine";
 import { passages, pitchRoll } from "@utantill/core/take";
+import { unroll } from "@utantill/core/score";
+async function inspectZip(zip: Uint8Array) {
+  const { score, assets } = await importBundle(zip);
+  return unroll(score, { id: "test", revision: 1, assets });
+}
 const archive = readFileSync("apps/web/public/example-choir.zip");
 const files = unzipSync(archive);
 const score = files["Evening Bells.musicxml"];
@@ -57,7 +62,6 @@ test("two-staff tenor and bass scores expand repeat with alternate ending, picku
     measure("F");
   const xml = `<score-partwise><part-list><score-part id="1"><part-name>Tenor</part-name></score-part><score-part id="2"><part-name>Bass</part-name></score-part></part-list><part id="1">${bars}</part><part id="2">${bars}</part></score-partwise>`;
   const song = await inspectZip(zipSync({ "test.xml": strToU8(xml) }));
-  assert.equal(song.voicing, "TTBB");
   assert.deepEqual(song.boundaries, [0, 1, 5, 9, 10, 14, 18]);
   assert.deepEqual(
     song.tracks[0].map((n) => n.name),

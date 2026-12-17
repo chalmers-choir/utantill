@@ -1176,3 +1176,34 @@ textarea,
   .loadingScore i { animation: pulsePitch .85s ease-in-out infinite alternate; }
   @keyframes pulsePitch { to {transform:scaleY(.38); opacity:.55} }
 }
+.badge {
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 6px;
+  padding: 2px 8px;
+  background: #eeece6;
+  color: #655f56;
+}
+select.badge {
+  height: 30px !important;
+  padding: 0 6px !important;
+}
+.badge.members {
+  background: #e7eff7;
+  color: #2f5f90;
+}
+.badge.editors {
+  background: #f7ebe4;
+  color: #a2421a;
+}
+.helpLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 550;
+  color: #c44718;
+}
+.helpLink:hover {
+  text-decoration: underline;
+}

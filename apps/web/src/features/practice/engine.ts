@@ -3,15 +3,8 @@ import {keyAt, notation} from "@utantill/core/keySignature";
 import { output } from "../../shared/audio/output";
 import { PitchFilter } from "@utantill/core/pitchFilter";
 import { LivePitch } from "./livePitch";
-import {
-  demo,
-  barAt,
-  noteIndex,
-  frequency,
-  voiceNames,
-  tuned,
-  type Song,
-} from "@utantill/core/music";
+import { demo, barAt, noteIndex, frequency, tuned, type VoiceNote } from "@utantill/core/music";
+import { fromLegacy, unroll, type Performance } from "@utantill/core/score";
 
 import { accuracy, closestPitch, empty, matchSplit, scoringTrack, tally, type Tally, type Take } from "@utantill/core/take";
 import { prepare, Recording, type Clip } from "../../shared/audio/capture";
@@ -22,8 +15,10 @@ export type Result = {
   accuracy: number | null;
   take: Take;
 };
+export const demoSong = unroll(fromLegacy(demo), demo);
+// Channels: one per vocal line, then click, cue and accompaniment.
 export class Practice {
-  song = demo;
+  song: Performance = demoSong;
   get targetName() {
     const note = this.target;
     if (!note) return "Rest";
@@ -31,9 +26,12 @@ export class Practice {
     return notation(keyAt(this.song, note.bar)).spell(closestPitch(note, cents).pitch).name;
   }
   get parts() {
-    return voiceNames(this.song);
+    return this.song.voices ?? [];
   }
-  private targets?: { song: Song; part: number; track: ReturnType<typeof scoringTrack> };
+  get hasAccompaniment() {
+    return this.song.accompaniment.some((t) => t.length);
+  }
+  private targets?: { song: Performance; part: number; track: ReturnType<typeof scoringTrack> };
   get track() {
     if (this.targets?.song !== this.song || this.targets.part !== this.part)
       this.targets = { song: this.song, part: this.part, track: scoringTrack(this.song, this.part) };
@@ -52,8 +50,8 @@ export class Practice {
     const n = this.track[noteIndex(this.track, this.position)];
     return n && (this.count || n.start <= this.position) ? n : undefined;
   }
-  load(song: Song) {
-    if (this.song === song || (this.song !== demo && this.song.id === song.id && this.song.revision === song.revision))
+  load(song: Performance) {
+    if (this.song === song || (this.song !== demoSong && this.song.id === song.id && this.song.revision === song.revision))
       return;
     this.finish();
     this.reset();
@@ -82,7 +80,7 @@ export class Practice {
   running = false;
   beat = 0;
   bpm = 88;
-  private cached?: { song: Song; bpm: number; clock: ReturnType<typeof tempoClock> };
+  private cached?: { song: Performance; bpm: number; clock: ReturnType<typeof tempoClock> };
   get clock() {
     if (this.cached?.song !== this.song || this.cached.bpm !== this.bpm)
       this.cached = { song: this.song, bpm: this.bpm, clock: tempoClock(this.song, this.bpm) };
@@ -99,6 +97,7 @@ export class Practice {
   part = 0;
   volume = 0.78;
   levels = [0.85, 0.48, 0.48, 0.48];
+  accompanimentLevel = 0.4;
   click = false;
   loop = false;
   from = 1;
@@ -231,10 +230,12 @@ export class Practice {
   mix() {
     const now = this.context?.currentTime ?? 0;
     this.master?.gain.setTargetAtTime(this.volume, now, 0.012);
+    const n = this.parts.length;
     this.channels.forEach((gain, i) => {
-      const silent = (this.muteGuide && i === this.part) || (this.muteVoices && i < this.parts.length);
+      const silent = (this.muteGuide && i === this.part) || (this.muteVoices && (i < n || i === n + 2));
+      const level = i === n + 2 ? this.accompanimentLevel : (this.levels[i] ?? 1);
       if (silent) gain.gain.setValueAtTime(0, now);
-      else gain.gain.setTargetAtTime(this.levels[i] ?? 1, now, 0.012);
+      else gain.gain.setTargetAtTime(level, now, 0.012);
     });
   }
   tone(channel: number, hz: number, start: number, length: number) {
@@ -287,7 +288,7 @@ export class Practice {
         this.tone(this.parts.length, offset < 1e-7 ? 1450 : 950, at, 0.062);
       let next = Math.min(this.song.boundaries[bar + 1], start + (Math.floor(offset + 1e-7) + 1) * unit);
 
-      const scheduleTrack = (track: Song["tracks"][number], channel: number) => {
+      const scheduleTrack = (track: VoiceNote[], channel: number) => {
         let index = noteIndex(track, b);
         const n = track[index];
         if (!n) return;
@@ -308,7 +309,7 @@ export class Practice {
         if (track[index]) next = Math.min(next, track[index].start);
       };
       this.song.tracks.forEach(scheduleTrack);
-      for (const { notes, channel } of this.song.backing ?? []) scheduleTrack(notes, channel);
+      for (const track of this.song.accompaniment) scheduleTrack(track, this.parts.length + 2);
       this.scheduled = next;
     }
   }
@@ -321,7 +322,7 @@ export class Practice {
     const lead = count && this.countIn ? this.countInTiming.length : 0;
     this.beat = this.scheduled = this.startBeat - lead;
     this.origin = ctx.currentTime + 0.025 + (lead * 60) / this.clock.bpm(this.startBeat);
-    this.channels = Array.from({ length: this.parts.length + 2 }, () => {
+    this.channels = Array.from({ length: this.parts.length + 3 }, () => {
       const g = ctx.createGain();
       g.connect(this.master!);
       return g;

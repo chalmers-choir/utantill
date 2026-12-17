@@ -1,24 +1,25 @@
-import { pgTable, serial, text, integer, timestamp, jsonb } from "drizzle-orm/pg-core";
-import { sql } from "drizzle-orm";
-import type { Database } from "../../db/connection";
-import type { Take } from "@utantill/core/take";
+import type { Frame } from "@utantill/core/take";
 
-type StoredTake = Omit<Take, "frames"> & { frames: [number, number][] };
-export const sessions = pgTable("practice_sessions", {
-  id: serial().primaryKey(),
-  singer: text().notNull(),
-  part: text().notNull(),
-  seconds: integer().notNull(),
-  accuracy: integer(),
-  take: jsonb().$type<StoredTake>(),
-  played: timestamp({ withTimezone: true, mode: "string" }).defaultNow().notNull(),
-});
-export async function initializePractice(db: Database) {
-  await db.execute(sql`CREATE TABLE IF NOT EXISTS practice_sessions (
-  id serial PRIMARY KEY, singer text NOT NULL, part text NOT NULL, seconds integer NOT NULL,
-  accuracy integer, take jsonb, played timestamptz NOT NULL DEFAULT now())`);
-  await db.execute(sql`CREATE INDEX IF NOT EXISTS practice_recorded_by_singer
-    ON practice_sessions (singer, id DESC) WHERE take->'recorded' = 'true'::jsonb`);
-  await db.execute(sql`CREATE UNIQUE INDEX IF NOT EXISTS practice_upload
-    ON practice_sessions (singer, (take->>'clientId')) WHERE take ? 'clientId'`);
+// Pitch frames as Float32: the row width (2, or 3 when a split offset is
+// present), then [time, cents(, offset)] per frame. NaN marks a missing offset.
+export function encodeFrames(frames: Frame[]): Uint8Array {
+  const width = frames.some((f) => f[2] !== undefined) ? 3 : 2;
+  const values = new Float32Array(1 + frames.length * width);
+  values[0] = width;
+  frames.forEach((f, i) => {
+    values.set(width === 3 ? [f[0], f[1], f[2] ?? NaN] : [f[0], f[1]], 1 + i * width);
+  });
+  return new Uint8Array(values.buffer);
+}
+
+export function decodeFrames(bytes: Uint8Array): Frame[] {
+  const aligned = new Uint8Array(bytes).buffer;
+  const values = new Float32Array(aligned);
+  const width = values[0];
+  const frames: Frame[] = [];
+  for (let i = 1; i + width <= values.length; i += width) {
+    const offset = width === 3 && !Number.isNaN(values[i + 2]) ? values[i + 2] : undefined;
+    frames.push(offset === undefined ? [values[i], values[i + 1]] : [values[i], values[i + 1], offset]);
+  }
+  return frames;
 }

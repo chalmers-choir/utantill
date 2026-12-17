@@ -13,7 +13,11 @@ export function Header() {
         </Link>
         <nav>
           <Link to="/library">Library</Link>
+          {singer && <Link to="/setlists">Setlists</Link>}
           {singer && <Link to="/scoring">Scoring</Link>}
+          <Link to="/help/import" title="Preparing scores for import">
+            Help
+          </Link>
         </nav>
         <div className="tip">
           <Headphones size={17} />

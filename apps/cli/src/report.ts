@@ -27,20 +27,33 @@ export function compare(before: string[], after: string[]) {
 const escape = (text: string) =>
   text.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
-const where = (d: Plan["diff"][number]) =>
-  `Bar ${d.bar + 1}` + (d.printed !== String(d.bar + 1) ? ` · printed ${d.printed}` : "") + (d.verse > 1 ? ` · verse ${d.verse}` : "");
+const where = (d: Plan["diff"][number]) => `Bar ${d.bar}` + (d.bar !== String(d.m + 1) && !d.bar.startsWith("#") ? ` (#${d.m + 1})` : "");
+// Pair the before and after lines of a diff by their kind ("notes", "words v2", "form").
+function pairs(d: Plan["diff"][number]) {
+  const split = (line: string) => {
+    const kind = d.voice === "form" ? "form" : /^(notes|words v\d)/.exec(line)?.[1] ?? line;
+    return [kind, line.slice(d.voice === "form" ? 0 : kind.length).trim()] as const;
+  };
+  const before = new Map(d.before.map(split)),
+    after = new Map(d.after.map(split));
+  return [...new Set([...before.keys(), ...after.keys()])].map((kind) => ({
+    kind,
+    before: (before.get(kind) ?? "").split(/\s+/).filter(Boolean),
+    after: (after.get(kind) ?? "").split(/\s+/).filter(Boolean),
+  }));
+}
 
 export function planText(plan: Plan) {
-  const out = [`Plan for “${plan.title}” (${plan.song}) at revision ${plan.baseRevision}, from ${plan.source}`, ""];
+  const out = [`Plan for “${plan.title}” (${plan.song}) at revision ${plan.revision}, from ${plan.source}`, ""];
   plan.changes.forEach((c, i) => out.push(`${i + 1}. ${c.target}`, `   ${c.why}`));
   out.push("");
   for (const d of plan.diff) {
     out.push(`~ ${d.voice} · ${where(d)}`);
-    for (const kind of ["notes", "words"] as const) {
-      const before = d.before[kind].join(" "),
-        after = d.after[kind].join(" ");
+    for (const p of pairs(d)) {
+      const before = p.before.join(" "),
+        after = p.after.join(" ");
       if (before === after) continue;
-      out.push(`    - ${kind}  ${before}`, `    + ${kind}  ${after}`);
+      out.push(`    - ${p.kind.padEnd(8)}  ${before}`, `    + ${p.kind.padEnd(8)}  ${after}`);
     }
   }
   const bars = new Set(plan.diff.map((d) => d.bar)).size;
@@ -60,11 +73,10 @@ export function planHtml(plan: Plan) {
     .join("");
   const bars = plan.diff
     .map((d) => {
-      const notes = compare(d.before.notes, d.after.notes);
-      const words = compare(d.before.words, d.after.words);
+      const rows = pairs(d).map((p) => ({ kind: p.kind, ...compare(p.before, p.after) }));
       return `<section><h3>${escape(where(d))} <small>${escape(d.voice)}</small></h3><table>
-        ${row("Before", notes.left, "old")}${row("", words.left, "old")}
-        ${row("After", notes.right, "new")}${row("", words.right, "new")}
+        ${rows.map((r, i) => row(i ? "" : "Before", r.left, "old")).join("")}
+        ${rows.map((r, i) => row(i ? "" : "After", r.right, "new")).join("")}
       </table></section>`;
     })
     .join("");
@@ -99,7 +111,7 @@ export function planHtml(plan: Plan) {
 </head>
 <body><main>
   <h1>${escape(plan.title)}</h1>
-  <p class="meta">${plan.diff.length} changed line(s) · based on revision ${plan.baseRevision} · ${escape(plan.source)} · ${escape(plan.createdAt)}</p>
+  <p class="meta">${plan.diff.length} changed line(s) · based on revision ${plan.revision} · ${escape(plan.source)} · ${escape(plan.createdAt)}</p>
   <h2>Apply</h2>
   <p class="steps">Open <a href="${escape(editor)}">the song in the editor</a>, choose <strong>Open plan</strong> and select the plan JSON file. Check the score, play it, then choose <strong>Save changes</strong>.</p>
   <h2>Changes</h2>

@@ -26,8 +26,11 @@ import { canEdit, initializeAuth, preference, singer } from "./app/auth";
 function requireEditor() {
   if (!canEdit()) throw redirect({ to: "/library" });
 }
-function requireLogin() {
+function requireSinger() {
   if (!singer) throw redirect({ to: "/library" });
+}
+function requireLogin() {
+  requireSinger();
   void cache.prefetchQuery(reportQuery());
 }
 
@@ -59,6 +62,28 @@ const router = createRouter({
       path: "/library/$id",
       beforeLoad: requireEditor,
       component: lazyRouteComponent(() => import("./features/library/EditSong"), "EditSong"),
+    }),
+    createRoute({
+      getParentRoute: () => root,
+      path: "/setlists",
+      beforeLoad: requireSinger,
+      component: lazyRouteComponent(() => import("./features/setlists/Setlists"), "Setlists"),
+    }),
+    createRoute({
+      getParentRoute: () => root,
+      path: "/setlists/$id",
+      beforeLoad: requireSinger,
+      component: lazyRouteComponent(() => import("./features/setlists/Setlists"), "SetlistPage"),
+    }),
+    createRoute({
+      getParentRoute: () => root,
+      path: "/help/import",
+      component: lazyRouteComponent(() => import("./features/help/ImportHelp"), "ImportHelp"),
+    }),
+    createRoute({
+      getParentRoute: () => root,
+      path: "/songs/$id/sheet",
+      component: lazyRouteComponent(() => import("./features/sheet/SheetView"), "SheetPage"),
     }),
     createRoute({
       getParentRoute: () => root,

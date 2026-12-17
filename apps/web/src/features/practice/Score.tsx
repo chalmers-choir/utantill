@@ -8,10 +8,31 @@ import type { Practice } from "./engine";
 import { accuracy, bias } from "@utantill/core/take";
 
 import { bottom, clefs, lineY, glyphs, Signature, Note, Rest, TimeSignature } from "./Symbols";
-import { clefFor } from "@utantill/core/edit";
+import type { PlayedNote } from "@utantill/core/score";
 import { tempoLabel } from "@utantill/core/tempo";
 
-export function Score({ engine: e, selectPart, hidden, locked }: { engine: Practice; hidden?: number; locked?: boolean; selectPart: (index: number) => void }) {
+// Comment markers: played bars, and notes as "voice:note" written ids.
+export type Marks = { bars: Set<number>; notes: Set<string> };
+export const noteKey = (n: PlayedNote) => n.ref.voice + ":" + n.ref.note;
+
+export function Score({
+  engine: e,
+  selectPart,
+  hidden,
+  locked,
+  marks,
+  picked,
+  onPick,
+}: {
+  engine: Practice;
+  hidden?: number;
+  locked?: boolean;
+  selectPart: (index: number) => void;
+  marks?: Marks;
+  // The selected note, as "voice:note" and played start.
+  picked?: { key: string; start: number };
+  onPick?: (part: number, note: PlayedNote) => void;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState([1100, 480]);
   useEffect(() => {
@@ -48,7 +69,7 @@ export function Score({ engine: e, selectPart, hidden, locked }: { engine: Pract
   const center = (i: number) => (height - row * count) / 2 + row * (i + 0.5);
   const left = label + keyWidth + 62;
   const { beats, bars, parts } = e;
-  const staff = (i: number) => clefFor(e.song, i);
+  const staff = (i: number) => e.song.clefs?.[i] ?? 0;
   useEffect(() => {
     const node = ref.current!;
     node.scrollTop = Math.max(0, center(e.part) * scale - h / 2);
@@ -174,6 +195,11 @@ export function Score({ engine: e, selectPart, hidden, locked }: { engine: Pract
                     {i + 1}
                   </text>
                 )}
+                {i < bars && marks?.bars.has(i) && (
+                  <circle cx="12" cy="29" r="3.5" fill="#2f6fb0" pointerEvents="none">
+                    <title>Bar has comments</title>
+                  </circle>
+                )}
                 {i > 0 && (
                   <path
                     d={`M0 ${center(0) - 18}V${center(count - 1) + 18}`}
@@ -212,9 +238,19 @@ export function Score({ engine: e, selectPart, hidden, locked }: { engine: Pract
                 const scored = active && e.scores[index] ? accuracy(e.scores[index]) : null;
                 const hit = scored === null ? undefined : scored >= 85;
                 const cents = scored === null ? undefined : bias(e.scores[index]);
+                const played = e.song.tracks[i][index];
+                const id = played?.ref && noteKey(played);
+                const step = symbol.line - bottom[staff(i)];
                 return (
+                  <g key={n.start}>
+                  {id && marks?.notes.has(id) && !n.continuation && (
+                    <circle cx={x(n.start) + 4} cy={-34} r="3.5" fill="#2f6fb0" pointerEvents="none" />
+                  )}
+                  {id && picked?.key === id && picked.start === played.start && !n.continuation && (
+                    <rect x={x(n.start) - 6} y={lineY(step) - 9} width="20" height="18" rx="5"
+                      fill="none" stroke="#2f6fb0" strokeWidth="1.6" pointerEvents="none" />
+                  )}
                   <Note
-                    key={n.start}
                     tie={n.tie}
                     continuation={n.continuation}
                     extra={symbol.extra.map((v) => ({
@@ -222,7 +258,7 @@ export function Score({ engine: e, selectPart, hidden, locked }: { engine: Pract
                       accidental: v.accidental,
                     }))}
                     accidental={symbol.accidental}
-                    step={symbol.line - bottom[staff(i)]}
+                    step={step}
                     duration={n.duration}
                     word={n.word}
                     x={x(n.start)}
@@ -241,8 +277,12 @@ export function Score({ engine: e, selectPart, hidden, locked }: { engine: Pract
                             ? "#365eb1"
                             : "#b82c3d"
                     }
-                    onSeek={() => seek(n.start)}
+                    onSeek={() => {
+                      seek(n.start);
+                      if (played?.ref) onPick?.(i, played);
+                    }}
                   />
+                  </g>
                 );
               })}
             </g>

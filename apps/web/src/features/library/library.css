@@ -402,3 +402,13 @@
 .draftList .songInfo p {
   display: block;
 }
+.decisions .check b small {
+  font-weight: 400;
+}
+.decisions .check select {
+  margin-left: auto;
+  max-width: 45%;
+}
+.importing .actions {
+  gap: 8px;
+}

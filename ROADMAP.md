@@ -32,42 +32,42 @@ Branch `rewrite/written-score-model`. Ticked items are merged on the branch. The
 
 ## Phase 2 · Importer
 
-- [ ] Stages: parse (faithful) → interpret (named decisions) → validate → unroll
-- [ ] Decisions listed in the import preview with overrides (verse lines, divisi, accompaniment, part roles)
-- [ ] D.C., D.S., coda and fine
-- [ ] Accompaniment parts kept out of the vocal line limit and scoring
-- [ ] MIDI, audio and PDF checks against the unrolled performance
-- [ ] `bun run cli lint <file>` with fix hints for MuseScore and Sibelius
-- [ ] `scripts/convert-mscz.sh` batch conversion with the MuseScore CLI
-- [ ] Corpus snapshot harness (`bun run corpus`)
+- [x] Stages: parse (faithful) → interpret (named decisions) → validate → unroll
+- [x] Decisions listed in the import preview with overrides (verse lines, divisi, accompaniment, part roles)
+- [x] D.C., D.S., coda and fine
+- [x] Accompaniment parts kept out of the vocal line limit and scoring
+- [x] MIDI, audio and PDF checks against the unrolled performance
+- [x] `bun run cli lint <file>` with fix hints for MuseScore and Sibelius
+- [x] `scripts/convert-mscz.sh` batch conversion with the MuseScore CLI
+- [x] Corpus snapshot harness (`bun run corpus`)
 
 ## Phase 3 · Storage and API
 
-- [ ] Drizzle schema module and one squashed initial migration (drizzle-kit)
-- [ ] `BlobStore` interface with Vercel Blob and filesystem implementations
-- [ ] Tables: songs, sources (content-addressed), import runs, takes (binary frames), comments, setlists, setlist songs
-- [ ] Per-song visibility (public, members, editors)
-- [ ] Comments API anchored to the song, a measure (all voices or one) or an event
-- [ ] Setlists API
-- [ ] Integration tests
+- [x] Drizzle schema module and one squashed initial migration (drizzle-kit)
+- [x] `BlobStore` interface with Vercel Blob and filesystem implementations
+- [x] Tables: songs (with the import decisions), sources (content-addressed), takes (binary frames), comments, setlists, setlist songs
+- [x] Per-song visibility (public, members, editors)
+- [x] Comments API anchored to the song, a measure (all voices or one) or an event
+- [x] Setlists API
+- [x] Integration tests
 
 ## Phase 4 · Web
 
-- [ ] Practice and scoring read the unrolled performance
-- [ ] Editor edits the written score: verses as lyric lines, divisi voices, verse mapping override
-- [ ] Import preview with decisions and overrides
-- [ ] Comments on song, bar and note in practice and editor
-- [ ] Help page: preparing scores for import
-- [ ] Setlists and visibility in the library
+- [x] Practice and scoring read the unrolled performance
+- [x] Editor edits the written score: verses as lyric lines, divisi voices, verse mapping override
+- [x] Import preview with decisions and overrides
+- [x] Comments on song, bar and note in practice and editor
+- [x] Help page: preparing scores for import
+- [x] Setlists and visibility in the library
 
 ## Phase 5 · Engraving
 
-- [ ] Verovio sheet view rendered from MEI generated from the score
+- [x] Verovio sheet view rendered from MEI generated from the score
 
 ## Phase 6 · CLI and docs
 
-- [ ] Text dump and changesets address written measures and verses
-- [ ] Update the `reconcile-score` skill
+- [x] Text dump and changesets address written measures and verses
+- [x] Update the `reconcile-score` skill
 - [ ] README and HANDOFF updated
 
 ## Phase 7 · Production

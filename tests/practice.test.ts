@@ -11,7 +11,9 @@ import {
   pitchRoll,
   matchSplit,
 } from "@utantill/core/take";
+import { fromLegacy, ticks, unroll } from "@utantill/core/score";
 import {
+  demo,
   notes,
   pitch,
   currentNote,
@@ -432,18 +434,32 @@ test("split notes score against the nearest pitch live and in saved reviews", ()
 });
 
 test("independent divisi count only during their sounding beats and in their own part", () => {
+  const score = fromLegacy(demo);
+  const first = score.parts[0].voices[0].notes[0];
+  score.parts[0].voices.push({ id: "P1V2", name: "Soprano div. 2", notes: [
+    { id: "d1", m: 0, offset: ticks(0.25), duration: ticks(0.5), pitches: [{ step: "G", alter: 0, octave: 4 }] },
+  ] });
+  score.parts.push({ id: "Pno", name: "Piano", role: "accompaniment", clef: "treble", voices: [
+    { id: "PnoV1", name: "Piano", notes: [{ ...first, id: "a1", lyrics: undefined }] },
+  ] });
+  const song = unroll(score, { id: "divisi", revision: 1 });
   const e = new Practice(() => {});
-  const song = structuredClone(e.song);
-  const first = song.tracks[0][0];
-  song.backing = [{ channel: 0, notes: [
-    { ...first, ...pitch("G4"), start: 0.25, duration: 0.5 },
-  ] }];
-  e.song = song;
+  e.load(song);
+  assert.deepEqual(e.parts, ["Soprano", "Soprano div. 2", "Alto", "Tenor", "Bass"]);
   assert.deepEqual(e.track.slice(0, 3).map(n => [n.start, n.duration, matchSplit(n, [0, 305])[1]]),
     [[0, .25, 305], [.25, .5, 5], [.75, .25, 305]]);
-  assert.equal(first.extra, undefined);
+  assert.equal(song.tracks[0][0].extra, undefined);
   e.select(1);
   assert.equal(e.track, song.tracks[1]);
+  e.select(2);
+  assert.equal(e.track, song.tracks[2]);
+
+  // Accompaniment plays on its own channel after click and cue, and is never a line.
+  const calls: number[] = [];
+  e.context = { currentTime: 0 } as AudioContext;
+  e.tone = (channel) => { calls.push(channel); };
+  e.schedule();
+  assert.deepEqual([...new Set(calls)].sort(), [0, 2, 3, 4, 7]);
 });
 
 test("input changes preserve the active mic on failure and release it on success", async () => {

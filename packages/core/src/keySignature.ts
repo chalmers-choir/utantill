@@ -66,7 +66,8 @@ export function writtenPitch(line: number, alter: number) {
   };
 }
 
-export function keyAt(song: Song, bar: number) {
+type Keys = Pick<Song, "key" | "keyChanges">;
+export function keyAt(song: Keys, bar: number) {
   let key = song.key ?? cMajor;
   for (const change of song.keyChanges ?? []) {
     if (change.bar > bar) break;
@@ -76,7 +77,7 @@ export function keyAt(song: Song, bar: number) {
 }
 
 // Spell each run separately so the accidentals reset at a change of key.
-export function writtenStaff(song: Song, track: VoiceNote[]) {
+export function writtenStaff(song: Keys, track: VoiceNote[]) {
   let start = 0;
   let key = song.key ?? cMajor;
   const symbols: ReturnType<ReturnType<typeof notation>["staff"]> = [];

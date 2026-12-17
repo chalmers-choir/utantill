@@ -9,6 +9,7 @@
     "typecheck": "bunx --bun tsc --noEmit"
   },
   "dependencies": {
-    "@utantill/core": "workspace:*"
+    "@utantill/core": "workspace:*",
+    "fflate": "^0.8.4"
   }
 }

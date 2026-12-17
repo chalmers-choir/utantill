@@ -2,7 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { demo, barAt } from "@utantill/core/music";
 import { scoringTrack, passages, type Take } from "@utantill/core/take";
+import type { Performance } from "@utantill/core/score";
 import { recordingProblem } from "../apps/api/src/features/practice/validation";
+import { decodeFrames, encodeFrames } from "../apps/api/src/features/practice/storage";
 import { storedDelay, readSetting, writeSetting } from "../apps/web/src/app/storage";
 import { visits } from "../apps/web/src/features/practice/history";
 
@@ -38,9 +40,12 @@ test("a divisi entering mid-tie starts a scoring target in its own measure", () 
   const held = { ...demo.tracks[0][0], duration: 6 };
   const song = {
     ...demo,
-    tracks: [[held]],
-    backing: [{ channel: 0, notes: [demo.tracks[1][4]] }],
-  };
+    tracks: [[held], [demo.tracks[1][4]]],
+    lines: [
+      { voice: "P1V1", part: "P1", name: "Soprano", divisi: false },
+      { voice: "P1V2", part: "P1", name: "Soprano div. 2", divisi: true },
+    ],
+  } as unknown as Performance;
   assert.deepEqual(
     scoringTrack(song, 0).map((n) => [n.start, n.bar]),
     [
@@ -87,4 +92,18 @@ test("review handles seeks into held notes and validates the elapsed timeline", 
   assert.ok(recordingProblem({ ...take, segments: [take.segments[1]] }));
   assert.ok(recordingProblem({ ...take, score: { ...take.score!, boundaries: [0, 4, 4] } }));
   assert.ok(recordingProblem({ ...take, score: { ...take.score!, track: [...demo.tracks[0]].reverse() } }));
+});
+
+test("stored pitch frames keep time, cents and split offsets", () => {
+  const plain: [number, number][] = [[0.25, 5], [1.5, -1200]];
+  assert.deepEqual(decodeFrames(encodeFrames(plain)), plain);
+  assert.equal(encodeFrames(plain).byteLength, 4 * 5);
+  const split: Take["frames"] = [[0.25, 5], [0.5, -3, 200]];
+  assert.deepEqual(decodeFrames(encodeFrames(split)), split);
+  assert.deepEqual(decodeFrames(encodeFrames([])), []);
+  // A Buffer slice from the driver need not be aligned.
+  const bytes = encodeFrames(plain);
+  const unaligned = new Uint8Array(bytes.byteLength + 1).subarray(1);
+  unaligned.set(bytes);
+  assert.deepEqual(decodeFrames(unaligned), plain);
 });

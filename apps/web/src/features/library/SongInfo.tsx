@@ -1,8 +1,9 @@
-import { keyName, cMajor } from "@utantill/core/keySignature";
+import { keyName } from "@utantill/core/keySignature";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft, Play } from "lucide-react";
 import { Button } from "../../shared/ui/button";
-import { voiceNames, type Song } from "@utantill/core/music";
+import type { SongSummary } from "@utantill/core/api";
+import { activeTimes, type Score } from "@utantill/core/score";
 
 export function Back() {
   return (
@@ -12,25 +13,29 @@ export function Back() {
     </Link>
   );
 }
-export type Summary = Omit<Song, "tracks" | "backing">;
-export function SongInfo({ song: s }: { song: Summary }) {
+export type Summary = SongSummary;
+export function SongInfo({ score: s }: { score: Score }) {
+  const lines = s.parts.filter((p) => p.role === "voice").flatMap((p) => p.voices).length;
+  const times = activeTimes(s);
+  const mixed = times.some((t) => t.beats !== times[0].beats || t.unit !== times[0].unit);
   return (
     <div className="songInfo">
       <b>{s.title}</b>
       <p>
-        {s.composer || "Unknown composer"} · {s.voices ? s.voices.length+" voices" : s.voicing ?? "SATB"} · {keyName(s.key ?? cMajor)} ·{" "}
-        {s.meters ? "Mixed meter" : s.meter.join("/")} · {s.boundaries.length - 1} measures · {s.bpm} BPM
+        {s.composer || "Unknown composer"} · {lines} {lines === 1 ? "line" : "lines"} · {keyName(s.measures[0].key!)} ·{" "}
+        {mixed ? "Mixed meter" : times[0].beats + "/" + times[0].unit} · {s.measures.length} measures · {s.bpm} BPM
       </p>
     </div>
   );
 }
-export function PracticeLink({ song, part }: { song: Song | Summary; part?: number }) {
+// `part` is a vocal line name.
+export function PracticeLink({ song, part }: { song: { id: string; title: string }; part?: string }) {
   return (
     <Button asChild>
       <Link
         to="/rehearse/$id"
         params={{ id: song.id }}
-        search={{ part: part === undefined ? undefined : voiceNames(song)[part] }}
+        search={{ part }}
         aria-label={`Rehearse ${song.title}`}
         title="Rehearse"
       >

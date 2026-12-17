@@ -1,14 +1,36 @@
-import { OpenAPIHono, z, createRoute } from "@hono/zod-openapi";
-import { and, desc, eq, gte, lt, sql } from "drizzle-orm";
-import { sessions } from "./storage";
+import { z, createRoute } from "@hono/zod-openapi";
+import { and, desc, eq, gte, lt } from "drizzle-orm";
+import { songs, takes } from "../../db/schema";
+import { decodeFrames, encodeFrames } from "./storage";
+import { userOf, type Api } from "../../auth/routes";
+import { visibleOrMissing } from "../library/access";
 import { ranges, since, scoringReport } from "./scoring";
-import { parts, men } from "@utantill/core/music";
+import { demo, parts, men } from "@utantill/core/music";
 import { bodyLimit } from "hono/body-limit";
 import { tempoList, voiceList, voiceSchema, reportSchema } from "@utantill/core/report";
 import { recordingProblem } from "./validation";
-
 import type { Database } from "../../db/connection";
-export function registerPractice(api: OpenAPIHono, db: Database) {
+
+// Rows in the shape of the practice API. A take keeps the score it was sung
+// against; takes of songs the singer can no longer see are hidden.
+function stored(row: typeof takes.$inferSelect) {
+  return {
+    id: row.id,
+    part: row.voice,
+    seconds: row.seconds,
+    accuracy: row.accuracy,
+    played: row.playedAt,
+    take: {
+      ...(row.clientId && { clientId: row.clientId }),
+      ...(row.snapshot && { score: row.snapshot }),
+      segments: row.segments,
+      frames: decodeFrames(row.frames),
+      recorded: row.recorded,
+    },
+  };
+}
+
+export function registerPractice(api: Api, db: Database) {
   api.use("/api/practice/*", bodyLimit({ maxSize: 16 * 1024 * 1024 }));
   const take = z.object({
     clientId: z.string().uuid().optional(),
@@ -34,7 +56,10 @@ export function registerPractice(api: OpenAPIHono, db: Database) {
       )
       .min(1)
       .max(5000),
-    frames: z.array(z.tuple([z.number().nonnegative(), z.number().int().min(-5000).max(5000)])).max(150000),
+    // [time, cents relative to the main pitch, matched split offset?]
+    frames: z
+      .array(z.tuple([z.number().nonnegative(), z.number().int().min(-5000).max(5000), z.number().min(-5000).max(5000).optional()]))
+      .max(150000),
     recorded: z.boolean(),
   });
   const entry = z.object({
@@ -45,8 +70,9 @@ export function registerPractice(api: OpenAPIHono, db: Database) {
   });
   const path = "/api/practice/{singer}";
   const params = z.object({ singer: z.string().regex(/^[a-f0-9]{64}$/) });
-  const recorded = (singer: string) =>
-    and(eq(sessions.singer, singer), sql`${sessions.take}->'recorded' = 'true'::jsonb`);
+  const recorded = (singer: string) => and(eq(takes.singer, singer), eq(takes.recorded, true));
+  const history = () =>
+    db.select({ take: takes }).from(takes).leftJoin(songs, eq(songs.id, takes.songId)).$dynamic();
   api.openapi(
     createRoute({
       method: "get",
@@ -66,21 +92,20 @@ export function registerPractice(api: OpenAPIHono, db: Database) {
       let before: number | undefined;
       // Keep raw pitch traces on the server and load a bounded batch at a time.
       while (true) {
-        const batch = await db
-          .select()
-          .from(sessions)
+        const batch = await history()
           .where(
             and(
               recorded(singer),
-              start ? gte(sessions.played, start) : undefined,
-              before ? lt(sessions.id, before) : undefined,
+              visibleOrMissing(userOf(c)),
+              start ? gte(takes.playedAt, start) : undefined,
+              before ? lt(takes.id, before) : undefined,
             ),
           )
-          .orderBy(desc(sessions.id))
+          .orderBy(desc(takes.id))
           .limit(40);
-        for (const row of batch) report.add(row);
+        for (const { take } of batch) report.add(stored(take));
         if (batch.length < 40) break;
-        before = batch[batch.length - 1].id;
+        before = batch[batch.length - 1].take.id;
       }
       return c.json(report.result);
     },
@@ -110,14 +135,12 @@ export function registerPractice(api: OpenAPIHono, db: Database) {
     async (c) => {
       const { singer } = c.req.valid("param");
       const { id } = c.req.valid("query");
-      const rows = await db
-        .select()
-        .from(sessions)
-        .where(and(recorded(singer), id ? eq(sessions.id, id) : undefined))
-        .orderBy(desc(sessions.id))
+      const rows = await history()
+        .where(and(recorded(singer), visibleOrMissing(userOf(c)), id ? eq(takes.id, id) : undefined))
+        .orderBy(desc(takes.id))
         .limit(20)
         .offset(c.req.valid("query").offset);
-      return c.json(rows.map(({ singer, ...row }) => row));
+      return c.json(rows.map(({ take }) => stored(take)));
     },
   );
   api.openapi(
@@ -153,19 +176,29 @@ export function registerPractice(api: OpenAPIHono, db: Database) {
       const names = entry.take.score?.voices ?? (entry.take.score ? [...parts, ...men] : parts);
       if (!names.some((name) => name === entry.part))
         return c.json({ message: "Unknown voice in recording." }, 400);
+      const { take } = entry;
       const [saved] = await db
-        .insert(sessions)
-        .values({ singer, ...entry })
+        .insert(takes)
+        .values({
+          singer,
+          songId: take.score?.id ?? demo.id,
+          voice: entry.part,
+          clientId: take.clientId ?? null,
+          recorded: take.recorded,
+          seconds: entry.seconds,
+          accuracy: entry.accuracy,
+          snapshot: take.score ?? null,
+          segments: take.segments,
+          frames: encodeFrames(take.frames),
+        })
         .onConflictDoNothing()
-        .returning({ id: sessions.id });
+        .returning({ id: takes.id });
       if (saved) return c.json(saved, 201);
       // The first response may have been lost after the insert committed.
       const [prior] = await db
-        .select({ id: sessions.id })
-        .from(sessions)
-        .where(
-          and(eq(sessions.singer, singer), sql`${sessions.take}->>'clientId' = ${entry.take.clientId!}`),
-        );
+        .select({ id: takes.id })
+        .from(takes)
+        .where(and(eq(takes.singer, singer), eq(takes.clientId, take.clientId!)));
       return c.json(prior, 201);
     },
   );

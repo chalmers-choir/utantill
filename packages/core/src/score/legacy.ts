@@ -1,4 +1,4 @@
-import { barAt, voiceNames, type Song, type VoiceNote } from "../music";
+import { barAt, voiceNames, type LegacySong as Song, type VoiceNote } from "../music";
 import { parsePitch, type Pitch } from "./pitch";
 import { ticks } from "./ticks";
 import { SCHEMA_VERSION, type Clef, type Measure, type Note, type Part, type Score, type Syllable } from "./types";
