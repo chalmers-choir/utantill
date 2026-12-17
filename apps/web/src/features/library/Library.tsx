@@ -1,3 +1,4 @@
+import { WhatsNew } from "./WhatsNew";
 import { Drafts } from "./Drafts";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
@@ -74,6 +75,7 @@ export function Library() {
           </div>
         )}
       </div>
+      <WhatsNew />
       {canEdit() && <Drafts />}
       {error && (
         <div className="row problem" role="alert">
