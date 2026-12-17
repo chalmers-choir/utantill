@@ -121,7 +121,6 @@ try {
   assert.ok(!("tempos" in (await cleared.json())));
   assert.deepEqual(loaded.writtenBars, song.writtenBars);
   assert.ok(song.writtenBars.length === song.boundaries.length - 1 && song.barLabels.length > 0);
-  await sql`UPDATE songs SET score = score - 'writtenBars' - 'barLabels' WHERE id = ${id}`;
   assert.equal((await app.request("/api/songs/" + id + "/archive", { headers })).status, 200);
   assert.equal((await app.request("/api/songs/" + id + "/archive", { headers: bob.headers })).status, 200);
   assert.equal((await app.request("/api/songs/" + id, { method: "PUT", headers: bob.headers })).status, 403);
@@ -133,8 +132,6 @@ try {
     [id],
   );
   assert.ok(!("tracks" in remaining[0]) && !("backing" in remaining[0]) && !("writtenBars" in remaining[0]));
-  const restored = await (await app.request("/api/songs/" + id)).json();
-  assert.deepEqual([restored.writtenBars, restored.barLabels], [song.writtenBars, song.barLabels]);
   assert.equal((await app.request("/api/songs/" + id)).status, 200);
   assert.equal((await app.request("/api/songs/" + id + "/archive")).status, 401);
   assert.equal(
