@@ -19,16 +19,16 @@ Branch `rewrite/written-score-model`. Ticked items are merged on the branch. The
 
 ## Phase 1 · Core model (`packages/core/src/score`)
 
-- [ ] Ticks and duration helpers (`ticks.ts`)
-- [ ] Spelled pitch `{step, alter, octave}` with derived MIDI and staff line (`pitch.ts`)
-- [ ] `Score` types and zod schema with `schemaVersion`
-- [ ] Measures with label, time, key and pickup; derived bar positions
-- [ ] Parts with stable ids, roles (voice or accompaniment) and voices; chords for aligned splits; `divisiOf` for independent splits
-- [ ] Structured lyrics per verse: syllabic and extender
-- [ ] Form marks: repeats with counts, voltas, segno, coda, fine, D.C. and D.S.; verse overrides per measure and pass
-- [ ] `unroll(score)` → `Performance` with references back to the written measure, event and verse
-- [ ] Validation (`scoreProblem`)
-- [ ] Legacy expanded `Song` → `Score` converter, for songs whose sources cannot be reimported
+- [x] Ticks and duration helpers (`ticks.ts`)
+- [x] Spelled pitch `{step, alter, octave}` with derived MIDI and staff line (`pitch.ts`)
+- [x] `Score` types and zod schema with `schemaVersion`
+- [x] Measures with label, time, key and pickup; derived bar positions
+- [x] Parts with stable ids, roles (voice or accompaniment) and voices; chords for aligned splits; `divisiOf` for independent splits
+- [x] Structured lyrics per verse: syllabic and extender
+- [x] Form marks: repeats with counts, voltas, segno, coda, fine, D.C. and D.S.; verse overrides per measure and pass
+- [x] `unroll(score)` → `Performance` with references back to the written measure, event and verse
+- [x] Validation (`scoreProblem`)
+- [x] Legacy expanded `Song` → `Score` converter, for songs whose sources cannot be reimported
 
 ## Phase 2 · Importer
 
