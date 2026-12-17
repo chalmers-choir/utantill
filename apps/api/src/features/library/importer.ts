@@ -73,6 +73,7 @@ function scoreRoot(file: string, bytes: Uint8Array) {
   return xml(body[1]);
 }
 const round = (v: number) => Math.round(v * 1e6) / 1e6;
+const dynamics = "(?:p{1,4}|mp|mf|f{1,4}|sfz?|fp|rfz?)";
 const partNumber = (name: string) =>
   parts.findIndex((p) =>
     new RegExp("(?:^|[^a-z])(?:" + p + "|" + p[0] + ")(?:$|[^a-z])", "i").test(
@@ -199,6 +200,7 @@ export function readScore(file: string, bytes: Uint8Array): Song {
   const lines: Line[] = [];
   // Numbered lyrics are verses. Keep every verse until the played order is known.
   const verses = new Map<VoiceNote, Map<number, string>>();
+  const tied = new Set<VoiceNote>();
   const verseNumbers = measures.map(() => new Set<number>());
   // Lyric lines sounding at the same onset on one staff.
   const stacks = new Map<string, Set<number>>();
@@ -298,8 +300,8 @@ export function readScore(file: string, bytes: Uint8Array): Song {
         children(item, "lyric").forEach((lyric, i) => {
           const label = /(\d+)\D*$/.exec(lyric.getAttribute("number") ?? "");
           const number = label && +label[1] > 0 ? +label[1] : i + 1;
-          // Drop a printed verse number such as "2. Du" from the first syllable.
-          const syllable = text(lyric, "text").replace(new RegExp("^" + number + "\\.\\s+"), "");
+          // Drop a printed verse number such as "2. Du" or "mf 2. Du" from the first syllable.
+          const syllable = text(lyric, "text").replace(new RegExp("^(?:" + dynamics + "\\s+)?" + number + "\\.\\s+"), "");
           if (!syllable) return;
           if (sung.has(number)) return;
           sung.set(number, syllable + (["begin", "middle"].includes(text(lyric, "syllabic")) ? "-" : ""));
@@ -309,27 +311,22 @@ export function readScore(file: string, bytes: Uint8Array): Song {
         });
         const word = sung.values().next().value ?? "";
         const prev = track.at(-1);
-        if (
-          children(item, "tie").some(
-            (t) => t.getAttribute("type") === "stop",
-          ) &&
-          prev &&
-          prev.midi === n.midi
-        ) {
-          prev.duration = round(prev.duration + duration);
-        } else {
-          const note = {
-            ...n,
-            word,
-            cents: 0,
-            bar,
-            start: round(start),
-            duration: round(duration),
-          };
-          if (sung.size) verses.set(note, sung);
-          track.push(note);
-        }
-        prior = track.at(-1);
+        const note = {
+          ...n,
+          word,
+          cents: 0,
+          bar,
+          start: round(start),
+          duration: round(duration),
+        };
+        // Keep the second note of a tie until the verses are known: a verse
+        // that puts a syllable on it sings it as its own note.
+        if (prev && prev.midi === n.midi &&
+          children(item, "tie").some((t) => t.getAttribute("type") === "stop"))
+          tied.add(note);
+        if (sung.size) verses.set(note, sung);
+        track.push(note);
+        prior = note;
         voices.set(key, track);
       }
       const [beats, unit] = writtenMeters[bar];
@@ -459,11 +456,38 @@ export function readScore(file: string, bytes: Uint8Array): Song {
     return previous && (previous.mode !== key.mode || previous.fifths !== key.fifths) ? [{bar, key}] : [];
   });
   const meters = order.map(i => writtenMeters[i]);
+  // Played bar and onset of each tied note that a verse sings a syllable on.
+  const splitTies = new Set<string>();
+  const heldTies = new Map<VoiceNote, string>();
   const expand = (notes: VoiceNote[]) => {
     const byBar = measures.map(() => [] as VoiceNote[]);
     for (const n of notes) byBar[n.bar].push(n);
     return order.flatMap((written, bar) =>
-      byBar[written].map(n => ({ ...n, bar, word: lyricFor(n, written, pass[bar]) })));
+      byBar[written].map(n => {
+        const note = { ...n, bar, word: lyricFor(n, written, pass[bar]) };
+        if (tied.has(n)) {
+          const at = bar + ":" + n.start;
+          heldTies.set(note, at);
+          if (note.word) splitTies.add(at);
+        }
+        return note;
+      }));
+  };
+  // A voice holds a tie unless it sings a syllable on the second note. A voice
+  // without words of its own in the bar may borrow one where another voice's
+  // tie splits. Starts are absolute here, so a repeat jump never joins notes.
+  const joinTies = (track: VoiceNote[], keep: (n: VoiceNote) => boolean) =>
+    track.reduce<VoiceNote[]>((kept, n) => {
+      const prev = kept.at(-1);
+      if (heldTies.has(n) && !keep(n) && prev && prev.midi === n.midi &&
+        Math.abs(prev.start + prev.duration - n.start) < 1e-5)
+        prev.duration = round(prev.duration + n.duration);
+      else kept.push(n);
+      return kept;
+    }, []);
+  const borrowing = (track: VoiceNote[]) => {
+    const worded = new Set(track.filter(n => n.word).map(n => n.bar));
+    return (n: VoiceNote) => !!n.word || (splitTies.has(heldTies.get(n)!) && !worded.has(n.bar));
   };
   const bpm = marks.get(0)?.get(0) ?? 88;
   const tempos: TempoChange[] = [];
@@ -514,7 +538,9 @@ export function readScore(file: string, bytes: Uint8Array): Song {
       end = n.start + n.duration;
     }
   }
-  check(allTracks.flat().length <= 30000, "Score exceeds 30,000 notes.");
+  tracks.forEach((track, i) => (tracks[i] = joinTies(track, borrowing(track))));
+  for (const b of backing) b.notes = joinTies(b.notes, n => !!n.word);
+  check([...tracks, ...backing.map(b => b.notes)].flat().length <= 30000, "Score exceeds 30,000 notes.");
   // Share lyric syllables printed on just one staff at identical attacks.
   const lyrics = new Map<number, Set<string>>();
   for (const n of tracks.flat())
@@ -527,6 +553,8 @@ export function readScore(file: string, bytes: Uint8Array): Song {
     const words = lyrics.get(n.start);
     if (!n.word && words?.size === 1) n.word = [...words][0];
   }
+  // A borrowed split that found no syllable to share is held after all.
+  tracks.forEach((track, i) => (tracks[i] = joinTies(track, n => !!n.word)));
   const assets: AssetCheck[] = [
     {
       file,
