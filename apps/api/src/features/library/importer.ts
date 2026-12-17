@@ -203,6 +203,9 @@ export function readScore(file: string, bytes: Uint8Array): Song {
   // Numbered lyrics are verses. Keep every verse until the played order is known.
   const verses = new Map<VoiceNote, Map<number, string>>();
   const tied = new Set<VoiceNote>();
+  // Notes a voice holds its own syllable through, under a slur that starts on it.
+  const melismas = new Set<VoiceNote>();
+  const slurs = new Map<string, Set<string>>();
   const verseNumbers = measures.map(() => new Set<number>());
   // Lyric lines sounding at the same onset on one staff.
   const stacks = new Map<string, Set<number>>();
@@ -312,6 +315,18 @@ export function readScore(file: string, bytes: Uint8Array): Song {
         });
         const word = sung.values().next().value ?? "";
         const prev = track.at(-1);
+        const open = slurs.get(key) ?? new Set<string>();
+        const held = !sung.size && open.size > 0;
+        // A new syllable ends the melisma, even when a slur's stop is missing.
+        if (sung.size) open.clear();
+        // Only a slur from the voice's own syllable marks a melisma; in a voice
+        // that borrows its words a slur is often just phrasing.
+        for (const slur of children(item, "notations").flatMap(x => children(x, "slur"))) {
+          const id = slur.getAttribute("number") ?? "1";
+          if (slur.getAttribute("type") === "start" && sung.size) open.add(id);
+          else if (slur.getAttribute("type") === "stop") open.delete(id);
+        }
+        slurs.set(key, open);
         const note = {
           ...n,
           word,
@@ -326,6 +341,7 @@ export function readScore(file: string, bytes: Uint8Array): Song {
           children(item, "tie").some((t) => t.getAttribute("type") === "stop"))
           tied.add(note);
         if (sung.size) verses.set(note, sung);
+        if (held) melismas.add(note);
         track.push(note);
         prior = note;
         voices.set(key, track);
@@ -471,6 +487,7 @@ export function readScore(file: string, bytes: Uint8Array): Song {
   const meters = order.map(i => writtenMeters[i]);
   // Played bar and onset of each tied note that a verse sings a syllable on.
   const splitTies = new Set<string>();
+  const heldSyllables = new Set<VoiceNote>();
   const heldTies = new Map<VoiceNote, string>();
   const expand = (notes: VoiceNote[]) => {
     const byBar = measures.map(() => [] as VoiceNote[]);
@@ -478,6 +495,7 @@ export function readScore(file: string, bytes: Uint8Array): Song {
     return order.flatMap((written, bar) =>
       byBar[written].map(n => {
         const note = { ...n, bar, word: lyricFor(n, written, pass[bar]) };
+        if (melismas.has(n)) heldSyllables.add(note);
         if (tied.has(n)) {
           const at = bar + ":" + n.start;
           heldTies.set(note, at);
@@ -554,18 +572,30 @@ export function readScore(file: string, bytes: Uint8Array): Song {
   tracks.forEach((track, i) => (tracks[i] = joinTies(track, borrowing(track))));
   for (const b of backing) b.notes = joinTies(b.notes, n => !!n.word);
   check([...tracks, ...backing.map(b => b.notes)].flat().length <= 30000, "Score exceeds 30,000 notes.");
-  // Share lyric syllables printed on just one staff at identical attacks.
-  const lyrics = new Map<number, Set<string>>();
-  for (const n of tracks.flat())
-    if (n.word) {
-      const words = lyrics.get(n.start) ?? new Set<string>();
-      words.add(n.word);
-      lyrics.set(n.start, words);
+  // Share syllables printed for one voice with voices that have none at the
+  // same attack. Where voices sing different syllables there, borrow from a
+  // voice with the same rhythm in the bar. A note in a melisma of its voice's
+  // own syllable only borrows from such a voice.
+  const rhythm = tracks.map(track => {
+    const bars = new Map<number, string>();
+    for (const n of track) bars.set(n.bar, (bars.get(n.bar) ?? "") + n.start + " ");
+    return bars;
+  });
+  const sung = new Map<number, { voice: number; word: string }[]>();
+  tracks.forEach((track, voice) => {
+    for (const n of track)
+      if (n.word) (sung.get(n.start) ?? sung.set(n.start, []).get(n.start)!).push({ voice, word: n.word });
+  });
+  tracks.forEach((track, voice) => {
+    for (const n of track) {
+      const sources = sung.get(n.start);
+      if (n.word || !sources) continue;
+      const twin = sources.find(s => rhythm[s.voice].get(n.bar) === rhythm[voice].get(n.bar));
+      if (twin) n.word = twin.word;
+      else if (!heldSyllables.has(n) && new Set(sources.map(s => s.word)).size === 1)
+        n.word = sources[0].word;
     }
-  for (const n of tracks.flat()) {
-    const words = lyrics.get(n.start);
-    if (!n.word && words?.size === 1) n.word = [...words][0];
-  }
+  });
   // A borrowed split that found no syllable to share is held after all.
   tracks.forEach((track, i) => (tracks[i] = joinTies(track, n => !!n.word)));
   const assets: AssetCheck[] = [
