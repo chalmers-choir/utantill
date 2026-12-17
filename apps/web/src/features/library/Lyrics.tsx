@@ -1,100 +1,118 @@
 import { useState, type ClipboardEventHandler, type RefObject } from "react";
-import { type Song, type VoiceNote, voiceNames } from "@utantill/core/music";
-import { alignLyrics } from "@utantill/core/edit";
+import {
+  allVoices,
+  attacks,
+  fillLyrics,
+  findVoice,
+  setLyric,
+  shiftLyrics,
+  syllableText,
+  type At,
+  type Note,
+  type Score,
+} from "@utantill/core/score";
 
 export function Lyrics({
-  song,
-  part,
-  beat,
-  index,
+  score,
+  voice: voiceId,
+  note,
+  verse,
+  verses,
+  setVerse,
   lyric,
-  replace,
-  patch,
+  edit,
   paste,
   go,
 }: {
-  song: Song;
-  part: number;
-  beat: number;
-  index: number;
+  score: Score;
+  voice: string;
+  // The selected attack, if any.
+  note?: Note;
+  verse: number;
+  verses: number[];
+  setVerse: (verse: number) => void;
   lyric: RefObject<HTMLInputElement | null>;
-  replace: (notes: VoiceNote[], beat?: number) => void;
-  patch: (changes: Partial<VoiceNote>, beat?: number) => void;
+  edit: (change: (score: Score) => Score, at?: At) => void;
   paste: ClipboardEventHandler<HTMLInputElement>;
-  go: (beat: number) => void;
+  go: (at: At) => void;
 }) {
-  const names = voiceNames(song);
-  const track = song.tracks[part];
-  const note = track[index]?.start === beat ? track[index] : undefined;
-  const [source, copyFrom] = useState(0);
-  const other =
-    source !== part && track !== song.tracks[source] && song.tracks[source] ? source : part === 0 ? 1 : 0;
-  function shiftWords(direction: number) {
-    const edge = direction === 1 ? track.at(-1) : track[index];
-    if (edge?.word && !window.confirm("This drops “" + edge.word + "” from the phrase. Continue?")) return;
-    replace(
-      track.map((n, i) =>
-        i < index ? n : { ...n, word: i - direction < index ? "" : (track[i - direction]?.word ?? "") },
-      ),
-    );
+  const line = attacks(findVoice(score, voiceId).voice);
+  const index = note ? line.indexOf(note) : -1;
+  const others = allVoices(score).filter((v) => v.voice.id !== voiceId);
+  const [source, copyFrom] = useState<string>();
+  const from = others.find((v) => v.voice.id === source)?.voice.id ?? others[0]?.voice.id;
+  const blank = line.filter((n) => !n.lyrics?.[verse]);
+  function shift(direction: -1 | 1) {
+    if (!note) return;
+    const dropped = (direction > 0 ? line.at(-1) : note)?.lyrics?.[verse];
+    if (dropped && !window.confirm("This drops “" + dropped.text + "” from verse " + verse + ". Continue?")) return;
+    edit((s) => shiftLyrics(s, voiceId, note.id, verse, direction));
   }
   return (
     <section>
       <h2>
-        Lyrics <small>{track.filter((n) => !n.word).length} blank</small>
+        Lyrics <small>{blank.length} blank</small>
       </h2>
+      <div className="toolLine verses" role="group" aria-label="Verse">
+        {verses.map((v) => (
+          <button key={v} aria-pressed={v === verse} onClick={() => setVerse(v)}>
+            Verse {v}
+          </button>
+        ))}
+        {verses.length < 9 && (
+          <button title="Write another verse" onClick={() => setVerse(verses.at(-1)! + 1)}>
+            + Verse
+          </button>
+        )}
+      </div>
       <div className="toolLine">
         <input
-          aria-label="Syllable"
+          aria-label={"Syllable, verse " + verse}
           ref={lyric}
           placeholder="Syllable"
-          disabled={!note}
-          value={note?.word ?? ""}
-          onChange={(e) => patch({ word: e.target.value })}
+          disabled={index < 0}
+          value={syllableText(note?.lyrics?.[verse])}
+          onChange={(e) => note && edit((s) => setLyric(s, voiceId, note.id, verse, e.target.value))}
           onPaste={paste}
           onKeyDown={(e) => {
-            if (![" ", "Enter", "-"].includes(e.key)) return;
+            if (![" ", "Enter", "-"].includes(e.key) || !note) return;
             e.preventDefault();
-            const next = track[index + (e.shiftKey ? -1 : 1)];
-            if (e.key === "-" && note) patch({ word: note.word.replace(/-$/, "") + "-" }, next?.start);
-            else if (next) go(next.start);
+            const next = line[index + (e.shiftKey ? -1 : 1)];
+            if (e.key === "-")
+              edit((s) => setLyric(s, voiceId, note.id, verse, syllableText(note.lyrics?.[verse]).replace(/[-_]+$/, "") + "-"), next);
+            else if (next) go(next);
             requestAnimationFrame(() => lyric.current?.select());
           }}
         />
         <button
-          disabled={!track.some((n) => !n.word)}
-          onClick={() =>
-            go((track.find((n) => !n.word && n.start > beat) ?? track.find((n) => !n.word))!.start)
-          }
+          disabled={!blank.length}
+          onClick={() => go(blank.find((n) => line.indexOf(n) > index) ?? blank[0])}
         >
           Next blank
         </button>
       </div>
-      <p>Space advances. Paste hy-phen-at-ed text or use _ to hold.</p>
+      <p>Space advances. Paste hy-phen-at-ed text, end a syllable with _ to hold it, or type _ alone on a held note.</p>
       <div className="toolLine">
-        <button disabled={!note} onClick={() => shiftWords(-1)}>
+        <button disabled={index < 0} onClick={() => shift(-1)}>
           ← Earlier
         </button>
-        <button disabled={!note} onClick={() => shiftWords(1)}>
+        <button disabled={index < 0} onClick={() => shift(1)}>
           Later →
         </button>
         <small>From here</small>
       </div>
-      {names.length > 1 && (
+      {from && (
         <div className="toolLine">
-          <select aria-label="Lyrics source" value={other} onChange={(e) => copyFrom(+e.target.value)}>
-            {names.map(
-              (n, i) =>
-                i !== part && (
-                  <option key={i} value={i}>
-                    {n}
-                  </option>
-                ),
-            )}
+          <select aria-label="Lyrics source" value={from} onChange={(e) => copyFrom(e.target.value)}>
+            {others.map(({ voice }) => (
+              <option key={voice.id} value={voice.id}>
+                {voice.name}
+              </option>
+            ))}
           </select>
           <button
-            title="Copy syllables at identical note starts"
-            onClick={() => replace(alignLyrics(track, song.tracks[other]))}
+            title={"Copy syllables of verse " + verse + " at identical note starts"}
+            onClick={() => edit((s) => fillLyrics(s, voiceId, from, verse))}
           >
             Fill blanks
           </button>

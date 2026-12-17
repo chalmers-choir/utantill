@@ -421,3 +421,31 @@
 .planReview .toolLine button[aria-pressed="true"] {
   border-color: var(--ink);
 }
+/* Measure properties: checkbox marks sit inline with their text. */
+.workbench label.flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  min-width: 0;
+}
+.workbench label.flag input {
+  display: inline;
+  width: auto;
+  margin: 0;
+}
+.measureProperties > label {
+  display: block;
+  margin: 8px 0;
+}
+.measureProperties > label select {
+  display: block;
+  width: 100%;
+  margin-top: 3px;
+}
+.verses button[aria-pressed="true"] {
+  font-weight: 650;
+}
+.toolbar button.divisi {
+  font-style: italic;
+}

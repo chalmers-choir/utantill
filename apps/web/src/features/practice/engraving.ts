@@ -1,8 +1,12 @@
 import { type Song, type VoiceNote } from "@utantill/core/music";
 
+// A written note may be tied into the next one (the editor's written view).
+export type LayoutNote = VoiceNote & { tie?: boolean };
+type Layout = Pick<Song, "boundaries" | "key" | "keyChanges" | "meters" | "tempos"> & { tracks: LayoutNote[][] };
+
 // Build a shared horizontal scale for all staves. Give short syllables room
 // without stretching an entire score to the width of its shortest note.
-export function layoutScore(song: Song, spacing: number) {
+export function layoutScore(song: Layout, spacing: number) {
   const inset = new Map<number, number>();
   const grid = new Map<number, number>(song.boundaries.map((t) => [t, 0]));
   const notes = song.tracks.map((track) => fragments(track, song.boundaries));
@@ -95,7 +99,7 @@ function rhythm(start: number, duration: number) {
   }
   return pieces;
 }
-function fragments(track: VoiceNote[], boundaries: number[]) {
+function fragments(track: LayoutNote[], boundaries: number[]) {
   return track.flatMap((n, index) => {
     const end = n.start + n.duration;
     const pieces = [];
@@ -111,7 +115,7 @@ function fragments(track: VoiceNote[], boundaries: number[]) {
           bar,
           word: continuation ? "" : n.word,
           extra: n.extra,
-          tie: r.start + r.duration < end - 1e-5,
+          tie: r.start + r.duration < end - 1e-5 || !!n.tie,
         });
       }
       start = stop;

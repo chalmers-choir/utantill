@@ -1,13 +1,52 @@
 import { Drafts } from "./Drafts";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { Download, Music2, Pencil, Plus } from "lucide-react";
+import { CircleHelp, Music2, Pencil, Play, Plus } from "lucide-react";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import type { SongSummary, Visibility } from "@utantill/core/api";
 import { Button } from "../../shared/ui/button";
-import { SongInfo, PracticeLink } from "./SongInfo";
-import { useQuery } from "@tanstack/react-query";
 import { cache, library, score } from "../../app/queries";
 import { Loading } from "../../shared/ui/Loading";
-import { canEdit, singer } from "../../app/auth";
+import { canEdit } from "../../app/auth";
+import { setVisibility } from "./client";
+
+export const visibilityLabels: Record<Visibility, string> = {
+  public: "Public",
+  members: "Members",
+  editors: "Editors only",
+};
+
+function VisibilityControl({ song }: { song: SongSummary }) {
+  const change = useMutation({
+    mutationFn: (visibility: Visibility) => setVisibility(song.id, visibility),
+    onSuccess: (_, visibility) => {
+      cache.setQueryData<SongSummary[]>(library.queryKey, (list) =>
+        list?.map((s) => (s.id === song.id ? { ...s, visibility } : s)),
+      );
+      void cache.invalidateQueries({ queryKey: score(song.id).queryKey });
+    },
+  });
+  if (!canEdit())
+    return song.visibility === "public" ? null : (
+      <span className={"badge " + song.visibility}>{visibilityLabels[song.visibility]}</span>
+    );
+  return (
+    <select
+      className={"badge " + song.visibility}
+      aria-label={`Who can see ${song.title}`}
+      title={change.error?.message ?? "Who can see this song"}
+      disabled={change.isPending}
+      value={change.isPending ? change.variables : song.visibility}
+      onChange={(e) => change.mutate(e.target.value as Visibility)}
+    >
+      {Object.entries(visibilityLabels).map(([value, label]) => (
+        <option key={value} value={value}>
+          {label}
+        </option>
+      ))}
+    </select>
+  );
+}
 
 export function Library() {
   const { data: list, error, refetch } = useQuery(library);
@@ -21,12 +60,18 @@ export function Library() {
       <div className="row heading">
         <h1>Song library</h1>
         {canEdit() && (
-          <Button asChild>
-            <Link to="/library/import" aria-label="Add song" title="Add song">
-              <Plus />
-              <span>Add song</span>
+          <div className="actions">
+            <Link to="/help/import" className="helpLink">
+              <CircleHelp size={16} />
+              Preparing scores for import
             </Link>
-          </Button>
+            <Button asChild>
+              <Link to="/library/import" aria-label="Add song" title="Add song">
+                <Plus />
+                <span>Add song</span>
+              </Link>
+            </Button>
+          </div>
         )}
       </div>
       {canEdit() && <Drafts />}
@@ -77,35 +122,29 @@ export function Library() {
                     <Music2 />
                   </div>
                   <Link to="/rehearse/$id" params={{ id: s.id }} className="openSong">
-                    <SongInfo song={s} />
+                    <div className="songInfo">
+                      <b>{s.title}</b>
+                      <p>
+                        {s.composer || "Unknown composer"} · {s.lines.length > 4 ? s.lines.length + " voices" : s.lines.join(", ")}
+                      </p>
+                    </div>
                   </Link>
                   <div className="actions">
+                    <VisibilityControl song={s} />
                     {canEdit() && (
                       <Button variant="outline" asChild>
-                        <Link
-                          to="/library/$id"
-                          params={{ id: s.id }}
-                          aria-label={`Edit ${s.title}`}
-                          title="Edit"
-                        >
+                        <Link to="/library/$id" params={{ id: s.id }} aria-label={`Edit ${s.title}`} title="Edit">
                           <Pencil />
                           <span>Edit</span>
                         </Link>
                       </Button>
                     )}
-                    {singer && !canEdit() && s.assets.length > 0 && (
-                      <Button variant="outline" asChild>
-                        <a
-                          download
-                          aria-label={`Download original ZIP for ${s.title}`}
-                          title="Download original ZIP"
-                          href={"/api/songs/" + s.id + "/archive"}
-                        >
-                          <Download /> <span>Original ZIP</span>
-                        </a>
-                      </Button>
-                    )}
-                    <PracticeLink song={s} />
+                    <Button asChild>
+                      <Link to="/rehearse/$id" params={{ id: s.id }} aria-label={`Rehearse ${s.title}`} title="Rehearse">
+                        <Play size={16} />
+                        <span>Rehearse</span>
+                      </Link>
+                    </Button>
                   </div>
                 </div>
               ))

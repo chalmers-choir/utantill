@@ -1,0 +1,153 @@
+152 files · 152 ok · 0 errors · 147 match legacy
+1. Du gamla, du fria.musicxml.xml | ok | 11 measures | 22 played | 4 lines | 2 verses | 10 decisions | matches legacy
+10. Sverges flagga.musicxml.xml | ok | 37 measures | 37 played | 4 lines | 1 verses | 9 decisions | matches legacy
+100. När det lider mot jul.musicxml.xml | ok | 36 measures | 36 played | 4 lines | 1 verses | 8 decisions | matches legacy
+101. Staffansvisa.musicxml.xml | ok | 70 measures | 70 played | 3 lines | 1 verses | 5 decisions | matches legacy
+102. Förunderligt och märkligt.musicxml.xml | ok | 17 measures | 51 played | 4 lines | 3 verses | 12 decisions | matches legacy
+103. Bereden väg för Herran.musicxml.xml | ok | 17 measures | 34 played | 4 lines | 2 verses | 12 decisions | matches legacy
+104. Det är en ros utsprungen.musicxml.xml | ok | 18 measures | 36 played | 4 lines | 2 verses | 10 decisions | matches legacy
+105. När juldagsmorgon glimmar.musicxml.xml | ok | 13 measures | 39 played | 4 lines | 3 verses | 10 decisions | matches legacy
+106. Dagen är kommen.musicxml.xml | ok | 20 measures | 40 played | 4 lines | 2 verses | 12 decisions | matches legacy
+107. Gläns över sjö och strand.musicxml.xml | ok | 21 measures | 60 played | 4 lines | 3 verses | 11 decisions | matches legacy
+108. In dulci jubilo (fixad).musicxml.xml | ok | 36 measures | 72 played | 4 lines | 2 verses | 11 decisions | matches legacy
+109. Veni, veni, Emmanuel.musicxml.xml | ok | 21 measures | 21 played | 4 lines | 1 verses | 11 decisions | matches legacy
+11. Land, du välsignade.musicxml.xml | ok | 16 measures | 32 played | 4 lines | 2 verses | 13 decisions | matches legacy
+110. Alilo (ny).musicxml.xml | ok | 25 measures | 37 played | 3 lines | 1 verses | 9 decisions | matches legacy
+111. Vakna skogsjö!.musicxml.xml | ok | 41 measures | 41 played | 4 lines | 1 verses | 7 decisions | matches legacy
+112. Vårstorm.musicxml.xml | ok | 38 measures | 38 played | 4 lines | 1 verses | 9 decisions | matches legacy
+113. Välkommen till våren.musicxml.xml | ok | 40 measures | 40 played | 4 lines | 1 verses | 8 decisions | matches legacy
+114. Vårsång (Vårliga vindar).musicxml.xml | ok | 31 measures | 31 played | 4 lines | 1 verses | 8 decisions | matches legacy
+115. Vårsång (Glad såsom fågeln).musicxml.xml | ok | 25 measures | 43 played | 4 lines | 2 verses | 8 decisions | matches legacy
+116. Längtan till landet.musicxml.xml | ok | 16 measures | 48 played | 4 lines | 2 verses | 10 decisions | matches legacy
+117. Majsång (Sköna maj).musicxml.xml | ok | 60 measures | 86 played | 4 lines | 1 verses | 10 decisions | differs: played bars 86 vs legacy 60
+118. Majsång (O, hur härligt).musicxml.xml | ok | 23 measures | 38 played | 4 lines | 1 verses | 8 decisions | matches legacy
+119. Under rönn och syrén (1 sida).musicxml.xml | ok | 16 measures | 16 played | 4 lines | 1 verses | 9 decisions | matches legacy
+12. Fansång.musicxml.xml | ok | 36 measures | 72 played | 4 lines | 1 verses | 9 decisions | matches legacy
+120. Vårsång (Våren är kommen).musicxml.xml | ok | 30 measures | 30 played | 4 lines | 1 verses | 6 decisions | matches legacy
+121. Vårsång (Carlstedt).musicxml.xml | ok | 40 measures | 64 played | 4 lines | 1 verses | 9 decisions | matches legacy
+122. Sköna sol, du altt förgyller.musicxml.xml | ok | 59 measures | 59 played | 4 lines | 1 verses | 10 decisions | matches legacy
+123. Madrigal.musicxml.xml | ok | 20 measures | 40 played | 4 lines | 2 verses | 11 decisions | matches legacy
+124. Kristallen den fina.musicxml.xml | ok | 30 measures | 78 played | 4 lines | 2 verses | 11 decisions | matches legacy
+125. Till Österland.musicxml.xml | ok | 10 measures | 20 played | 4 lines | 2 verses | 10 decisions | matches legacy
+126. Jag vet en dejlig rosa.musicxml.xml | ok | 15 measures | 45 played | 4 lines | 3 verses | 11 decisions | matches legacy
+127. Stjärnorna tindra.musicxml.xml | ok | 24 measures | 36 played | 4 lines | 1 verses | 7 decisions | matches legacy
+128. Gute Nacht.musicxml.xml | ok | 18 measures | 54 played | 4 lines | 3 verses | 11 decisions | matches legacy
+129. Du finaste som är.musicxml.xml | ok | 19 measures | 52 played | 4 lines | 2 verses | 15 decisions | matches legacy
+13. Hör oss, Svea.musicxml.xml | ok | 35 measures | 56 played | 4 lines | 2 verses | 10 decisions | matches legacy
+130. Slumra, ljufva.musicxml.xml | ok | 40 measures | 40 played | 4 lines | 1 verses | 8 decisions | matches legacy
+131. Ädla skön jungfru.musicxml.xml | ok | 34 measures | 34 played | 4 lines | 1 verses | 8 decisions | matches legacy
+132. Månmadrigal.musicxml.xml | ok | 11 measures | 22 played | 4 lines | 2 verses | 11 decisions | matches legacy
+133. Saknad.musicxml.xml | ok | 25 measures | 25 played | 4 lines | 1 verses | 7 decisions | matches legacy
+134. Bliv kvar hos mig.musicxml.xml | ok | 16 measures | 64 played | 4 lines | 4 verses | 11 decisions | matches legacy
+135.I. Quatre petites prières de Saint François d_Assise 1.musicxml.xml | ok | 33 measures | 33 played | 6 lines | 1 verses | 11 decisions | matches legacy
+135.II. Quatre petites prières de Saint François d_Assise 2.musicxml.xml | ok | 15 measures | 15 played | 4 lines | 1 verses | 8 decisions | matches legacy
+135.III. Quatre petites prières de Saint François d_Assise 3.musicxml.xml | ok | 18 measures | 18 played | 4 lines | 1 verses | 8 decisions | matches legacy
+135.IV. Quatre petites prières de Saint François d_Assise 4.musicxml.xml | ok | 29 measures | 29 played | 6 lines | 1 verses | 9 decisions | matches legacy
+136. I Himmelen.musicxml.xml | ok | 30 measures | 85 played | 5 lines | 3 verses | 13 decisions | matches legacy
+137. Ave Maria.musicxml.xml | ok | 54 measures | 95 played | 8 lines | 2 verses | 13 decisions | matches legacy
+138. Cherubisk hymn (Monastisk).musicxml.xml | ok | 66 measures | 132 played | 4 lines | 2 verses | 11 decisions | matches legacy
+139. If Ye Love Me.musicxml.xml | ok | 27 measures | 39 played | 4 lines | 2 verses | 8 decisions | matches legacy
+14. Dåne liksom åskan, bröder.musicxml.xml | ok | 28 measures | 41 played | 4 lines | 1 verses | 8 decisions | matches legacy
+140. Bön om ro.musicxml.xml | ok | 25 measures | 25 played | 4 lines | 1 verses | 9 decisions | matches legacy
+141. Ave maris stella.musicxml.xml | ok | 23 measures | 44 played | 4 lines | 2 verses | 11 decisions | matches legacy
+142. Zum Sanctus.musicxml.xml | ok | 32 measures | 32 played | 4 lines | 1 verses | 8 decisions | matches legacy
+143. Gustaf Fröding jordafärd.musicxml.xml | ok | 39 measures | 39 played | 4 lines | 1 verses | 7 decisions | matches legacy
+144. I mörkret.musicxml.xml | ok | 25 measures | 25 played | 4 lines | 1 verses | 9 decisions | matches legacy
+145. Kyrie Eleison.musicxml.xml | ok | 56 measures | 56 played | 4 lines | 1 verses | 7 decisions | matches legacy
+146. Inte ens.musicxml.xml | ok | 17 measures | 17 played | 4 lines | 1 verses | 8 decisions | matches legacy
+147. Minnets tempel.musicxml.xml | ok | 24 measures | 24 played | 4 lines | 1 verses | 6 decisions | matches legacy
+148. Svanvits sång.musicxml.xml | ok | 7 measures | 14 played | 4 lines | 2 verses | 9 decisions | matches legacy
+149. Gravens frid.musicxml.xml | ok | 17 measures | 34 played | 4 lines | 2 verses | 9 decisions | matches legacy
+15. Studentsången.musicxml.xml | ok | 22 measures | 44 played | 4 lines | 2 verses | 11 decisions | matches legacy
+150. Kom, stilla död.musicxml.xml | ok | 21 measures | 42 played | 4 lines | 2 verses | 10 decisions | matches legacy
+16. Kung Oscars valspråk.musicxml.xml | ok | 15 measures | 30 played | 4 lines | 2 verses | 10 decisions | matches legacy
+17. Carl XII s marsch vid Narva.musicxml.xml | ok | 16 measures | 32 played | 4 lines | 1 verses | 7 decisions | matches legacy
+18. Kung Carl.musicxml.xml | ok | 25 measures | 75 played | 4 lines | 3 verses | 13 decisions | matches legacy
+19. Island.musicxml.xml | ok | 16 measures | 28 played | 4 lines | 1 verses | 8 decisions | matches legacy
+2. Der er et yndigt land.musicxml.xml | ok | 20 measures | 87 played | 4 lines | 6 verses | 12 decisions | matches legacy
+20. Gryning vid havet.musicxml.xml | ok | 60 measures | 60 played | 7 lines | 1 verses | 10 decisions | matches legacy
+21. Friseglarens sång.musicxml.xml | ok | 44 measures | 44 played | 4 lines | 1 verses | 8 decisions | matches legacy
+22. Havsalt.musicxml.xml | ok | 34 measures | 34 played | 5 lines | 1 verses | 10 decisions | matches legacy
+23. Olav Trygvason.musicxml.xml | ok | 62 measures | 62 played | 4 lines | 1 verses | 8 decisions | matches legacy
+24. Hymn till Västergötland.musicxml.xml | ok | 17 measures | 51 played | 4 lines | 3 verses | 10 decisions | matches legacy
+25. Folkmarsch från Orsa i Dalarne.musicxml.xml | ok | 16 measures | 48 played | 4 lines | 4 verses | 9 decisions | matches legacy
+26. Dalvisa.musicxml.xml | ok | 57 measures | 57 played | 4 lines | 1 verses | 9 decisions | matches legacy
+27. Värmlandsvisan (Josephson).musicxml.xml | ok | 29 measures | 87 played | 4 lines | 3 verses | 12 decisions | matches legacy
+28. Norrland.musicxml.xml | ok | 68 measures | 68 played | 4 lines | 1 verses | 8 decisions | matches legacy
+29. Heyr himna smiður.musicxml.xml | ok | 8 measures | 24 played | 4 lines | 3 verses | 10 decisions | matches legacy
+3. Ja, vi elsker dette landet.musicxml.xml | ok | 20 measures | 60 played | 4 lines | 3 verses | 11 decisions | matches legacy
+30. Björneborgarnes marsch.musicxml.xml | ok | 24 measures | 80 played | 4 lines | 4 verses | 13 decisions | matches legacy
+31. Finska rytteriets march.musicxml.xml | ok | 33 measures | 81 played | 4 lines | 2 verses | 9 decisions | differs: played bars 81 vs legacy 63
+32. Terve Suomeni maa.musicxml.xml | ok | 23 measures | 69 played | 4 lines | 3 verses | 11 decisions | matches legacy
+33. Finlandia hymni.musicxml.xml | ok | 25 measures | 50 played | 4 lines | 2 verses | 9 decisions | matches legacy
+34. Jylland.musicxml.xml | ok | 14 measures | 42 played | 4 lines | 3 verses | 11 decisions | matches legacy
+35. Kung Liljekonvalje.musicxml.xml | ok | 39 measures | 39 played | 5 lines | 1 verses | 10 decisions | matches legacy
+36. Uti vår hage.musicxml.xml | ok | 44 measures | 62 played | 4 lines | 1 verses | 10 decisions | matches legacy
+37. Öfver dina händer lutad.musicxml.xml | ok | 29 measures | 29 played | 4 lines | 1 verses | 7 decisions | matches legacy
+38. Morgensang.musicxml.xml | ok | 55 measures | 55 played | 4 lines | 1 verses | 6 decisions | matches legacy
+39. Vandringssång.musicxml.xml | ok | 27 measures | 50 played | 4 lines | 2 verses | 10 decisions | matches legacy
+4. Ó, Guð vors lands.musicxml.xml | ok | 23 measures | 23 played | 4 lines | 1 verses | 8 decisions | matches legacy
+40. Vackra sky.musicxml.xml | ok | 36 measures | 52 played | 4 lines | 1 verses | 9 decisions | matches legacy
+41. Sommarpsalm.musicxml.xml | ok | 29 measures | 87 played | 4 lines | 3 verses | 12 decisions | matches legacy
+42. Den vilde Rosenbusk.musicxml.xml | ok | 21 measures | 42 played | 4 lines | 2 verses | 10 decisions | matches legacy
+43. Enbusken.musicxml.xml | ok | 19 measures | 19 played | 4 lines | 1 verses | 6 decisions | matches legacy
+44. Stemning.musicxml.xml | ok | 32 measures | 32 played | 4 lines | 1 verses | 8 decisions | matches legacy
+45. Berceuse.musicxml.xml | ok | 32 measures | 32 played | 4 lines | 1 verses | 7 decisions | matches legacy
+46. I furuskogen.musicxml.xml | ok | 26 measures | 26 played | 4 lines | 1 verses | 7 decisions | matches legacy
+47. En sommarafton.musicxml.xml | ok | 16 measures | 32 played | 4 lines | 1 verses | 7 decisions | matches legacy
+48. Aftonen.musicxml.xml | ok | 47 measures | 47 played | 7 lines | 1 verses | 12 decisions | matches legacy
+49. Kväll i inlandet.musicxml.xml | ok | 22 measures | 22 played | 4 lines | 1 verses | 7 decisions | matches legacy
+5. Vårt land.musicxml.xml | ok | 14 measures | 46 played | 4 lines | 4 verses | 10 decisions | matches legacy
+50. Jagtsång.musicxml.xml | ok | 39 measures | 96 played | 4 lines | 2 verses | 11 decisions | differs: played bars 96 vs legacy 74
+51. Nattmusik.musicxml.xml | ok | 24 measures | 24 played | 4 lines | 1 verses | 8 decisions | matches legacy
+52. Nocturne.musicxml.xml | ok | 36 measures | 68 played | 4 lines | 2 verses | 11 decisions | matches legacy
+53. Kväll och Frid.musicxml.xml | ok | 18 measures | 18 played | 4 lines | 1 verses | 7 decisions | matches legacy
+54. Vindarna sucka.musicxml.xml | ok | 8 measures | 24 played | 4 lines | 3 verses | 14 decisions | matches legacy
+55. Vårvindar friska.musicxml.xml | ok | 16 measures | 48 played | 4 lines | 2 verses | 11 decisions | matches legacy
+56. Regnvisan.musicxml.xml | ok | 51 measures | 51 played | 4 lines | 1 verses | 8 decisions | matches legacy
+57. Fridolins dårskap.musicxml.xml | ok | 34 measures | 51 played | 4 lines | 2 verses | 12 decisions | matches legacy
+58. Skänklåt.musicxml.xml | ok | 16 measures | 28 played | 4 lines | 2 verses | 7 decisions | matches legacy
+59. Helan.musicxml.xml | ok | 10 measures | 10 played | 4 lines | 1 verses | 8 decisions | matches legacy
+6. Svenska kungshymnen.musicxml.xml | ok | 16 measures | 32 played | 4 lines | 1 verses | 8 decisions | matches legacy
+60. Halvan.musicxml.xml | ok | 20 measures | 36 played | 4 lines | 2 verses | 10 decisions | matches legacy
+61. Tersen.musicxml.xml | ok | 17 measures | 17 played | 4 lines | 1 verses | 8 decisions | matches legacy
+62. Norges beste.musicxml.xml | ok | 20 measures | 20 played | 4 lines | 1 verses | 8 decisions | matches legacy
+63. Ren som en jomfru.musicxml.xml | ok | 11 measures | 11 played | 4 lines | 1 verses | 7 decisions | matches legacy
+64. Koskenkorva.musicxml.xml | ok | 17 measures | 24 played | 4 lines | 2 verses | 10 decisions | matches legacy
+65. Metsämiehen juomalaulu.musicxml.xml | ok | 23 measures | 46 played | 4 lines | 1 verses | 10 decisions | matches legacy
+66. Champagnerlied.musicxml.xml | ok | 19 measures | 19 played | 4 lines | 1 verses | 7 decisions | matches legacy
+67. Warnung vor dem Wasser.musicxml.xml | ok | 29 measures | 29 played | 4 lines | 1 verses | 9 decisions | matches legacy
+68. Das Königslied.musicxml.xml | ok | 17 measures | 34 played | 4 lines | 1 verses | 9 decisions | matches legacy
+69. Dryckesvisa.musicxml.xml | ok | 20 measures | 24 played | 4 lines | 1 verses | 7 decisions | matches legacy
+7. Sverige.musicxml.xml | ok | 25 measures | 25 played | 4 lines | 1 verses | 8 decisions | matches legacy
+70. Min stamfar hade en stor pokal.musicxml.xml | ok | 24 measures | 24 played | 4 lines | 1 verses | 7 decisions | matches legacy
+71. Mraval žamier.musicxml.xml | ok | 17 measures | 17 played | 3 lines | 1 verses | 8 decisions | matches legacy
+72. Hej, dunkom.musicxml.xml | ok | 37 measures | 37 played | 4 lines | 1 verses | 8 decisions | matches legacy
+73. Nordisk punschsång.musicxml.xml | ok | 18 measures | 27 played | 4 lines | 1 verses | 9 decisions | matches legacy
+74. I bröllopsgården.musicxml.xml | ok | 116 measures | 116 played | 4 lines | 1 verses | 9 decisions | matches legacy
+75. Svärdsång.musicxml.xml | ok | 9 measures | 27 played | 4 lines | 3 verses | 10 decisions | matches legacy
+76. Sangerhilsen.musicxml.xml | ok | 16 measures | 48 played | 4 lines | 3 verses | 12 decisions | matches legacy
+77. Sångarfanan.musicxml.xml | ok | 34 measures | 52 played | 4 lines | 1 verses | 9 decisions | differs: played bars 52 vs legacy 34
+78. Ångbåtssång.musicxml.xml | ok | 35 measures | 59 played | 4 lines | 1 verses | 8 decisions | differs: played bars 59 vs legacy 35
+79. Ack, om jag vore kejsare!.musicxml.xml | ok | 35 measures | 35 played | 4 lines | 1 verses | 8 decisions | matches legacy
+8. Morgon.musicxml.xml | ok | 32 measures | 32 played | 4 lines | 1 verses | 10 decisions | matches legacy
+80. På fjället i regn.musicxml.xml | ok | 126 measures | 126 played | 4 lines | 1 verses | 7 decisions | matches legacy
+81. Sveriges flaggstång.musicxml.xml | ok | 50 measures | 53 played | 5 lines | 2 verses | 10 decisions | matches legacy
+83. Ühte laulu tahaks laulda.musicxml.xml | ok | 36 measures | 40 played | 4 lines | 1 verses | 6 decisions | matches legacy
+84. Klunkom Welam Welamsson.musicxml.xml | ok | 53 measures | 53 played | 4 lines | 1 verses | 9 decisions | matches legacy
+85. Rövarsången alt..musicxml.xml | ok | 25 measures | 25 played | 4 lines | 0 verses | 5 decisions | matches legacy
+86. Domaredansen.musicxml.xml | ok | 69 measures | 69 played | 4 lines | 1 verses | 7 decisions | matches legacy
+87. Kulldansen.musicxml.xml | ok | 37 measures | 37 played | 4 lines | 1 verses | 9 decisions | matches legacy
+88. Vi ska_ ställa till en roliger dans (Alfvén).musicxml.xml | ok | 15 measures | 40 played | 4 lines | 2 verses | 9 decisions | matches legacy
+89. Och jungfrun hon går i ringen.musicxml.xml | ok | 73 measures | 73 played | 5 lines | 1 verses | 9 decisions | matches legacy
+9. Sång till Sverige.musicxml.xml | ok | 19 measures | 38 played | 4 lines | 2 verses | 11 decisions | matches legacy
+90. Är jag född.musicxml.xml | ok | 25 measures | 25 played | 4 lines | 1 verses | 8 decisions | matches legacy
+91. Käraste bröder.musicxml.xml | ok | 73 measures | 80 played | 4 lines | 1 verses | 8 decisions | matches legacy
+92. Aldrig en Iris.musicxml.xml | ok | 26 measures | 26 played | 4 lines | 1 verses | 11 decisions | matches legacy
+93. Glimmande nymph.musicxml.xml | ok | 40 measures | 80 played | 4 lines | 2 verses | 9 decisions | matches legacy
+94. Hvila vid denna källa.musicxml.xml | ok | 30 measures | 60 played | 4 lines | 2 verses | 11 decisions | matches legacy
+95. Ur vägen, ur vägen.musicxml.xml | ok | 17 measures | 100 played | 4 lines | 4 verses | 12 decisions | matches legacy
+96. Joachim uti Babylon.musicxml.xml | ok | 16 measures | 32 played | 4 lines | 2 verses | 11 decisions | matches legacy
+97. Morgonsång vid sjön.musicxml.xml | ok | 28 measures | 56 played | 4 lines | 2 verses | 11 decisions | matches legacy
+98. Fäll dina ögon.musicxml.xml | ok | 56 measures | 112 played | 4 lines | 2 verses | 10 decisions | matches legacy
+99. Jul, jul, strålande jul.musicxml.xml | ok | 16 measures | 16 played | 4 lines | 1 verses | 8 decisions | matches legacy

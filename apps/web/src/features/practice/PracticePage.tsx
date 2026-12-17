@@ -1,12 +1,14 @@
 import { createContext, useContext, useEffect, useMemo, useState, useLayoutEffect } from "react";
 import { useNavigate, useSearch, Link } from "@tanstack/react-router";
-import { X } from "lucide-react";
+import { MessageSquare, X } from "lucide-react";
+import { Button } from "../../shared/ui/button";
+import { PracticeComments, useMarks } from "./PracticeComments";
 import { useQuery } from "@tanstack/react-query";
-import { voiceNames, type Song } from "@utantill/core/music";
+import type { Performance, PlayedNote } from "@utantill/core/score";
 import { writeSetting } from "../../app/storage";
 import { recordingNotice } from "../../shared/recordingNotice";
 import { preference, singer } from "../../app/auth";
-import { score } from "../../app/queries";
+import { performanceQuery } from "../../app/queries";
 import { Loading } from "../../shared/ui/Loading";
 import { Title } from "./Title";
 import { Feedback } from "./Feedback";
@@ -26,7 +28,7 @@ export const Version = createContext(0);
 export function PracticePage() {
   const { song, part, bar, mode: key } = useSearch({ strict: false });
   const mode = modeFor(key);
-  const { data, error } = useQuery({ ...score(song), enabled: !!song });
+  const { data, error } = useQuery({ ...performanceQuery(song ?? ""), enabled: !!song });
   if (!data && error)
     return (
       <main className="wrap catalog">
@@ -52,7 +54,7 @@ function Rehearsal({
   part,
   bar,
 }: {
-  initial: Song;
+  initial: Performance;
   mode: Mode;
   part?: string;
   bar?: number;
@@ -62,8 +64,12 @@ function Rehearsal({
   const [song] = useState(initial);
   const [selected, setSelected] = useState<number>();
   const [focus, setFocus] = useState(false);
+  const [commenting, setCommenting] = useState(false);
+  const [picked, pick] = useState<PlayedNote>();
+  const commentable = !!singer && mode === "score";
+  const { marks, open: openComments } = useMarks(song);
   const navigate = useNavigate();
-  const voices: readonly string[] = voiceNames(song);
+  const voices = song.voices ?? [];
   const index = Math.max(0, voices.indexOf(part ?? ""));
   const track = song.tracks[index];
   const lines = useMemo(() => phrases(track), [track]);
@@ -203,7 +209,13 @@ function Rehearsal({
       default:
         return (
           <>
-            <Score engine={practice} selectPart={selectPart} />
+            <Score
+              engine={practice}
+              selectPart={selectPart}
+              marks={commentable ? marks : undefined}
+              picked={picked && { key: picked.ref.voice + ":" + picked.ref.note, start: picked.start }}
+              onPick={commentable ? (_, note) => pick(note) : undefined}
+            />
             <Transport />
           </>
         );
@@ -211,7 +223,22 @@ function Rehearsal({
   }
   return (
     <main className={"wrap " + (focus ? "focus" : "")}>
-      {!focus && <Title selectPart={selectPart} mode={mode} />}
+      {!focus && (
+        <Title selectPart={selectPart} mode={mode}>
+          {commentable && (
+            <Button
+              variant="outline"
+              className="mixer"
+              aria-pressed={commenting}
+              aria-label="Comments"
+              onClick={() => setCommenting(!commenting)}
+            >
+              <MessageSquare size={17} />
+              <span>Comments{openComments ? " · " + openComments : ""}</span>
+            </Button>
+          )}
+        </Title>
+      )}
       <section className="player">
         <Feedback focus={focus} toggle={() => setFocus(!focus)} quiet={!timed} />
         {practice.armed && (
@@ -228,6 +255,23 @@ function Rehearsal({
           </div>
         )}
         {content()}
+        {commentable && picked && !commenting && (
+          <button className="commentChip" onClick={() => setCommenting(true)}>
+            <MessageSquare /> Comment on note
+          </button>
+        )}
+        {commentable && commenting && (
+          <PracticeComments
+            song={song}
+            part={index}
+            picked={picked}
+            pick={pick}
+            onClose={() => {
+              setCommenting(false);
+              pick(undefined);
+            }}
+          />
+        )}
       </section>
     </main>
   );

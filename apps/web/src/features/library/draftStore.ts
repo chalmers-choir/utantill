@@ -1,7 +1,13 @@
-import type { Song } from "@utantill/core/music";
+import type { AssetCheck } from "@utantill/core/music";
+import type { Decision, ImportOverrides } from "@utantill/core/api";
+import type { At, Score } from "@utantill/core/score";
 import { singer } from "../../app/auth";
 
-export type Draft = { song: Song; file?: File; part: number; beat: number };
+// The song an edit started from: a stored song, an import preview (id "") or a blank score.
+export type Base = { id: string; revision: number; score: Score; assets: AssetCheck[]; decisions?: Decision[] };
+export type Selection = At & { voice: string };
+// A written score being edited, with the original import file and overrides.
+export type Draft = { score: Score; base: Base; file?: File; overrides?: ImportOverrides; selection: Selection };
 type Summary = { id: string; title: string; updated: number; version: string; revision?: number };
 export type Recovery = Draft & { summary: Summary };
 
@@ -9,8 +15,10 @@ export type Recovery = Draft & { summary: Summary };
 async function openDrafts() {
   if (!singer) throw Error("Sign in to access drafts.");
   return new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open("utantill-drafts-" + singer, 1);
+    // Version 2 stores written scores. Older expanded drafts are discarded.
+    const request = indexedDB.open("utantill-drafts-" + singer, 2);
     request.onupgradeneeded = () => {
+      for (const name of Array.from(request.result.objectStoreNames)) request.result.deleteObjectStore(name);
       request.result.createObjectStore("directory");
       request.result.createObjectStore("scores");
     };
@@ -69,10 +77,10 @@ export function changeDraft(id: string, version?: string, draft?: Draft) {
       }
       const summary: Summary = {
         id,
-        title: draft.song.title.trim() || "Untitled",
+        title: draft.score.title.trim() || "Untitled",
         updated: Date.now(),
         version: crypto.randomUUID(),
-        revision: draft.song.id ? draft.song.revision : undefined,
+        revision: draft.base.id ? draft.base.revision : undefined,
       };
       directory.put(summary, id);
       scores.put({ ...draft, summary }, id);

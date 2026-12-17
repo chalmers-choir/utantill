@@ -1,9 +1,9 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import {since,scoringReport} from "../apps/api/src/features/practice/scoring"
-import {Practice} from "../apps/web/src/features/practice/engine"
+import {Practice,demoSong as demo} from "../apps/web/src/features/practice/engine"
 import {findMixes,playMix} from "../apps/web/src/features/scoring/mixes"
-import {demo,men} from "@utantill/core/music"
+import {men} from "@utantill/core/music"
 import {averageRoll,suggestions,totals} from "../apps/web/src/features/scoring/pitchSummary"
 import {accuracy,bias,deviation,type Take} from "@utantill/core/take"
 

@@ -1,28 +1,31 @@
 import { useState } from "react";
-import { barAt, type Song } from "@utantill/core/music";
-import { tempoLabel, type TempoChange } from "@utantill/core/tempo";
+import { absolute, quarters, setTempo, ticks, writtenStarts, type At, type Score, type TempoMark } from "@utantill/core/score";
 import { X } from "lucide-react";
 
+// Marks are written positions: a mark inside a repeat applies on every pass.
 export function TempoEditor({
-  song,
-  beat,
-  apply,
+  score,
+  at,
+  edit,
   select,
 }: {
-  song: Song;
-  beat: number;
-  apply: (marks: TempoChange[]) => void;
-  select: (beat: number) => void;
+  score: Score;
+  at: At;
+  edit: (change: (score: Score) => Score) => void;
+  select: (at: At) => void;
 }) {
-  const marks = song.tempos ?? [];
-  const current = marks.find((m) => m.start === beat);
-  const previous = marks.filter((m) => m.start < beat).at(-1);
-  const base = previous?.bpm ?? song.bpm;
-  const limit = marks.find((m) => m.start > beat)?.start ?? song.boundaries.at(-1)!;
-  const remaining = limit - beat;
-  const [length, setLength] = useState(current ? current.end - beat : Math.min(4, remaining));
+  const starts = writtenStarts(score);
+  const tick = (m: TempoMark | At) => absolute(score, m, starts);
+  const here = tick(at);
+  const marks = score.tempos;
+  const current = marks.find((m) => tick(m) === here);
+  const previous = marks.filter((m) => tick(m) < here).at(-1);
+  const base = previous?.bpm ?? score.bpm;
+  const limit = marks.find((m) => tick(m) > here);
+  const remaining = quarters((limit ? tick(limit) : starts.at(-1)!) - here);
+  const [length, setLength] = useState(current ? quarters(current.ramp ?? 0) : Math.min(4, remaining));
   const [target, setTarget] = useState(current?.bpm ?? (base === 40 ? 52 : Math.max(40, base - 12)));
-  const conflict = previous && previous.end > beat;
+  const conflict = previous && tick(previous) + (previous.ramp ?? 0) > here;
   const valid =
     Number.isInteger(target) &&
     target >= 40 &&
@@ -30,6 +33,11 @@ export function TempoEditor({
     length >= 0 &&
     length <= remaining + 1e-7 &&
     (!length || target !== base);
+  const label = (m: TempoMark, i: number) => {
+    const before = marks[i - 1]?.bpm ?? score.bpm;
+    if (!m.ramp) return m.bpm === score.bpm && before !== m.bpm ? "a tempo" : "♩ = " + m.bpm;
+    return (m.bpm < before ? "rit." : "accel.") + " → " + m.bpm;
+  };
   return (
     <section>
       <h2>
@@ -38,7 +46,7 @@ export function TempoEditor({
       {conflict ? (
         <p>
           Inside a ramp.{" "}
-          <button className="accent" onClick={() => select(previous.start)}>
+          <button className="accent" onClick={() => select(previous)}>
             Edit its start
           </button>
         </p>
@@ -71,7 +79,7 @@ export function TempoEditor({
             <button
               onClick={() => {
                 setLength(0);
-                setTarget(song.bpm);
+                setTarget(score.bpm);
               }}
             >
               a tempo
@@ -80,13 +88,7 @@ export function TempoEditor({
           <div className="toolLine">
             <label>
               Target BPM
-              <input
-                type="number"
-                min={40}
-                max={160}
-                value={target || ""}
-                onChange={(e) => setTarget(+e.target.value)}
-              />
+              <input type="number" min={40} max={160} value={target || ""} onChange={(e) => setTarget(+e.target.value)} />
             </label>
             <label>
               Quarter beats
@@ -99,36 +101,23 @@ export function TempoEditor({
                 onChange={(e) => setLength(+e.target.value)}
               />
             </label>
-            <button
-              disabled={!valid}
-              onClick={() =>
-                apply(
-                  [
-                    ...marks.filter((m) => m !== current),
-                    { start: beat, end: Math.min(limit, beat + length), bpm: target },
-                  ].sort((a, b) => a.start - b.start),
-                )
-              }
-            >
+            <button disabled={!valid} onClick={() => edit((s) => setTempo(s, at, { bpm: target, ramp: ticks(length) }))}>
               {current ? "Update" : "Add"}
             </button>
           </div>
           {!valid && (
-            <p>
-              Choose 40–160 BPM and fit the change before the next mark or the end. A ramp needs a different
-              target.
-            </p>
+            <p>Choose 40–160 BPM and fit the change before the next mark or the end. A ramp needs a different target.</p>
           )}
         </>
       )}
       <div className="marks">
         {marks.map((m, i) => (
-          <div className="row" key={m.start}>
-            <button onClick={() => select(m.start)}>
-              Bar {barAt(song, m.start) + 1} · {tempoLabel(song, i)}{" "}
-              {m.end > m.start && " · " + +(m.end - m.start).toFixed(3) + " beats"}
+          <div className="row" key={m.m + "-" + m.offset}>
+            <button onClick={() => select(m)}>
+              Bar {score.measures[m.m].label} · {label(m, i)}
+              {m.ramp ? " · " + +quarters(m.ramp).toFixed(3) + " beats" : ""}
             </button>
-            <button aria-label="Remove tempo change" onClick={() => apply(marks.filter((t) => t !== m))}>
+            <button aria-label="Remove tempo change" onClick={() => edit((s) => setTempo(s, m))}>
               <X />
             </button>
           </div>

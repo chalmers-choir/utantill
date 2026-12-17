@@ -1,7 +1,5 @@
 # Utantill
 
-For work on notation, playback or recording, see the [score editor and practice handoff](HANDOFF.md).
-
 ## Development
 
 Install Bun 1.4.5 and Docker with Compose. From the repository root run
@@ -21,14 +19,16 @@ Use **Dev login** to choose Local Alice or Local Bob. Alice simulates an editor.
 
 ### Repository layout
 
-- `apps/web/src/app` owns the React shell. The router in `main.tsx` loads screens from `features/practice`, `features/library` and `features/scoring`. Reusable audio and UI utilities live in `shared`.
-- `apps/api/src/features` contains the library and practice routes, persistence and business logic. `app.ts` wires them together. Local, container and Vercel entry points share that app.
-- `packages/core` contains music, tuning, pitch filtering, take analysis and report schemas used by both apps. It has no dependency on either app.
+- `packages/core/src/score` holds the score model. A `Score` is stored as written: measures with printed labels, time and key changes, repeats, voltas, segno, coda, fine and D.C./D.S. jumps; parts with stable ids, each with a main voice and optional divisi voices; notes with integer tick positions (10080 per quarter note), spelled pitches and syllables per verse. `unroll(score, meta)` computes the played `Performance` that playback, practice and scoring read. `validate.ts` checks a score, `edit.ts` holds the editor's pure operations, `mei.ts` writes MEI for the sheet view and `legacy.ts` converts the old expanded format.
+- `packages/core` also contains tuning, pitch filtering, take analysis, the text dump and changesets (`notation.ts`, `changeset.ts`) and the API contract (`api.ts`). It has no dependency on either app.
+- `apps/api/src/features/library/import` is the staged importer: `parse.ts` reads MusicXML faithfully, `interpret.ts` applies named rules that each record a decision an editor can override, and `checks.ts` compares optional MIDI, audio and PDF files with the unrolled score.
+- `apps/api/src/db/schema.ts` is the single Drizzle schema. Migrations live in `apps/api/drizzle`. `apps/api/src/blob` stores archived sources in Vercel Blob or on the filesystem behind one interface.
+- `apps/web/src/features` has practice, library (editor and import), scoring, comments, setlists, sheet (Verovio) and help screens. `apps/cli` prints and corrects scores.
 - `tests` covers behavior across workspaces. PostgreSQL integration checks live in `apps/api/test`.
 
-### Previous local databases
+### Local database
 
-The old PGlite directory `.data` stays on disk. For a one-time import, stop the old server, back up that directory and run `sh scripts/import-legacy.sh` from the root with Node 22 installed. This reads a temporary copy, installs the legacy reader in that temporary directory, and imports songs and sessions into fresh development PostgreSQL. It refuses to replace imported songs, edited demo data or existing sessions. Imported anonymous histories remain unassigned.
+`bun run dev` applies migrations on startup. The schema was squashed into one initial migration on 2026-12-18, so a local database created earlier must be emptied first (drop the `public` schema, or remove the dev volume with `bun run db:down` and `docker volume rm utantill-dev_postgres`). Load the reviewed corpus with the batch import below.
 
 ## Deployment
 
@@ -50,7 +50,7 @@ Copy `.env.example` to `.env`. Use `openssl rand -hex 32` for POSTGRES_PASSWORD.
 
 ### Vercel
 
-Import the repository root as a single project. The root vercel.json builds both apps with Bun, serves Vite assets and routes API requests to the Node function in api/index.mjs. Set DATABASE_URL to a pooled PostgreSQL connection and configure CSK Hub as above. Use separate databases and clients for preview and production. Before the first deployment and on schema changes, run `bun run db:migrate` with DATABASE_URL set to the target database. This idempotent command creates the tables and indexes and seeds the example in an empty library. The function does not run migrations.
+Import the repository root as a single project. The root vercel.json builds both apps with Bun, serves Vite assets and routes API requests to the Node function in api/index.mjs. Set DATABASE_URL to a pooled PostgreSQL connection and configure CSK Hub as above. Use separate databases and clients for preview and production. Connect a private Vercel Blob store to the project so `BLOB_READ_WRITE_TOKEN` is set; archived sources are stored there. Before the first deployment and on schema changes, run `bun run db:migrate` with DATABASE_URL set to the target database (use the unpooled URL). It applies the Drizzle migrations and seeds the example in an empty library. The function does not run migrations. To move off Vercel, set `UTANTILL_BLOB_DIR` instead of the token and copy the blobs across; the keys are `sources/<sha256>.zip`.
 
 Check /api/health and /api/songs after deploying. [Vercel function limits](https://vercel.com/docs/functions/limitations) apply to uploads and downloads. The default 4.5 MB request limit includes multipart overhead. Use Compose for larger archives.
 
@@ -71,48 +71,67 @@ The demo uses a custom SATB setting of Beethoven’s Ode to Joy with the first v
 
 ## Library and import
 
-Choose **Library → Add song**. Start a blank SATB or TTBB score, or open partwise MusicXML (.musicxml, .xml or .mxl) directly or inside a ZIP. Choose **Edit draft** to correct the preview. After your first edit, wait for **Draft saved on this device** before leaving. Choose **Library → Drafts on this device → Resume** to recover an unpublished score or edits to an existing one. Recovery keeps the original import file, the selected voice and beat at the last edit, and the starting revision. The library changes only when you choose **Add to library** or **Save changes**.
+Choose **Library → Add song**. Start a blank SATB or TTBB score, or open partwise MusicXML (.musicxml, .xml or .mxl) directly or inside a ZIP with optional MIDI, audio and PDF files. **Library → Preparing scores for import** (`/help/import`) explains how to prepare files in MuseScore or Sibelius so they import cleanly. `bun run cli lint song.mxl` runs the same checks locally, and `scripts/convert-mscz.sh` converts a folder of MuseScore files with the MuseScore command line.
 
-Drafts are stored in IndexedDB per editor. Use separate browser profiles on shared devices. Clearing browser data removes drafts. Storage failure shows a warning. Keep the tab open and save directly. If someone else saved first, **Open latest in new tab** lets you compare and manually reapply your changes. Delete the old draft after verifying the new score.
+The preview lists every decision the importer made, warnings first: which lyric lines are verses, which split lines are divisi chords or divisi voices, which parts are accompaniment, the TTBB layout, tenor octaves and repeat jumps. Change a decision and the preview is rebuilt. Choose **Edit draft** to correct the score before saving or **Add to library** to save it. Drafts are kept in IndexedDB per editor until you save; see **Library → Drafts on this device**.
 
-The stored JSONB score is authoritative for editing, rehearsal and new takes. Uploaded sources are archived for download. Import checks describe those original files. JSON updates and recording uploads have a 16 MiB application limit. Hosting limits can be lower. Import limits are 64 MB compressed, 128 MB unpacked, 12 MB of XML and 30,000 note events.
+The importer reads repeats with play counts, volta endings, segno, coda, To coda, Fine, D.C. and D.S. After a jump, repeats are not taken again and a volta group plays its last ending, or the one holding the Fine or To coda. Verse n is sung the nth time a measure is heard. Stacked verses printed without repeat marks play the whole song once per verse. Accompaniment is played on its own mixer channel and is never scored. Scores support 1–16 vocal lines. Import limits are 64 MB compressed, 128 MB unpacked, 12 MB of XML and 30,000 notes.
 
-Scores support 1–16 named vocal lines. Named SATB parts are reordered. Two-staff tenor and bass arrangements use TTBB. Check voice names and clefs on other arrangements. The importer expands simple repeats and first and second endings. Numbered lyric lines become verses when they stand under the first verse and span at least half as many measures. Verse n is sung on the nth pass through its bars, whichever voice the source attached it to, and a printed verse number such as "2." is dropped. A song with stacked verses and no repeat marks is played through once per verse. Other lyric lines, such as Sibelius chorus or above-staff text, extend the first verse. Bar numbers refer to the expanded timeline, including a pickup. The editor and the CLI also show the printed bar and verse. Meter changes and double accidentals are supported. Short overlapping divisi may be stored as chord tones or independent backing rhythms. Use **Extract divisi** to give a split its own editable line, mixer control and scoring target. Repeat for additional splits. Within an unsplit part, scoring accepts the nearest sounding pitch.
+Optional MIDI files are compared with the unrolled score. At least 95% of notes must agree in pitch, start (within 0.08 quarter notes) and duration (within 25% or 0.1 quarter notes). Explicit tempo events must agree within 1 BPM. Audio duration is compared with score length with a tolerance of 2% or one second. PDF metadata provides a title check. Remove or fix mismatches before import. Sources are archived unchanged and signed-in singers can download them.
 
-Optional MIDI files are compared with the combined score or individual lines. At least 95% of notes must agree in pitch, start (within 0.08 quarter notes) and duration (within 25% or 0.1 quarter notes). Explicit tempo events must agree within 1 BPM. Audio duration is compared with score length with a tolerance of 2% or one second. PDF metadata provides a title check. Partial and unknown matches require acknowledgement. Remove or fix mismatches before import. Optional assets are archived for reference. Practice playback always uses the synthesized score.
+Each song has a visibility: public (guests), members (signed in) or editors. Editors change it in the library.
 
 ### Editing
 
-Scroll the staves horizontally or drag the overview above them. Toggle individual voices to stack them, or use **All voices** to switch between the selected part and the whole choir. Click a note or rest in any visible voice. Left and right move through the line. A–G sets a pitch in the key near the current register. On a rest, choose a duration and type pitches to enter successive notes. Up and down shift by semitones. Hold Shift for octaves. **Split** divides a note into two equal attacks. **Rest** removes the selected attack without shifting the following notes. Start and length use quarter-note units. Start 1 is the first beat of the bar. A sustained note crossing a barline appears tied. Note offsets range from −100 to +100 cents. Presets assume an equally tempered chord root.
+The editor shows each written measure once, with repeat barlines, voltas, jump marks and printed bar numbers. Select a note or rest in any visible voice. Left and right move through the line. A–G sets a pitch in the key near the current register. On a rest, choose a duration and type pitches to enter notes. Up and down shift by semitones; hold Shift for octaves. **Split** divides a note, **Rest** or Backspace removes it. A note longer than the rest of its measure is tied into the next. Note offsets range from −100 to +100 cents.
 
-Open **Song details** to edit the title, composer, opening key or base tempo. To change key later, select a note or rest in that bar and choose **Key from bar**. This changes the notation and keyboard entry for all voices until the next key change. Existing pitches stay the same. Choose **Continue in** to remove the change.
+Press L to edit lyrics. Choose the verse to edit; all verses are shown under the staff. Space advances, Shift+Space moves back, and a hyphen joins syllables. Paste text such as `Hal-le-lu-jah _` for five attacks. Earlier and Later shift the verse from the selected note on. Fill blanks copies syllables from another voice at equal onsets.
 
-In a repeated bar, the status line shows the printed bar and verse. **Link repeats** copies note edits to every pass through the same printed bar, and each verse keeps its own syllables. Turn it off to change one pass only.
+The measure panel sets the printed label, meter, key, repeat start and end, endings, segno, coda, To coda, Fine, D.C./D.S., and which verse each pass sings. **Voices** adds, duplicates, renames and removes lines, sets clefs and roles, and extracts a divisi chord tone into its own voice. Tempo marks and rit./accel. ramps attach to written bars. **Song details** edits title, composer, lyricist, arranger, base tempo, opening key and how many times the song is sung through.
 
-Press L to edit a lyric under its note. Left and right select the previous or next syllable for editing. Enter or Escape leaves inline editing. Space advances, Shift+Space moves back, and a hyphen joins syllables. Paste text such as `Hal-le-lu-jah _` for five attacks. Earlier and Later shift the text from the selected note through the rest of the line. Fill blanks takes only matching onsets from the chosen source voice.
+Audition the selection or play from it. Cmd/Ctrl+Z undoes, Shift+Cmd/Ctrl+Z redoes and Cmd/Ctrl+S saves. A save made from an older revision is refused; **Open latest in new tab** lets you reapply your changes. Older takes keep their own timing and pitch targets.
 
-Numeric tempo changes are imported. For written directions, select the start, choose **rit.** or **accel.**, enter the target BPM and length in quarter notes, then choose **Add**. A ramp holds its target until the next mark. Use **a tempo** to set an immediate return to the base tempo. The range is 40–160 BPM. Adjusting rehearsal speed scales the complete tempo map.
+### Comments
 
-Audition the selected note or chord, or play from the selection with Solo on or off. Use Cmd/Ctrl+Z to undo, Shift+Cmd/Ctrl+Z to redo, and Cmd/Ctrl+S to save. Concurrent saves check the revision. Older takes retain their own timing and pitch targets. The editor uses simplified engraving. Check complex tuplets, grace notes and articulation against the original.
+Signed-in singers can comment on a whole song, a bar for every voice or one voice, or a single note. Open **Comments** in Open score or in the editor. Dots mark bars and notes with open comments. Authors edit their comments; authors and editors resolve or delete them. Comments refer to written measures and notes, so they appear on every pass through a repeat.
+
+### Setlists
+
+**Setlists** collects songs for a concert or rehearsal with a date, notes and a note per song. Editors create and arrange them; signed-in singers open them and rehearse from them.
+
+### Sheet music
+
+`/songs/<id>/sheet` engraves the written score with Verovio, page by page, and can highlight one voice. The engraver loads only on that page.
 
 ### Correcting scores against their source
 
-The [Utantill CLI](apps/cli/README.md) prints a stored score as text and turns a changeset of corrections into a plan with a reviewable diff. An agent can compare the dump with the source PDF, write the changeset and run `bun run cli plan`. The project skill `reconcile-score` describes that loop. To apply a plan, open the song in the editor, choose **Open plan**, select the plan JSON, check the listed bars and choose **Save changes**. Plans made from an older revision are refused.
+The [Utantill CLI](apps/cli/README.md) prints a stored score as written, by printed bar with one words line per verse, and turns a changeset of corrections into a plan with a reviewable diff. An agent can compare the dump with the source PDF, write the changeset and run `bun run cli plan`. The project skill `reconcile-score` describes that loop. To apply a plan, open the song in the editor, choose **Open plan**, check the listed bars and choose **Save changes**. Plans made from an older revision are refused.
 
 ### Batch import
 
-Set DATABASE_URL to the target PostgreSQL database. Supply a JSON object mapping each reviewed filename to its lowercase SHA-256 hex digest. Files outside the manifest are ignored. Run without `--apply` to validate and count pending songs.
+Set DATABASE_URL to the target PostgreSQL database and the blob settings for the target. Supply a JSON object mapping each reviewed filename to its lowercase SHA-256 hex digest. Files outside the manifest are ignored. Run without `--apply` to validate and count pending songs.
 
 ```sh
 bun apps/api/src/db/import-musicxml.ts /path/to/scores /path/to/manifest.json
-bun apps/api/src/db/import-musicxml.ts /path/to/scores /path/to/manifest.json --apply
+bun apps/api/src/db/import-musicxml.ts /path/to/scores /path/to/manifest.json --apply --visibility=public
 ```
 
-The script checks every file before writing and inserts the batch in one transaction. IDs use the source file hash, so reruns preserve edits. Changed file contents produce a new ID. Check for previous manual imports separately because the web UI assigns random IDs.
+The script checks every file before writing and inserts the batch in one transaction. IDs follow the source file hash, so reruns skip songs already present and preserve edits.
+
+`bun run corpus` imports every file in `UTANTILL_CORPUS` (default `~/Downloads/MusicXML`) and rewrites `tests/corpus-summary.txt`. Review that diff whenever the importer changes. Production was reset from this corpus on 2026-12-18; 137. Ave Maria was deferred.
 
 ## Data
 
-Hono serves an OpenAPI description at /api/openapi.json. Drizzle stores songs and practice sessions in PostgreSQL. The server checks ownership using the verified Hub issuer and subject. Old anonymous scores and audio remain stored separately and cannot be claimed by signing in.
+Hono serves an OpenAPI description at /api/openapi.json. PostgreSQL holds songs (the written score as JSONB, import decisions and a revision counter for conflict checks), source metadata, takes with binary pitch frames, comments and setlists. Source bundles live in the blob store. The server checks ownership using the verified Hub issuer and subject.
+
+## Working on the code
+
+Keep the staff and the selected musical position visible; a conductor should be able to fix one line, check it against the choir and continue entering lyrics without hunting through dialogs. Check phones for staff width, toolbar wrapping, the mixer and transport reach.
+
+- Never edit a `Performance`. Edit the written `Score` and unroll it again. Keep each voice sorted and monophonic per voice; chords hold aligned divisi. Validate with `scoreProblem`.
+- New importer heuristics belong in `interpret.ts` as a named decision with a stable key, and with options when an editor might disagree. Run `bun run corpus` and review `tests/corpus-summary.txt`.
+- `tempo.ts` is the one clock for synthesis, seeking, recording, review and mix alignment. `engine.ts` schedules on the Web Audio clock. Takes store their own snapshot of the notes they were sung against.
+- Run `bun test`, `bun run test:integration`, `bun run build` and `git diff --check`. Browser checks are manual: import a file and change a decision, edit a repeated bar and a second verse, save from two tabs, add comments, record and review a take.
 
 ## Recording and intonation
 

@@ -1,50 +1,80 @@
-import { blankScore } from "@utantill/core/edit";
-import { Checks } from "./Checks";
-import { useState } from "react";
+import { blankScore } from "@utantill/core/score";
+import type { ImportOverrides, ImportResult } from "@utantill/core/api";
+import { Checks, Decisions } from "./Checks";
+import { useRef, useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
 import { Editor } from "./EditSong";
-import { Download, FileArchive, Upload } from "lucide-react";
+import { Download, FileArchive, Pencil, Upload } from "lucide-react";
 import { Button } from "../../shared/ui/button";
-import { type Song } from "@utantill/core/music";
+import { rememberScore } from "../../app/queries";
 import { Back, SongInfo } from "./SongInfo";
-import { request } from "./client";
+import { importSong } from "./client";
+import type { Base } from "./draftStore";
 
 export function ImportSong() {
   const [file, pick] = useState<File>();
-  const [song, setSong] = useState<Song>();
+  const [result, setResult] = useState<ImportResult>();
+  const [overrides, setOverrides] = useState<ImportOverrides>({});
   const [error, fail] = useState("");
   const [busy, wait] = useState(false);
   const [ack, confirm] = useState(false);
   const [bars, setBars] = useState(16);
   const [meter, setMeter] = useState("4/4");
   const [voicing, setVoicing] = useState<"SATB" | "TTBB">("SATB");
-  const [editing, edit] = useState(false);
-  async function upload(f: File) {
-    if (busy) return;
+  const [editing, edit] = useState<Base>();
+  const navigate = useNavigate();
+  // Only the latest preview request may update the page.
+  const latest = useRef(0);
 
+  async function preview(f: File, next: ImportOverrides) {
+    const request = ++latest.current;
+    wait(true);
+    fail("");
+    try {
+      const data = await importSong(f, "preview", next);
+      if (request === latest.current) setResult(data);
+    } catch (err) {
+      if (request === latest.current) fail((err as Error).message);
+    } finally {
+      if (request === latest.current) wait(false);
+    }
+  }
+  function upload(f: File) {
+    if (busy) return;
     pick(f);
-    setSong(undefined);
+    setResult(undefined);
+    setOverrides({});
     confirm(false);
     fail("");
     if (!/\.(zip|musicxml|mxl|xml)$/i.test(f.name) || f.size > 64 * 1024 * 1024) {
       fail("Choose MusicXML, MXL or ZIP up to 64 MB.");
       return;
     }
-    const body = new FormData();
-    body.append("file", f);
-    body.append("mode", "preview");
+    void preview(f, {});
+  }
+  function override(key: string, value: string | undefined) {
+    const next = { ...overrides };
+    if (value === undefined) delete next[key];
+    else next[key] = value;
+    setOverrides(next);
+    if (file) void preview(file, next);
+  }
+  async function add() {
+    if (!file || busy) return;
     wait(true);
+    fail("");
     try {
-      const data = await request<Song>("/import", { method: "POST", body });
-      setSong(data);
+      const saved = await importSong(file, "save", overrides);
+      rememberScore(saved);
+      await navigate({ to: "/library/$id", params: { id: saved.id } });
     } catch (err) {
       fail((err as Error).message);
-    } finally {
       wait(false);
     }
   }
-  const blocked = song?.assets.some((a) => a.status === "mismatch");
-  const uncertain = song?.assets.some((a) => ["partial", "unchecked"].includes(a.status));
-  if (editing && song) return <Editor initial={song} file={file} />;
+  const blocked = result?.assets.some((a) => a.status === "mismatch");
+  const uncertain = result?.assets.some((a) => ["partial", "unchecked"].includes(a.status));
+  if (editing) return <Editor initial={editing} file={file} overrides={file ? overrides : undefined} />;
   return (
     <main className="wrap catalog importing">
       <Back />
@@ -84,8 +114,7 @@ export function ImportSong() {
           onClick={() => {
             const [beats, unit] = meter.split("/").map(Number);
             pick(undefined);
-            setSong(blankScore(bars, [beats, unit], voicing));
-            edit(true);
+            edit({ id: "", revision: 0, assets: [], score: blankScore(bars, { beats, unit: unit as 4 }, voicing) });
           }}
         >
           Start writing
@@ -98,7 +127,7 @@ export function ImportSong() {
           onDrop={(ev) => {
             ev.preventDefault();
             const f = ev.dataTransfer.files[0];
-            if (f) void upload(f);
+            if (f) upload(f);
           }}
         >
           <input
@@ -108,7 +137,7 @@ export function ImportSong() {
             disabled={busy}
             onChange={(ev) => {
               const f = ev.target.files?.[0];
-              if (f) void upload(f);
+              if (f) upload(f);
               ev.target.value = "";
             }}
           />
@@ -121,10 +150,11 @@ export function ImportSong() {
             {error}
           </p>
         )}
-        {song && (
+        {result && (
           <>
-            <SongInfo song={song} />
-            <Checks song={song} />
+            <SongInfo score={result.score} />
+            <Decisions decisions={result.decisions} score={result.score} overrides={overrides} change={override} disabled={busy} />
+            <Checks assets={result.assets} />
             {blocked ? (
               <p className="problem">Replace or remove mismatched files and choose the ZIP again.</p>
             ) : (
@@ -135,19 +165,29 @@ export function ImportSong() {
                 </label>
               )
             )}
-            <Button disabled={busy || blocked || (!!uncertain && !ack)} onClick={() => edit(true)}>
-              <Upload />
-              Edit draft
-            </Button>
+            <div className="actions">
+              <Button
+                variant="outline"
+                disabled={busy || blocked || (!!uncertain && !ack)}
+                onClick={() => edit({ id: "", revision: 0, ...result })}
+              >
+                <Pencil />
+                Edit draft
+              </Button>
+              <Button disabled={busy || blocked || (!!uncertain && !ack)} onClick={add}>
+                <Upload />
+                Add to library
+              </Button>
+            </div>
           </>
         )}
       </section>
       <section className="instructions">
         <h2>Preparing your score</h2>
         <p>
-          Export one .musicxml, .xml or .mxl with 1–16 vocal lines. Numeric tempo marks, key and meter
-          changes and brief splits on the same staff are supported. Simple repeats and first and second
-          endings are expanded.
+          Export one .musicxml, .xml or .mxl with 1–16 vocal lines. Repeats, endings, D.C., D.S., coda and fine,
+          key and meter changes, numbered verses and divisi are kept as written. Check the decisions listed in the
+          preview and change any that read the score differently from what you sing.
         </p>
         <p>
           Everything else is optional. MIDI is checked against pitches and timing. Audio is checked for length

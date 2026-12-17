@@ -7,7 +7,7 @@ export function useDraft(draft: Draft, dirty: boolean, recovered?: Recovery) {
   const version = useRef(recovered?.summary.version);
   const queue = useRef(Promise.resolve());
   const [status, setStatus] = useState<"saving" | "saved" | "failed" | "idle">(recovered ? "saved" : "idle");
-  const lastSong = useRef(recovered?.song);
+  const lastScore = useRef(recovered?.score);
   const timer = useRef<number | undefined>(undefined);
 
   function update(value?: Draft) {
@@ -23,8 +23,8 @@ export function useDraft(draft: Draft, dirty: boolean, recovered?: Recovery) {
   }
 
   useEffect(() => {
-    if (dirty && draft.song === lastSong.current && recovered?.song === draft.song) return;
-    lastSong.current = draft.song;
+    if (dirty && draft.score === lastScore.current && recovered?.score === draft.score) return;
+    lastScore.current = draft.score;
     let active = true;
     const save = () => {
       update(dirty ? draft : undefined).then(
@@ -45,7 +45,7 @@ export function useDraft(draft: Draft, dirty: boolean, recovered?: Recovery) {
       window.clearTimeout(timer.current);
     };
     // Cursor movement alone should not rewrite an entire score.
-  }, [draft.song, dirty]);
+  }, [draft.score, dirty]);
 
   return { status, clear: () => update() };
 }

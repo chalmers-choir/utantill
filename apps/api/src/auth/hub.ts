@@ -63,6 +63,15 @@ export function canEditLibrary(info: Record<string, unknown>, bootstrapEmail?: s
   );
 }
 
+// The name shown on comments, from the profile claims.
+export function displayName(info: Record<string, unknown>) {
+  for (const claim of ["name", "preferred_username", "nickname", "given_name"]) {
+    const value = info[claim];
+    if (typeof value === "string" && value.trim()) return value.trim().slice(0, 100);
+  }
+  return "Singer";
+}
+
 export function createHubSignIn(settings: HubConfig) {
   const redirectUri = new URL(hubCallbackPath, settings.origin).href;
   let discovery: Promise<oidc.Configuration> | undefined;
@@ -97,7 +106,7 @@ export function createHubSignIn(settings: HubConfig) {
     };
     const authorization = oidc.buildAuthorizationUrl(config, {
       redirect_uri: redirectUri,
-      scope: settings.bootstrapEmail ? "openid email" : "openid",
+      scope: settings.bootstrapEmail ? "openid profile email" : "openid profile",
       code_challenge: await oidc.calculatePKCECodeChallenge(transaction.verifier),
       code_challenge_method: "S256",
       state: transaction.state,
@@ -119,10 +128,9 @@ export function createHubSignIn(settings: HubConfig) {
     if (!claims?.sub) throw new Error("Missing Hub subject");
     // Hub releases roles via UserInfo. Bind the response to the verified ID token.
     // The ID token establishes singer identity even if role lookup is unavailable.
-    const canEdit = await oidc.fetchUserInfo(config, tokens.access_token, claims.sub)
-      .then((info) => canEditLibrary(info, settings.bootstrapEmail))
-      .catch(() => false);
-    return { subject: claims.sub, canEdit };
+    const info = await oidc.fetchUserInfo(config, tokens.access_token, claims.sub).catch(() => undefined);
+    const canEdit = !!info && canEditLibrary(info, settings.bootstrapEmail);
+    return { subject: claims.sub, canEdit, name: displayName({ ...claims, ...info }) };
   }
 
   return {

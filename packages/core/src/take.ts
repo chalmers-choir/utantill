@@ -1,5 +1,6 @@
 import { tempoClock, type Timing } from "./tempo";
-import { barAt, noteIndex, notes, tuned, type Song, type VoiceNote } from "./music";
+import { barAt, noteIndex, notes, tuned, type VoiceNote } from "./music";
+import type { Performance } from "./score/unroll";
 // Stored frames are relative to the primary pitch. In memory, keep the
 // matched split offset so a corrected score still plots at the sung pitch.
 export type Frame = [time: number, cents: number, splitOffset?: number];
@@ -24,13 +25,17 @@ export function matchSplit(note: VoiceNote | undefined, frame: Frame): Frame {
   return offset ? [time, raw - offset, offset] : frame;
 }
 
-// Independently timed divisi are separate playback lines. Split only the
-// scoring snapshot at their boundaries, keeping the engraved score unchanged.
-export function scoringTrack(song: Song, part: number) {
+// A divisi voice with its own rhythm is a separate playback line. Scoring
+// the main voice of a part merges its divisi lines in as split targets at
+// their boundaries, so a singer may take either pitch. A divisi line chosen
+// on its own is scored alone.
+export function scoringTrack(song: Pick<Performance, "tracks" | "lines" | "boundaries">, part: number) {
   const main = song.tracks[part];
-  const splits = song.backing?.filter(line => line.channel === part) ?? [];
+  const line = song.lines?.[part];
+  const splits = !line || line.divisi ? [] :
+    song.lines.flatMap((l, i) => l.divisi && l.part === line.part ? [song.tracks[i]] : []).filter(t => t.length);
   if (!splits.length) return main;
-  const lines = [main, ...splits.map(line => line.notes)];
+  const lines = [main, ...splits];
   const edges = new Set<number>();
   for (const line of lines) for (const n of line) {
     edges.add(n.start);

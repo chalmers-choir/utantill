@@ -1,5 +1,7 @@
 # Utantill quality review
 
+> These are suggestions from a review, not commitments. Weigh them against the roadmap and choir needs.
+
 The review covered the web app, API, shared music and scoring code, tests, migration scripts and deployment configuration. Verification used a local disposable PostgreSQL schema and Chromium. Production logs, Hub configuration, database contents, physical audio devices and Safari were outside this review. The repository alone cannot establish whether a breach occurred.
 
 ## Release checklist

@@ -99,7 +99,6 @@ export type Song = {
   tempos?: import("./tempo").TempoChange[];
   key:KeySignature;
   keyChanges?: { bar: number; key: KeySignature }[];
-  voicing?: "SATB" | "TTBB";
   id: string;
   revision: number;
   title: string;
@@ -107,7 +106,6 @@ export type Song = {
   bpm: number;
   meter: [number, number];
   meters?: [number, number][];
-  backing?: { channel: number; notes: VoiceNote[] }[];
   boundaries: number[];
   // Imports only. The written measure behind each played bar after repeats
   // and verses are expanded, and the printed number of each written measure.
@@ -115,6 +113,12 @@ export type Song = {
   barLabels?: string[];
   tracks: VoiceNote[][];
   assets: AssetCheck[];
+};
+// The old stored shape, read only by `fromLegacy`. Independent divisi lived in
+// `backing`, attached to the line at `channel`.
+export type LegacySong = Song & {
+  voicing?: "SATB" | "TTBB";
+  backing?: { channel: number; notes: VoiceNote[] }[];
 };
 export const demo: Song = {
   key:cMajor,
@@ -148,7 +152,7 @@ export function noteIndex(track: VoiceNote[], beat: number) {
   }
   return lo;
 }
-export function barAt(song: Song, beat: number) {
+export function barAt(song: Pick<Song, "boundaries">, beat: number) {
   let lo = 0;
   let hi = song.boundaries.length - 1;
   while (lo + 1 < hi) {

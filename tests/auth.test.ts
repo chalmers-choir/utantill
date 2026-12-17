@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createAuthenticatedApp } from "../apps/api/src/auth/routes";
-import { canEditLibrary, readHubConfig } from "../apps/api/src/auth/hub";
+import { canEditLibrary, displayName, readHubConfig } from "../apps/api/src/auth/hub";
 
 const origin = "http://127.0.0.1:5173";
 const path = "/api/auth/dev/sign-in";
@@ -35,6 +35,9 @@ test("local sign-in issues distinct sessions and rejects unknown singers and ori
     return (await session.json()).user.singer;
   }
   const alice = await account("alice");
+  const response = await app.request(path, login("bob"));
+  const cookie = response.headers.get("set-cookie")!.split(";")[0];
+  assert.equal((await (await app.request("/api/auth/session", { headers: { cookie } })).json()).user.name, "Local Bob");
   assert.equal(alice, await account("alice"));
   assert.notEqual(alice, await account("bob"));
 });
@@ -44,6 +47,12 @@ test("Hub roles grant editing only for the exact Utantill admin role", () => {
   assert.equal(canEditLibrary({ [claim]: ["singer", "utantill-admin"] }), true);
   for (const roles of [undefined, null, true, "utantill-admin", [], ["admin"], ["utantill-admin-extra"]])
     assert.equal(canEditLibrary({ [claim]: roles, roles: ["utantill-admin"] }), false);
+});
+
+test("comment names come from profile claims", () => {
+  assert.equal(displayName({ name: " Ada Lovelace ", preferred_username: "ada" }), "Ada Lovelace");
+  assert.equal(displayName({ name: "", preferred_username: "ada" }), "ada");
+  assert.equal(displayName({ name: 3 }), "Singer");
 });
 
 test("bootstrap access requires explicit configuration, verified email and absent role claim", () => {

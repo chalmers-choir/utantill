@@ -1,0 +1,33 @@
+.help {
+  max-width: 760px;
+}
+.help .lead {
+  font-size: 15px;
+  margin-bottom: 16px;
+}
+.help .paper {
+  margin-bottom: 14px;
+}
+.help h2 {
+  font: 600 20px var(--font-serif);
+  margin-bottom: 6px;
+}
+.help h3 {
+  font-size: 14px;
+  font-weight: 650;
+  margin: 12px 0 4px;
+}
+.help ul {
+  list-style: disc;
+  padding-left: 20px;
+  display: grid;
+  gap: 5px;
+  font-size: 14px;
+  color: #4b4740;
+}
+.help code {
+  background: #f3f1eb;
+  border-radius: 4px;
+  padding: 1px 5px;
+  font-size: 13px;
+}

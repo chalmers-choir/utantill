@@ -1,157 +1,203 @@
-import test from "node:test";
-import assert from "node:assert/strict";
-import { strToU8 } from "fflate";
-import { readScore } from "../apps/api/src/features/library/importer";
-import { applyChangeset, buildPlan, ChangesetError, planSchema } from "@utantill/core/changeset";
-import { demo, type Song } from "@utantill/core/music";
-import { barTokens, dumpSong, formatDuration, parseDuration, parsePitch } from "@utantill/core/notation";
-import { barContext, linkRepeats, passes, versePeriod } from "@utantill/core/passes";
+import { describe, expect, test } from "bun:test";
+import { applyChangeset, buildPlan, ChangesetError, planSchema, type Changeset } from "@utantill/core/changeset";
+import { demo } from "@utantill/core/music";
+import { dumpScore, formatDuration, measureTokens, parseDuration, parseWords } from "@utantill/core/notation";
+import { fromLegacy, playOrder, SCHEMA_VERSION, TPQ, type Measure, type Note, type Score, type Syllable } from "@utantill/core/score";
 import { compare, planText } from "../apps/cli/src/report";
 
-type Syllable = [number | string, string];
-const note = (step: string, voice: number, lyrics: Syllable[] = [], duration = 1) =>
-  `<note><pitch><step>${step}</step><octave>4</octave></pitch><duration>${duration}</duration><voice>${voice}</voice>${lyrics
-    .map(([n, t]) => `<lyric number="${n}"><syllabic>single</syllabic><text>${t}</text></lyric>`)
-    .join("")}</note>`;
-const backup = (d: number) => `<backup><duration>${d}</duration></backup>`;
-const time = `<attributes><divisions>1</divisions><time><beats>2</beats><beat-type>4</beat-type></time></attributes>`;
-// One staff with two voices, as Sibelius exports a closed tenor score.
-function closed(measures: string[], parts = 2) {
-  const body = measures.map((m, i) => `<measure number="${i + 1}">${i ? "" : time}${m}</measure>`).join("");
-  const other = measures
-    .map((_, i) => `<measure number="${i + 1}">${i ? "" : time}${note("C", 1, [], 2)}</measure>`)
-    .join("");
-  const xml = `<score-partwise><part-list><score-part id="P1"><part-name>Tenor</part-name></score-part><score-part id="P2"><part-name>Bass</part-name></score-part></part-list><part id="P1">${body}</part>${
-    parts > 1 ? `<part id="P2">${other}</part>` : ""
-  }</score-partwise>`;
-  return readScore("choir.xml", strToU8(xml));
+const q = TPQ;
+const C = (octave = 4) => ({ step: "C" as const, alter: 0, octave });
+const sing = (...verses: (string | undefined)[]): Record<string, Syllable> =>
+  Object.fromEntries(verses.flatMap((t, i) => (t ? [[String(i + 1), { text: t, syllabic: "single" as const }]] : [])));
+
+// Four 2/4 bars: |: 1 2 :| with two verses under the repeat, then 3.
+function hymn(): Score {
+  const measures: Measure[] = [
+    { id: "m1", label: "1", length: 2 * q, time: { beats: 2, unit: 4 }, key: { fifths: 1, mode: "major" }, repeatStart: true },
+    { id: "m2", label: "2", length: 2 * q, repeatEnd: 2 },
+    { id: "m3", label: "3", length: 2 * q },
+  ];
+  const note = (id: string, m: number, offset: number, duration: number, lyrics?: Record<string, Syllable>): Note => ({
+    id, m, offset, duration, pitches: [{ step: "G", alter: 0, octave: 4 }], ...(lyrics ? { lyrics } : {}),
+  });
+  return {
+    schemaVersion: SCHEMA_VERSION, title: "Hymn", composer: "Anon", bpm: 90, throughs: 1, tempos: [{ m: 0, offset: 0, bpm: 90 }],
+    measures,
+    parts: [
+      { id: "P1", name: "Soprano", role: "voice", clef: "treble", voices: [
+        { id: "S", name: "Soprano", notes: [
+          note("a", 0, 0, q, sing("Day", "Night")), note("b", 0, q, q, sing("falls", "comes")),
+          note("c", 1, 0, 2 * q, sing("home", "home")),
+          note("d", 2, 0, q, { "1": { text: "A", syllabic: "begin" } }), note("e", 2, q, q, { "1": { text: "men", syllabic: "end" } }),
+        ] },
+        { id: "S2", name: "Soprano 2", notes: [note("f", 1, 0, 2 * q)] },
+      ] },
+      { id: "P2", name: "Piano", role: "accompaniment", clef: "bass", voices: [
+        { id: "L", name: "Left hand", notes: [{ id: "g", m: 0, offset: 0, duration: 2 * q, pitches: [C(3), { step: "G", alter: 0, octave: 3 }] }] },
+      ] },
+    ],
+  };
 }
-const words = (song: Song, part: number) => song.tracks[part].map((n) => n.word);
+const meta = { id: "hymn", revision: 3 };
+const changeset = (changes: Changeset["changes"]): Changeset => ({ song: "hymn", revision: 3, changes });
+const soprano = (s: Score) => s.parts[0].voices[0].notes;
 
-test("verses split across voices go to every voice, once per pass through a strophic song", () => {
-  const song = closed([
-    note("E", 1, [["part1verse2", "2. Hear"]]) + note("F", 1, [["part1verse2", "us"]]) + backup(2) +
-      note("C", 2, [["part1verse1", "1. Sing"]]) + note("D", 2, [["part1verse1", "now"]]),
-    note("G", 1, [["part1verse2", "call"]], 2) + backup(2) + note("E", 2, [["part1verse1", "loud"]], 2),
-  ]);
-  assert.deepEqual(song.writtenBars, [0, 1, 0, 1]);
-  assert.deepEqual(song.barLabels, ["1", "2"]);
-  assert.deepEqual(words(song, 0), ["Sing", "now", "loud", "Hear", "us", "call"]);
-  assert.deepEqual(words(song, 1), ["Sing", "now", "loud", "Hear", "us", "call"]);
-  assert.match(song.assets[0].detail, /2 verses, sung through 2 times/);
-  assert.deepEqual(passes(song), [1, 1, 2, 2]);
-  assert.equal(versePeriod(song), 2);
-  assert.equal(barContext(song, 2), "printed 1 · verse 2 of 2");
+describe("durations", () => {
+  test("named, dotted and tuplet durations round-trip in ticks", () => {
+    for (const [text, ticks] of [["q", q], ["h.", 3 * q], ["e..", (7 * q) / 8], ["1/3", q / 3], ["5", 5 * q], ["x", q / 16]] as const) {
+      expect(parseDuration(text)).toBe(ticks);
+      expect(formatDuration(ticks)).toBe(text);
+    }
+    expect(parseDuration("1/11")).toBeUndefined();
+    expect(parseDuration("z")).toBeUndefined();
+  });
 });
 
-test("verses under a repeat take turns without repeating the song", () => {
-  const song = closed([
-    note("C", 1, [[1, "Day"], [2, "Night"]], 2),
-    note("D", 1, [[1, "falls"], [2, "comes"]], 2) + `<barline><repeat direction="backward"/></barline>`,
-    note("E", 1, [[1, "home"]], 2),
-  ], 1);
-  assert.deepEqual(song.writtenBars, [0, 1, 0, 1, 2]);
-  assert.deepEqual(words(song, 0), ["Day", "falls", "Night", "comes", "home"]);
+describe("dumpScore", () => {
+  test("lists the demo by written bar with one words line per verse", () => {
+    const text = dumpScore(fromLegacy(demo), { id: "demo", revision: 1 });
+    expect(text).toContain("# song: demo  revision: 1");
+    expect(text).toContain("# form: 1-16");
+    expect(text).toMatch(/\nbar 1 · 4\/4 · key C major\n  Soprano\s+notes\s+E4\/q E4\/q F4\/q G4\/q\n\s+words v1\s+Joy- ful, joy- ful,/);
+  });
+
+  test("shows form marks, the played order, divisi and accompaniment", () => {
+    const text = dumpScore(hymn(), meta);
+    expect(text).toContain("# form: 1-2, 1-3");
+    expect(text).toContain("# voices: Soprano | Soprano 2 (divisi) | Left hand (accompaniment)");
+    expect(text).toContain("bar 1 · 2/4 · key G major · |: · tempo 90");
+    expect(text).toContain("bar 2 · 2/4 · :|");
+    expect(text).toMatch(/words v1\s+Day falls\n\s+words v2\s+Night comes/);
+    expect(text).toMatch(/Left hand \(accompaniment\)\s+notes\s+\[C3 G3\]\/h/);
+    // Divisi voices appear only where they sing.
+    expect(text.match(/Soprano 2/g)).toHaveLength(2);
+    expect(text).toMatch(/bar 3[^\n]*\n\s+Soprano\s+notes\s+G4\/q G4\/q\n\s+words v1\s+A- men/);
+  });
+
+  test("repeated labels are addressed by index", () => {
+    const score = hymn();
+    score.measures[2].label = "2";
+    expect(dumpScore(score, meta)).toContain("bar #3 (printed 2)");
+    expect(() => applyChangeset(score, changeset([{ why: "x", bars: "2", voices: "Soprano", notes: "G4/h" }]))).toThrow(/appears 2 times.*#2, #3/);
+    const { score: next } = applyChangeset(score, changeset([{ why: "x", bars: "#3", voices: "Soprano", notes: "A4/h" }]));
+    expect(soprano(next).at(-1)!.pitches[0].step).toBe("A");
+  });
+
+  test("words tokens mark continuation, extenders and no syllable", () => {
+    const tokens = measureTokens({ id: "m", label: "1", length: 3 * q }, [
+      { id: "a", m: 0, offset: 0, duration: q, pitches: [C()], lyrics: { "1": { text: "Glo", syllabic: "begin" } } },
+      { id: "b", m: 0, offset: q, duration: q, pitches: [C()], tie: true, lyrics: { "1": { text: "ry", syllabic: "end", extend: true } } },
+      { id: "c", m: 0, offset: 2 * q, duration: q, pitches: [C()] },
+    ]);
+    expect(tokens).toEqual({ notes: ["C4/q", "C4/q~", "C4/q"], words: { "1": ["Glo-", "ry__", "_"] } });
+    expect(parseWords("Glo-ry__ _ a‿e")).toEqual([
+      { text: "Glo", continues: true, extend: false },
+      { text: "ry", continues: false, extend: true },
+      undefined,
+      { text: "a e", continues: false, extend: false },
+    ]);
+  });
 });
 
-test("placement lines that do not stack under the first verse stay with it", () => {
-  // Sibelius exports chorus and above-staff text as line 6.
-  const song = closed([
-    note("C", 1, [[1, "Land"]]) + note("D", 1, [[1, "of"]]),
-    note("E", 1, [["part1verse6", "ours"]], 2),
-  ]);
-  assert.equal(song.boundaries.length - 1, 2);
-  assert.deepEqual(words(song, 0), ["Land", "of", "ours"]);
-  assert.doesNotMatch(song.assets[0].detail, /verses/);
+describe("applyChangeset", () => {
+  test("replaces a voice's notes in a written bar and keeps lyrics by onset", () => {
+    const before = hymn();
+    const { score, changes } = applyChangeset(before, changeset([
+      { why: "PDF bar 1", bars: 1, voices: "soprano", notes: "F#4/e. G4/s A4/q~" },
+      { why: "PDF bar 2", bars: 2, voices: "Soprano", notes: "A4/h" },
+    ]));
+    const notes = soprano(score).filter((n) => n.m === 0);
+    expect(notes.map((n) => [n.offset, n.duration])).toEqual([[0, 0.75 * q], [0.75 * q, 0.25 * q], [q, q]]);
+    expect(notes[0].id).toBe("a");
+    expect(notes[0].lyrics).toEqual(sing("Day", "Night"));
+    expect(notes[2].lyrics).toEqual(sing("falls", "comes"));
+    expect(notes[1].lyrics).toBeUndefined();
+    expect(notes[2].tie).toBe(true);
+    expect(changes).toEqual(["soprano · bars 1 · notes: PDF bar 1", "Soprano · bars 2 · notes: PDF bar 2"]);
+    // The input is not changed.
+    expect(soprano(before)).toHaveLength(5);
+  });
+
+  test("sets words for one verse with bar checks and resolves syllables", () => {
+    const { score } = applyChangeset(hymn(), changeset([
+      { why: "verse 2", bars: "1-2", voices: "Soprano", verse: 2, words: "Dark- ness | falls__" },
+    ]));
+    const v2 = soprano(score).slice(0, 3).map((n) => n.lyrics?.["2"]);
+    expect(v2).toEqual([
+      { text: "Dark", syllabic: "begin" },
+      { text: "ness", syllabic: "end" },
+      { text: "falls", syllabic: "single", extend: true },
+    ]);
+    expect(soprano(score)[0].lyrics?.["1"]?.text).toBe("Day");
+  });
+
+  test("clearing a syllable fixes the next one", () => {
+    const { score } = applyChangeset(hymn(), changeset([{ why: "x", bars: 3, voices: "Soprano", verse: 1, words: "_ men" }]));
+    expect(soprano(score).slice(3).map((n) => n.lyrics?.["1"])).toEqual([undefined, { text: "men", syllabic: "single" }]);
+    const joined = applyChangeset(hymn(), changeset([{ why: "x", bars: 2, voices: "Soprano", verse: 1, words: "home-" }]));
+    expect(soprano(joined.score)[3].lyrics?.["1"]).toEqual({ text: "A", syllabic: "middle" });
+  });
+
+  test("changes form marks and verse passes", () => {
+    const { score } = applyChangeset(hymn(), changeset([
+      { why: "repeat three times", bars: 2, form: { repeatEnd: 3 } },
+      { why: "third time sings verse 1", bars: "1-2", sing: [{ pass: 3, verse: 1 }] },
+    ]));
+    expect(playOrder(score).map((p) => p.m)).toEqual([0, 1, 0, 1, 0, 1, 2]);
+    expect(score.verseMap).toHaveLength(2);
+    const removed = applyChangeset(score, changeset([{ why: "no repeat", bars: "1-2", form: { repeatStart: false, repeatEnd: null }, sing: [] }]));
+    expect(playOrder(removed.score).map((p) => p.m)).toEqual([0, 1, 2]);
+    expect(removed.score.verseMap).toBeUndefined();
+  });
+
+  test("refuses changes that do not fit, with the change and bar", () => {
+    const fails = (changes: Changeset["changes"], pattern: RegExp) => {
+      try {
+        applyChangeset(hymn(), changeset(changes));
+        throw new Error("did not fail");
+      } catch (err) {
+        expect(err).toBeInstanceOf(ChangesetError);
+        expect((err as Error).message).toMatch(pattern);
+      }
+    };
+    fails([{ why: "x", bars: 1, voices: "Alto", notes: "G4/h" }], /Change 1 .*Unknown voice “Alto”/);
+    fails([{ why: "x", bars: 1, voices: "Soprano", notes: "G4/q" }], /bar 1: the bar adds up to q but should be h/);
+    fails([{ why: "x", bars: "1-2", voices: "Soprano", notes: "G4/h" }], /1 bar\(s\) between \| but the change covers 2/);
+    fails([{ why: "x", bars: 1, voices: "Soprano", notes: "H4/h" }], /cannot read pitch “H4”/);
+    fails([{ why: "x", bars: 1, voices: "Soprano", verse: 1, words: "one" }], /2 note\(s\) but 1 word token/);
+    fails([{ why: "x", bars: 9, voices: "Soprano", notes: "G4/h" }], /No printed bar 9/);
+    fails([{ why: "x", bars: 1, voices: "Soprano", notes: "G4/q A4/q~" }], /invalid: .*tie joins different pitches/);
+    fails([{ why: "x", bars: 1, voices: "Soprano", words: "a b" } as never], /words need a verse/);
+  });
 });
 
-test("durations and pitches read and print in the dump notation", () => {
-  assert.deepEqual([4, 1.5, 0.75, 1 / 3, 2.5, 0.1].map(formatDuration), ["w", "q.", "e.", "1/3", "5/2", "1/10"]);
-  assert.deepEqual(["h", "q.", "e..", "1/3", "1.5", "x"].map(parseDuration), [2, 1.5, 0.875, 1 / 3, 1.5, undefined]);
-  assert.deepEqual(parsePitch("F#4"), { name: "F♯4", line: 31, midi: 66 });
-  assert.equal(parsePitch("Bbb3")?.midi, 57);
-  assert.equal(parsePitch("H4"), undefined);
-  assert.match(dumpSong(demo, [0, 0]), /Soprano +notes {2}E4\/q E4\/q F4\/q G4\/q\n +words {2}Joy- ful, joy- ful,/);
-});
+describe("plans", () => {
+  test("record the changeset, revision and a diff by written bar", () => {
+    const plan = buildPlan(hymn(), meta, changeset([
+      { why: "PDF p. 1", bars: 2, voices: ["Soprano", "Soprano 2"], notes: "A4/h" },
+      { why: "PDF p. 1", bars: 1, voices: "Soprano", verse: 2, words: "Night falls" },
+      { why: "PDF p. 1", bars: 3, form: { fine: true } },
+    ]), "https://example.test");
+    expect(planSchema.parse(JSON.parse(JSON.stringify(plan)))).toEqual(plan);
+    expect(plan.revision).toBe(3);
+    expect(plan.diff.map((d) => [d.bar, d.voice])).toEqual([["1", "Soprano"], ["2", "Soprano"], ["2", "Soprano 2"], ["3", "form"]]);
+    expect(plan.diff[0].after).toEqual(["notes     G4/q G4/q", "words v1  Day falls", "words v2  Night falls"]);
+    expect(plan.diff[3]).toMatchObject({ before: [], after: ["fine"] });
+    const text = planText(plan);
+    expect(text).toContain("- words v2  Night comes");
+    expect(text).toContain("+ words v2  Night falls");
+    // The editor applies the plan's changeset to the current score.
+    expect(soprano(applyChangeset(hymn(), plan.changeset).score)[2].pitches[0].step).toBe("A");
+  });
 
-const changes = (list: object[]) => ({ song: demo.id, revision: demo.revision, changes: list });
+  test("refuse another song or revision", () => {
+    expect(() => buildPlan(hymn(), { id: "hymn", revision: 4 }, changeset([{ why: "x", bars: 1, form: { segno: true } }]), "")).toThrow(/revision 3, but the song is at revision 4/);
+    expect(() => buildPlan(hymn(), { id: "other", revision: 3 }, changeset([{ why: "x", bars: 1, form: { segno: true } }]), "")).toThrow(/not other/);
+  });
 
-test("a changeset copied from the dump changes nothing", () => {
-  const bar = barTokens(demo, demo.tracks[1], 9);
-  const { diff } = applyChangeset(demo, changes([
-    { why: "round trip", voices: "Alto", bars: 10, notes: bar.notes.join(" "), lyrics: bar.words.join(" ") },
-  ]));
-  assert.deepEqual(diff, []);
-});
-
-test("lyrics are checked bar by bar and notes keep the syllables at their onsets", () => {
-  const { tracks, diff } = applyChangeset(demo, changes([
-    { why: "PDF p.1", voices: ["Soprano", "Bass"], bars: "9-10", lyrics: "Melt the clouds of | sin and _ sad- ness!" },
-    { why: "PDF p.1 alto", voices: "Alto", bars: 10, notes: "B3/q C4/q D4/h" },
-  ]));
-  assert.equal(tracks[0].find((n) => n.bar === 9 && n.start === 39)?.word, "ness!");
-  assert.equal(tracks[0].find((n) => n.bar === 9 && n.start === 37.5)?.word, "");
-  assert.deepEqual(tracks[1].filter((n) => n.bar === 9).map((n) => [n.name, n.word]), [
-    ["B3", "sin"], ["C4", "and"], ["D4", "sad-"],
-  ]);
-  assert.deepEqual(diff.map((d) => d.voice + d.bar), ["Soprano9", "Alto9", "Bass9"]);
-  assert.throws(
-    () => applyChangeset(demo, changes([{ why: "x", voices: "all", bars: 9, lyrics: "Melt the clouds" }])),
-    /Change 1 .*Soprano: the change has 4 attack\(s\) but 3 syllable\(s\)/,
-  );
-  assert.throws(() => applyChangeset(demo, changes([{ why: "x", voices: "Alto", bars: 9, notes: "C4/h" }])), /adds up to 2/);
-  assert.throws(() => applyChangeset(demo, changes([{ why: "x", voices: "Alt", bars: 9, notes: "C4/w" }])), /Unknown voice/);
-  assert.throws(() => applyChangeset(demo, { ...changes([{ why: "x", voices: "Alto", bars: 9, notes: "C4/w" }]), revision: 9 }), /revision 9/);
-  assert.throws(() => applyChangeset(demo, changes([{ voices: "Alto", bars: 9, notes: "C4/w" }])), ChangesetError);
-});
-
-test("ties cross barlines only inside a change", () => {
-  const { tracks } = applyChangeset(demo, changes([
-    { why: "tie", voices: "Tenor", bars: "11-12", notes: "G3/h G3/h~ | ~/q G3/q G3/h" },
-  ]));
-  const tied = tracks[2].find((n) => n.start === 42)!;
-  assert.equal(tied.duration, 3);
-  assert.deepEqual(barTokens({ ...demo, tracks }, tracks[2], 11).notes, ["~/q", "G3/q", "G3/h"]);
-  assert.throws(
-    () => applyChangeset(demo, changes([{ why: "x", voices: "Tenor", bars: 11, notes: "G3/h G3/h~" }])),
-    /ties into played bar 12/,
-  );
-  const held = { ...demo, tracks };
-  assert.throws(
-    () => applyChangeset(held, changes([{ why: "x", voices: "Tenor", bars: 12, notes: "G3/q G3/q G3/h" }])),
-    /starts with a note tied from bar 11|a note is tied into this bar/,
-  );
-});
-
-test("printed bars and verses address the played timeline", () => {
-  const song = { ...closed([
-    note("E", 1, [[2, "Hear"]]) + note("F", 1, [[2, "us"]]) + backup(2) + note("C", 2, [[1, "Sing"]]) + note("D", 2, [[1, "now"]]),
-    note("G", 1, [[2, "call"]], 2) + backup(2) + note("E", 2, [[1, "loud"]], 2),
-  ]), id: "strophic" };
-  const base = { song: "strophic", revision: 1 };
-  assert.throws(() => applyChangeset(song, { ...base, changes: [{ why: "x", voices: "all", bars: 1, lyrics: "a b" }] }), /verse: 1–2/);
-  const sung = applyChangeset(song, { ...base, changes: [
-    { why: "verse 2 text", voices: ["Tenor", "Tenor 2"], bars: "1-2", verse: 2, lyrics: "Hear us | sing" },
-    { why: "wrong note", voices: "Tenor", bars: 2, notes: "A4/h" },
-  ] });
-  assert.deepEqual(sung.tracks[0].map((n) => n.word), ["Sing", "now", "loud", "Hear", "us", "sing"]);
-  assert.deepEqual(sung.tracks[0].filter((n) => n.bar % 2).map((n) => n.name), ["A4", "A4"]);
-  assert.throws(() => applyChangeset(song, { ...base, changes: [{ why: "x", voices: "Tenor", bars: 1, verse: 3, notes: "C4/h" }] }), /no verse 3/);
-});
-
-test("note edits follow a repeat and each pass keeps its syllables", () => {
-  const song = closed([note("C", 1, [[1, "Day"], [2, "Night"]], 2) + `<barline><repeat direction="backward"/></barline>`], 1);
-  const edited = song.tracks[0].map((n, i) => (i === 0 ? { ...n, ...parsePitch("D4")! } : n));
-  const linked = linkRepeats(song, song.tracks[0], edited);
-  assert.deepEqual(linked.map((n) => [n.name, n.word]), [["D4", "Day"], ["D4", "Night"]]);
-  const lyric = song.tracks[0].map((n, i) => (i === 1 ? { ...n, word: "Dusk" } : n));
-  assert.equal(linkRepeats(song, song.tracks[0], lyric), lyric);
-});
-
-test("plans validate and describe their changes", () => {
-  const plan = buildPlan(demo, changes([{ why: "Alto in bar 1", voices: "Alto", bars: 1, notes: "C4/q C4/q C4/q D4/q" }]), "https://example.test");
-  assert.equal(planSchema.parse(plan).baseRevision, 1);
-  assert.match(planText(plan), /- notes {2}C4\/q C4\/q C4\/q E4\/q\n {4}\+ notes {2}C4\/q C4\/q C4\/q D4\/q/);
-  const { left, right } = compare(["a", "b", "c"], ["a", "x", "c"]);
-  assert.deepEqual([left.map((m) => m.changed), right.map((m) => m.changed)], [[false, true, false], [false, true, false]]);
+  test("compare marks changed tokens", () => {
+    const { left, right } = compare(["a", "b", "c"], ["a", "x", "c"]);
+    expect(left.filter((m) => m.changed).map((m) => m.text)).toEqual(["b"]);
+    expect(right.filter((m) => m.changed).map((m) => m.text)).toEqual(["x"]);
+  });
 });

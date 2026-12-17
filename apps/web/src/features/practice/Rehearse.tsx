@@ -1,8 +1,8 @@
 import { Link, useParams, useSearch, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronRight } from "lucide-react";
-import { voiceNames, type VoiceNote } from "@utantill/core/music";
-import { score } from "../../app/queries";
+import type { VoiceNote } from "@utantill/core/music";
+import { performanceQuery } from "../../app/queries";
 import { preference, singer } from "../../app/auth";
 import { readSetting } from "../../app/storage";
 import { Loading } from "../../shared/ui/Loading";
@@ -42,7 +42,7 @@ export function Rehearse() {
   const { id } = useParams({ strict: false });
   const { part } = useSearch({ strict: false });
   const navigate = useNavigate();
-  const { data, error } = useQuery(score(id!));
+  const { data, error } = useQuery(performanceQuery(id!));
   if (!data)
     return error ? (
       <main className="wrap catalog">
@@ -52,7 +52,7 @@ export function Rehearse() {
     ) : (
       <Loading>Loading song…</Loading>
     );
-  const voices: readonly string[] = voiceNames(data);
+  const voices = data.voices ?? [];
   const index = Math.max(0, voices.indexOf(part ?? readSetting(preference("part:" + data.id)) ?? ""));
   const selected = voices[index];
   const track = data.tracks[index];

@@ -13,6 +13,9 @@ WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=build /app/apps/api/dist/server.mjs ./
 COPY --from=build /app/apps/web/dist ./apps/web/dist
+# Applied by server.mjs on startup.
+COPY --from=build /app/apps/api/drizzle ./drizzle
+RUN mkdir -p /app/.data/blobs && chown -R node /app/.data
 USER node
 EXPOSE 4174
 CMD ["node", "server.mjs"]

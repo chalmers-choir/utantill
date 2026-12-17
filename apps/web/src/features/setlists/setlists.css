@@ -1,0 +1,59 @@
+.setlists a.catalogRow:hover .songInfo b {
+  color: #c44718;
+}
+.setlistNumber {
+  width: 26px;
+  text-align: center;
+  font: 600 17px var(--font-serif);
+  color: #9a948b;
+  flex: none;
+}
+.setlistNotes {
+  margin-bottom: 12px;
+  white-space: pre-wrap;
+}
+.setlistEditor {
+  display: grid;
+  gap: 12px;
+}
+.setlistFields {
+  display: grid;
+  grid-template-columns: 1fr 180px;
+  gap: 10px 14px;
+}
+.setlistFields label {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 550;
+  color: #5d5952;
+}
+.setlistFields .wide {
+  grid-column: 1 / -1;
+}
+.setlistFields textarea {
+  border: 1px solid #dfdad1;
+  border-radius: 8px;
+  padding: 6px 9px;
+  font-size: 13px;
+}
+.setlistEditor .songInfo {
+  display: grid;
+  gap: 4px;
+  flex: 1;
+}
+.setlistEditor .songInfo input {
+  max-width: 420px;
+}
+.setlistEditor .addSong {
+  padding-top: 10px;
+}
+.setlistButtons {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+@media (max-width: 600px) {
+  .setlistFields {
+    grid-template-columns: 1fr;
+  }
+}
