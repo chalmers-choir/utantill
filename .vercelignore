@@ -1,7 +1,0 @@
-.git
-.data
-.env*
-.vercel
-**/node_modules
-**/dist
-*.log

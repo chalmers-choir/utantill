@@ -30,7 +30,7 @@ Apply a plan in the editor: open the song, choose Open plan, review and Save cha
 See apps/cli/README.md for the changeset format.`;
 
 const environments: Record<string, string> = {
-  prod: "https://utantill.vercel.app",
+  prod: "https://utantill.chalmerssangkor.se",
   local: "http://127.0.0.1:4174",
   dev: "http://127.0.0.1:5173",
 };

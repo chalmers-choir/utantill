@@ -18,7 +18,7 @@ services:
     build:
       context: .
       dockerfile: deploy/Dockerfile
-    command: ["npm", "run", "db:migrate"]
+    command: ["bun", "run", "db:migrate"]
     restart: "no"
     environment:
       DATABASE_URL: postgres://utantill:${POSTGRES_PASSWORD}@db:5432/utantill
@@ -39,9 +39,12 @@ services:
       UTANTILL_HUB_ISSUER: ${UTANTILL_HUB_ISSUER:-}
       UTANTILL_HUB_CLIENT_ID: ${UTANTILL_HUB_CLIENT_ID:-}
       UTANTILL_HUB_CLIENT_SECRET: ${UTANTILL_HUB_CLIENT_SECRET:-}
-      # Sources go to Vercel Blob when BLOB_READ_WRITE_TOKEN is set, otherwise to
-      # the blobs volume.
-      BLOB_READ_WRITE_TOKEN: ${BLOB_READ_WRITE_TOKEN:-}
+      # Sources go to S3 when all S3_* are set, otherwise to the blobs volume.
+      S3_ENDPOINT: ${S3_ENDPOINT:-}
+      S3_REGION: ${S3_REGION:-}
+      S3_BUCKET: ${S3_BUCKET:-}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
       UTANTILL_BLOB_DIR: /app/.data/blobs
     volumes:
       - blobs:/app/.data/blobs

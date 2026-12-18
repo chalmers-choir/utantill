@@ -7,7 +7,7 @@ The review covered the web app, API, shared music and scoring code, tests, migra
 ## Release checklist
 
 - Confirm the Hub UserInfo role claim with a real editor and singer. If the claim is absent, configure the optional verified address described in the README before deploying. Everyone signs in again after the upgrade.
-- Apply the migration to the intended database before Vercel rollout. Verify the history index and check a singer’s report. Compose runs its migrate service before the app starts.
+- Apply the migration to the intended database before rollout. Verify the history index and check a singer’s report. Compose runs its migrate service before the app starts.
 - Smoke-test Hub login and logout, a direct scoring link, an archive download and microphone recording on the deployed origin. Check platform upload limits against representative choir files.
 - The GitHub workflow runs unit tests, build, PostgreSQL integration checks and dependency audit. Its first hosted run still needs verification.
 
