@@ -48,6 +48,10 @@ Without Hub configuration, deployed apps allow guest playback only. Upgrading fr
 
 Copy `.env.example` to `.env`. Use `openssl rand -hex 32` for POSTGRES_PASSWORD. Use hex so the password works in the connection URL. Run `docker compose up --build -d --wait`. The app listens on 127.0.0.1:4174 by default. Set APP_PORT to change the host port. Put an HTTPS proxy in front for remote microphone access. The app initializes PostgreSQL on startup. Back up the postgres volume and avoid `docker compose down -v` when keeping data.
 
+### Releases
+
+Move the Unreleased entries in [CHANGELOG.md](CHANGELOG.md) into a section headed `## vX.Y.Z — YYYY-MM-DD`, merge, then tag that commit with `git tag -a vX.Y.Z -m "Utantill vX.Y.Z"` and push the tag. The [release workflow](.github/workflows/release.yml) runs the checks, publishes `ghcr.io/<owner>/utantill` tagged with the version and `sha-<commit>`, and drafts a GitHub pre-release with the changelog section and image digest. Review and publish the draft. Production changes only when `csk-infra` pins the new digest.
+
 ### Vercel
 
 Import the repository root as a single project. The root vercel.json builds both apps with Bun, serves Vite assets and routes API requests to the Node function in api/index.mjs. Set DATABASE_URL to a pooled PostgreSQL connection and configure CSK Hub as above. Use separate databases and clients for preview and production. Connect a private Vercel Blob store to the project so `BLOB_READ_WRITE_TOKEN` is set; archived sources are stored there. Before the first deployment and on schema changes, run `bun run db:migrate` with DATABASE_URL set to the target database (use the unpooled URL). It applies the Drizzle migrations and seeds the example in an empty library. The function does not run migrations. To move off Vercel, set `UTANTILL_BLOB_DIR` instead of the token and copy the blobs across; the keys are `sources/<sha256>.zip`.
