@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## v0.0.2 — 2026-12-18
+
+The first release published as a container image, for running Utantill on CSK's own server.
+Nothing changes for singers or editors.
+
+### Before upgrading
+
+- **New image.** Each release is published as `ghcr.io/<owner>/utantill`, tagged with its version.
+  The app applies database migrations when it starts.
+
 ## v0.0.1 — 2026-12-18
 
 Choose a song, pick your part and practise it from the first read-through to a concert run. This first beta brings the score, choir playback and pitch review into one rehearsal workflow.
