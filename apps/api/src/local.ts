@@ -1,13 +1,15 @@
 import { fileURLToPath } from "node:url";
 import { localUrl } from "./db/local";
 import { connect } from "./db/connection";
+import { setUp } from "./db/setup";
 import { start } from "./serve";
 
 const db = connect(localUrl);
 const web = fileURLToPath(new URL("../../web/dist/", import.meta.url));
 // Only this entry point uses the fixed local database and fake singers.
-const migrations = fileURLToPath(new URL("../drizzle", import.meta.url));
-await start(db, "127.0.0.1", migrations, web, {
+// Local runs migrate on startup; the Docker image leaves that to `db:migrate`.
+await setUp(db, fileURLToPath(new URL("../drizzle", import.meta.url)));
+start(db, "127.0.0.1", web, {
   local: true,
   issuer: "local",
   origin: "http://127.0.0.1:" + (process.env.API_PORT || 4174),

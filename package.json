@@ -6,7 +6,7 @@
     "dev": "bun run db:up && bun run --parallel --filter \"./apps/*\" dev",
     "db:up": "docker compose -f deploy/compose.dev.yaml up -d --wait",
     "db:down": "docker compose -f deploy/compose.dev.yaml down",
-    "db:migrate": "bun apps/api/src/db/migrate.ts",
+    "db:migrate": "bun apps/api/src/migrate.ts",
     "db:generate": "cd apps/api && bunx drizzle-kit generate",
     "typecheck": "bun run --workspaces typecheck && bunx --bun tsc --noEmit",
     "build": "bun run typecheck && bun run --filter \"./apps/*\" build",

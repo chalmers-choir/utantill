@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "bun build src/server.ts src/vercel.ts --outdir=dist --target=node --entry-naming=\"[name].mjs\"",
+    "build": "bun build src/server.ts src/migrate.ts src/vercel.ts --outdir=dist --target=node --entry-naming=\"[name].mjs\"",
     "typecheck": "bunx --bun tsc --noEmit",
     "dev": "bun --watch src/local.ts"
   },

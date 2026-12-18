@@ -46,7 +46,7 @@ Without Hub configuration, deployed apps allow guest playback only. Upgrading fr
 
 ### Docker Compose
 
-Copy `.env.example` to `.env`. Use `openssl rand -hex 32` for POSTGRES_PASSWORD. Use hex so the password works in the connection URL. Run `docker compose up --build -d --wait`. The app listens on 127.0.0.1:4174 by default. Set APP_PORT to change the host port. Put an HTTPS proxy in front for remote microphone access. The app initializes PostgreSQL on startup. Back up the postgres volume and avoid `docker compose down -v` when keeping data.
+Copy `.env.example` to `.env`. Use `openssl rand -hex 32` for POSTGRES_PASSWORD. Use hex so the password works in the connection URL. Run `docker compose up --build -d --wait`. The app listens on 127.0.0.1:4174 by default. Set APP_PORT to change the host port. Put an HTTPS proxy in front for remote microphone access. The `migrate` service applies pending migrations and exits before the app starts. Back up the postgres volume and avoid `docker compose down -v` when keeping data.
 
 ### Releases
 
