@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## v0.0.4 — 2026-12-19
+
+The first release from the `chalmers-choir` organization. Nothing changes for singers or editors.
+
+### Before upgrading
+
+- **The image moves.** The repository now lives in the `chalmers-choir` organization, so releases
+  publish `ghcr.io/chalmers-choir/utantill`. Earlier versions stay under
+  `ghcr.io/liamcco`.
+
 ## v0.0.3 — 2026-12-18
 
 Migrations now run as their own step before the app starts. Nothing changes for singers or editors.
