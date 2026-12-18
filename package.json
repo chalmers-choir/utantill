@@ -27,5 +27,9 @@
   "workspaces": [
     "apps/*",
     "packages/*"
-  ]
+  ],
+  "overrides": {
+    "zod": "4.6.7",
+    "esbuild": "0.25.12"
+  }
 }
