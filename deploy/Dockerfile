@@ -2,8 +2,8 @@
 #
 # The Utantill release image. Build it from the repository root:
 #   docker build -f deploy/Dockerfile .
-#       node server.mjs        (the web app and API on port 4174; the default command)
-#       npm run db:migrate     (applies pending migrations, seeds the example song into an empty
+#       bun server.mjs         (the web app and API on port 4174; the default command)
+#       bun run db:migrate     (applies pending migrations, seeds the example song into an empty
 #                               library and exits; run it before starting a new release)
 
 FROM oven/bun:1.4.5-slim AS build
@@ -16,17 +16,17 @@ RUN --mount=type=cache,target=/root/.bun/install/cache bun install --frozen-lock
 COPY . .
 RUN bun run build
 
-FROM node:22-bookworm-slim
+FROM oven/bun:1.4.5-slim
 WORKDIR /app
 ENV NODE_ENV=production \
     UTANTILL_MIGRATIONS=/app/drizzle
 COPY <<'JSON' package.json
-{ "private": true, "scripts": { "db:migrate": "node migrate.mjs" } }
+{ "private": true, "scripts": { "db:migrate": "bun migrate.mjs" } }
 JSON
 COPY --from=build /app/apps/api/dist/server.mjs /app/apps/api/dist/migrate.mjs ./
 COPY --from=build /app/apps/web/dist ./apps/web/dist
 COPY --from=build /app/apps/api/drizzle ./drizzle
-RUN mkdir -p /app/.data/blobs && chown -R node /app/.data
-USER node
+RUN mkdir -p /app/.data/blobs && chown -R bun /app/.data
+USER bun
 EXPOSE 4174
-CMD ["node", "server.mjs"]
+CMD ["bun", "server.mjs"]

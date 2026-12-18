@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+## v0.0.5 — 2026-12-19
+
+Nothing changes for singers or editors.
+
+### Before upgrading
+
+- **Breaking: archived sources move to S3-compatible storage.** Set `S3_ENDPOINT`, `S3_REGION`,
+  `S3_BUCKET`, `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY` (Utantill's bucket on the CSK storage
+  service), then copy the existing `sources/<sha256>.zip` files from the blobs volume into the
+  bucket under the same keys. Without any `S3_*` settings, sources still go to `UTANTILL_BLOB_DIR`;
+  some but not all of them stop the API.
+- **Breaking: the image runs on Bun.** Run migrations with `bun run db:migrate` instead of
+  `npm run db:migrate`. The container runs as the `bun` user.
+- **Vercel is no longer supported.** `vercel.json`, the Vercel function, Vercel Blob and
+  `BLOB_READ_WRITE_TOKEN` are gone. The CLI's `prod` environment is now
+  `https://utantill.chalmerssangkor.se`.
+
 ## v0.0.4 — 2026-12-19
 
 The first release from the `chalmers-choir` organization. Nothing changes for singers or editors.

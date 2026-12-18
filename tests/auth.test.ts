@@ -76,9 +76,8 @@ test("private responses cannot be cached and document policies match both hosts"
   const app = createAuthenticatedApp();
   const response = await app.request("/api/auth/session");
   assert.equal(response.headers.get("cache-control"), "private, no-store");
-  const config = await import("../vercel.json");
-  for (const { key, value } of config.default.headers[0].headers)
-    assert.equal(response.headers.get(key), value);
+  assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+  assert.equal(response.headers.get("permissions-policy"), "microphone=(self), camera=(), geolocation=()");
   assert.match(response.headers.get("content-security-policy")!, /frame-ancestors 'none'/);
   assert.equal(response.headers.get("referrer-policy"), "same-origin");
 });

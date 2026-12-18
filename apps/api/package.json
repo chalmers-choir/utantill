@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "bun build src/server.ts src/migrate.ts src/vercel.ts --outdir=dist --target=node --entry-naming=\"[name].mjs\"",
+    "build": "bun build src/server.ts src/migrate.ts --outdir=dist --target=bun --entry-naming=\"[name].mjs\"",
     "typecheck": "bunx --bun tsc --noEmit",
     "dev": "bun --watch src/local.ts"
   },
@@ -11,7 +11,6 @@
     "@hono/node-server": "^2.1.11",
     "@hono/zod-openapi": "^1.6.4",
     "@utantill/core": "workspace:*",
-    "@vercel/blob": "^2.9.0",
     "@xmldom/xmldom": "^0.9.12",
     "drizzle-orm": "^0.45.4",
     "fflate": "^0.8.4",
