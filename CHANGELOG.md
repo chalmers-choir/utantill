@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## v0.0.3 — 2026-12-18
+
+Migrations now run as their own step before the app starts. Nothing changes for singers or editors.
+
 ### Before upgrading
 
 - **Separate migration step.** The image no longer applies database migrations when it starts. Run
