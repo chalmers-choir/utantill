@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.0.5 — 2026-12-19
+
 Nothing changes for singers or editors.
 
 ### Before upgrading
