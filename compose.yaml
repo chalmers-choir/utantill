@@ -13,6 +13,20 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
+  # Applies pending migrations and exits; app starts only after it succeeds.
+  migrate:
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile
+    command: ["npm", "run", "db:migrate"]
+    restart: "no"
+    environment:
+      DATABASE_URL: postgres://utantill:${POSTGRES_PASSWORD}@db:5432/utantill
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      disable: true
   app:
     build:
       context: .
@@ -25,15 +39,15 @@ services:
       UTANTILL_HUB_ISSUER: ${UTANTILL_HUB_ISSUER:-}
       UTANTILL_HUB_CLIENT_ID: ${UTANTILL_HUB_CLIENT_ID:-}
       UTANTILL_HUB_CLIENT_SECRET: ${UTANTILL_HUB_CLIENT_SECRET:-}
-      # The app applies migrations on startup. Sources go to Vercel Blob when
-      # BLOB_READ_WRITE_TOKEN is set, otherwise to the blobs volume.
+      # Sources go to Vercel Blob when BLOB_READ_WRITE_TOKEN is set, otherwise to
+      # the blobs volume.
       BLOB_READ_WRITE_TOKEN: ${BLOB_READ_WRITE_TOKEN:-}
       UTANTILL_BLOB_DIR: /app/.data/blobs
     volumes:
       - blobs:/app/.data/blobs
     depends_on:
-      db:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     ports:
       - "127.0.0.1:${APP_PORT:-4174}:4174"
     healthcheck:

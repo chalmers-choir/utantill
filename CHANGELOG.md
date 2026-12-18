@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Before upgrading
+
+- **Separate migration step.** The image no longer applies database migrations when it starts. Run
+  `npm run db:migrate` in the same image as a one-shot job before each release starts, as the
+  Compose file's `migrate` service does. The app can then connect as a role that reads and writes
+  rows but cannot change the schema. Production needs the new migrate job in csk-infra before this
+  release is deployed.
+
 ## v0.0.2 — 2026-12-18
 
 The first release published as a container image, for running Utantill on CSK's own server.
