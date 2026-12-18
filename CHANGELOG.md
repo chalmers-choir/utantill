@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Before upgrading
+
+- **Breaking: archived sources move from Vercel Blob to S3-compatible storage.** Set `S3_ENDPOINT`,
+  `S3_BUCKET`, `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY` (Utantill's bucket on the CSK storage
+  service; `S3_REGION` defaults to `garage`), and remove `BLOB_READ_WRITE_TOKEN`. Setting only some
+  of them stops the API from starting. Without any, sources stay on the filesystem in
+  `UTANTILL_BLOB_DIR`, as before. Sources already stored are not copied: copy `sources/` from Vercel
+  Blob or the blob directory into the bucket under the same keys, or their songs can't be
+  downloaded as sources.
+
 ## v0.0.3 — 2026-12-18
 
 Migrations now run as their own step before the app starts. Nothing changes for singers or editors.
