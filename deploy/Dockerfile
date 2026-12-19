@@ -18,8 +18,11 @@ RUN bun run build
 
 FROM oven/bun:1.4.5-slim
 WORKDIR /app
+# The release's version (the shared release workflow passes it), reported on /api/health.
+ARG APP_VERSION=dev
 ENV NODE_ENV=production \
-    UTANTILL_MIGRATIONS=/app/drizzle
+    UTANTILL_MIGRATIONS=/app/drizzle \
+    APP_VERSION=${APP_VERSION}
 COPY <<'JSON' package.json
 { "private": true, "scripts": { "db:migrate": "bun migrate.mjs" } }
 JSON
