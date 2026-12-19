@@ -36,7 +36,7 @@ Use **Dev login** to choose Local Alice or Local Bob. Alice simulates an editor.
 
 Guests can browse and play songs, choose parts, mix voices and loop measures. Signed-in users can download source archives and use the microphone. Only editors can import or edit shared songs. Each singer can only access their own scores and takes.
 
-Register a Hub Login Client with the `openid` scope, client secret basic authentication and callback `https://utantill.chalmerssangkor.se/api/auth/callback`. Editing is granted by the exact role `utantill-admin` in the UserInfo array `https://chalmerssangkor.se/claims/utantill-roles`. If Hub does not yet send that claim, set `UTANTILL_BOOTSTRAP_EDITOR_EMAIL` to one verified editor address and enable the `email` scope before upgrading. No address has access by default. Any supplied role claim takes precedence, including an empty array. Remove the fallback once roles are available. Permissions are checked at sign-in. Sign out and back in to refresh permissions. Set these server-side variables together for each deployment.
+Register a Hub Login Client with the `openid` scope, client secret basic authentication and callback `https://utantill.chalmerssangkor.se/api/auth/callback`. Editing is granted by the exact role `utantill-admin` in the UserInfo array `https://chalmerssangkor.se/claims/utantill-roles`. Permissions are checked at sign-in. Sign out and back in to refresh permissions. Set these server-side variables together for each deployment.
 
 - `UTANTILL_ORIGIN` is the public app origin, e.g. `https://utantill.chalmerssangkor.se`. Register the matching origin plus `/api/auth/callback` in Hub.
 - `UTANTILL_HUB_ISSUER` is `https://portal.chalmerssangkor.se/api/auth`.

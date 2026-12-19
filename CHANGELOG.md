@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Deployment
+
+- **Configuration:** `UTANTILL_BOOTSTRAP_EDITOR_EMAIL` is removed. Editing now requires the `utantill-admin` role from Hub, and sign-in no longer asks for the `email` scope. Remove the variable from each deployment. The `email` scope can be removed from Utantill's Hub client.
+
 ## v0.0.6 — 2026-12-19
 
 The health check reports the version, like every CSK app. Nothing changes for singers or editors.
