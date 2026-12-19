@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## v0.0.6 — 2026-12-19
+
+The health check reports the version, like every CSK app. Nothing changes for singers or editors.
+
 ### Deployment
 
 - **`/api/health` reports the version, and 503 when the database doesn't answer.** It answers
