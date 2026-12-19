@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Deployment
+
+- **`/api/health` reports the version, and 503 when the database doesn't answer.** It answers
+  `{"status":"ok","version":…}` (was `{"ok":true}`), the same shape as every CSK app. The stack's
+  healthcheck only looks at the status code.
+
 ## v0.0.5 — 2026-12-19
 
 Nothing changes for singers or editors.
