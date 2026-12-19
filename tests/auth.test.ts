@@ -55,23 +55,6 @@ test("comment names come from profile claims", () => {
   assert.equal(displayName({ name: 3 }), "Singer");
 });
 
-test("bootstrap access requires explicit configuration, verified email and absent role claim", () => {
-  const email = "editor@example.org";
-  const info = { email, email_verified: true };
-  assert.equal(canEditLibrary(info), false);
-  for (const roles of [[], ["singer"], null, "utantill-admin"])
-    assert.equal(
-      canEditLibrary({ ...info, "https://chalmerssangkor.se/claims/utantill-roles": roles }, email),
-      false,
-    );
-  assert.equal(canEditLibrary({ email, email_verified: true }, email), true);
-  assert.equal(canEditLibrary({ email: email.toUpperCase(), email_verified: true }, email), true);
-  for (const email_verified of [undefined, false, "true"])
-    assert.equal(canEditLibrary({ email, email_verified }, email), false);
-  for (const other of [undefined, [email], "other@hotmail.com", email + ".example.org"])
-    assert.equal(canEditLibrary({ email: other, email_verified: true }, email), false);
-});
-
 test("private responses cannot be cached and document policies match both hosts", async () => {
   const app = createAuthenticatedApp();
   const response = await app.request("/api/auth/session");

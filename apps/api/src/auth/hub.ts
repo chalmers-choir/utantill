@@ -38,7 +38,6 @@ export function readHubConfig(env: NodeJS.ProcessEnv) {
     throw new Error("Use an HTTPS Hub issuer and an HTTPS Utantill origin without a path");
   }
   return {
-    bootstrapEmail: env.UTANTILL_BOOTSTRAP_EDITOR_EMAIL?.trim().toLowerCase(),
     issuer,
     expectedIssuer: UTANTILL_HUB_ISSUER,
     origin,
@@ -50,17 +49,9 @@ export function readHubConfig(env: NodeJS.ProcessEnv) {
 export type HubConfig = NonNullable<ReturnType<typeof readHubConfig>>;
 export type SignInTransaction = { verifier: string; state: string; nonce: string };
 
-export function canEditLibrary(info: Record<string, unknown>, bootstrapEmail?: string) {
+export function canEditLibrary(info: Record<string, unknown>) {
   const roles = info["https://chalmerssangkor.se/claims/utantill-roles"];
-  if (roles !== undefined) return Array.isArray(roles) && roles.includes("utantill-admin");
-
-  // Only deployments waiting for the Hub role claim may opt into a fallback.
-  return (
-    !!bootstrapEmail &&
-    info.email_verified === true &&
-    typeof info.email === "string" &&
-    info.email.toLowerCase() === bootstrapEmail
-  );
+  return Array.isArray(roles) && roles.includes("utantill-admin");
 }
 
 // The name shown on comments, from the profile claims.
@@ -106,7 +97,7 @@ export function createHubSignIn(settings: HubConfig) {
     };
     const authorization = oidc.buildAuthorizationUrl(config, {
       redirect_uri: redirectUri,
-      scope: settings.bootstrapEmail ? "openid profile email" : "openid profile",
+      scope: "openid profile",
       code_challenge: await oidc.calculatePKCECodeChallenge(transaction.verifier),
       code_challenge_method: "S256",
       state: transaction.state,
@@ -129,7 +120,7 @@ export function createHubSignIn(settings: HubConfig) {
     // Hub releases roles via UserInfo. Bind the response to the verified ID token.
     // The ID token establishes singer identity even if role lookup is unavailable.
     const info = await oidc.fetchUserInfo(config, tokens.access_token, claims.sub).catch(() => undefined);
-    const canEdit = !!info && canEditLibrary(info, settings.bootstrapEmail);
+    const canEdit = !!info && canEditLibrary(info);
     return { subject: claims.sub, canEdit, name: displayName({ ...claims, ...info }) };
   }
 
