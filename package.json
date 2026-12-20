@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "bun run db:up && bun run --parallel --filter \"./apps/*\" dev",
-    "db:up": "docker compose -f deploy/compose.dev.yaml up -d --wait",
+    "db:up": "docker compose -f deploy/compose.dev.yaml up -d --wait db storage && bun scripts/local-storage.ts",
     "db:down": "docker compose -f deploy/compose.dev.yaml down",
     "db:migrate": "bun apps/api/src/migrate.ts",
     "db:generate": "cd apps/api && bunx drizzle-kit generate",

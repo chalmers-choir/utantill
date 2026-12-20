@@ -1,42 +1,17 @@
 import * as oidc from "openid-client";
 export const hubCallbackPath = "/api/auth/callback";
 
-/** Reads the CSK Hub Login Client settings. Undefined when none are set. */
+/** Reads the CSK Hub Login Client settings. Undefined when incomplete. */
 export function readHubConfig(env: NodeJS.ProcessEnv) {
-  const {
-    UTANTILL_HUB_ISSUER,
-    UTANTILL_HUB_CLIENT_ID,
-    UTANTILL_HUB_CLIENT_SECRET,
-    UTANTILL_ORIGIN,
-  } = env;
-  if (![UTANTILL_HUB_ISSUER, UTANTILL_HUB_CLIENT_ID, UTANTILL_HUB_CLIENT_SECRET].some(Boolean))
-    return undefined;
-  if (
-    !UTANTILL_HUB_ISSUER ||
-    !UTANTILL_HUB_CLIENT_ID ||
-    !UTANTILL_HUB_CLIENT_SECRET ||
-    !UTANTILL_ORIGIN
-  ) {
-    throw new Error(
-      "Set UTANTILL_HUB_ISSUER, UTANTILL_HUB_CLIENT_ID, UTANTILL_HUB_CLIENT_SECRET and UTANTILL_ORIGIN together",
-    );
-  }
-
-  const issuer = new URL(UTANTILL_HUB_ISSUER);
-  const origin = new URL(UTANTILL_ORIGIN);
-  const localOrigin =
-    origin.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(origin.hostname);
-  if (
-    issuer.protocol !== "https:" ||
-    issuer.username ||
-    issuer.password ||
-    issuer.search ||
-    issuer.hash ||
-    (origin.protocol !== "https:" && !localOrigin) ||
-    origin.href !== `${origin.origin}/`
-  ) {
-    throw new Error("Use an HTTPS Hub issuer and an HTTPS Utantill origin without a path");
-  }
+  const { UTANTILL_HUB_ISSUER, UTANTILL_HUB_CLIENT_ID, UTANTILL_HUB_CLIENT_SECRET, UTANTILL_ORIGIN } = env;
+  const issuer = UTANTILL_HUB_ISSUER ? URL.parse(UTANTILL_HUB_ISSUER) : null;
+  const origin = UTANTILL_ORIGIN ? URL.parse(UTANTILL_ORIGIN) : null;
+  const localOrigin = origin?.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(origin.hostname);
+  if (UTANTILL_HUB_ISSUER && (!issuer || issuer.protocol !== "https:" || issuer.username || issuer.password || issuer.search || issuer.hash))
+    throw new Error("Invalid UTANTILL_HUB_ISSUER");
+  if (UTANTILL_ORIGIN && (!origin || (origin.protocol !== "https:" && !localOrigin) || origin.href !== origin.origin + "/"))
+    throw new Error("Invalid UTANTILL_ORIGIN");
+  if (!issuer || !origin || !UTANTILL_HUB_ISSUER || !UTANTILL_HUB_CLIENT_ID || !UTANTILL_HUB_CLIENT_SECRET) return undefined;
   return {
     issuer,
     expectedIssuer: UTANTILL_HUB_ISSUER,
@@ -134,3 +109,8 @@ export function createHubSignIn(settings: HubConfig) {
 }
 
 export type HubSignIn = ReturnType<typeof createHubSignIn>;
+
+export function hubStatus(env: NodeJS.ProcessEnv) {
+  const missing = ["UTANTILL_HUB_ISSUER", "UTANTILL_HUB_CLIENT_ID", "UTANTILL_HUB_CLIENT_SECRET", "UTANTILL_ORIGIN"].filter((name) => !env[name]);
+  return missing.length ? "✗ Hub sign-in missing " + missing.join(", ") : "✓ Hub sign-in";
+}

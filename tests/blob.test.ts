@@ -65,3 +65,8 @@ test("partial S3 settings stop the API instead of falling back to disk", () => {
   const { S3_SECRET_ACCESS_KEY: _, ...partial } = s3Env("http://127.0.0.1:1");
   assert.throws(() => createBlobStore(partial), /S3_SECRET_ACCESS_KEY/);
 });
+
+test("source storage requires S3 even with no settings", () => {
+  assert.throws(() => createBlobStore({}), /S3_ENDPOINT/);
+  assert.throws(() => createBlobStore(s3Env("invalid")), /S3_ENDPOINT/);
+});

@@ -9,7 +9,7 @@ bun install --frozen-lockfile
 bun run dev
 ```
 
-Open http://127.0.0.1:5173. Vite forwards /api to Hono on port 4174. Development starts PostgreSQL 17 on 127.0.0.1:55432 with its own persistent volume. It ignores deployment database credentials. Stop the app with Ctrl+C and stop PostgreSQL with `bun run db:down`. To serve the production build locally, run `bun run build` followed by `bun run start` and open http://127.0.0.1:4174.
+Open http://127.0.0.1:5173. Vite forwards /api to Hono on port 4174. Development starts Garage on 127.0.0.1:59000 (see `apps/api/src/db/local.ts` for local S3 settings) and PostgreSQL 17 on 127.0.0.1:55432 with its own persistent volume. It ignores deployment database credentials. Stop the app with Ctrl+C and stop PostgreSQL with `bun run db:down`. To serve the production build locally, run `bun run build` followed by `bun run start` and open http://127.0.0.1:4174.
 
 Use **Dev login** to choose Local Alice or Local Bob. Alice simulates an editor. Bob has ordinary singer access. Both can record and score. Sign out to switch accounts or check guest playback. Only the loopback entry point used by `bun run dev` and `bun run start` enables these fake accounts. It uses the fixed development database and a fresh session key on each server start.
 
@@ -22,7 +22,7 @@ Use **Dev login** to choose Local Alice or Local Bob. Alice simulates an editor.
 - `packages/core/src/score` holds the score model. A `Score` is stored as written: measures with printed labels, time and key changes, repeats, voltas, segno, coda, fine and D.C./D.S. jumps; parts with stable ids, each with a main voice and optional divisi voices; notes with integer tick positions (10080 per quarter note), spelled pitches and syllables per verse. `unroll(score, meta)` computes the played `Performance` that playback, practice and scoring read. `validate.ts` checks a score, `edit.ts` holds the editor's pure operations, `mei.ts` writes MEI for the sheet view and `legacy.ts` converts the old expanded format.
 - `packages/core` also contains tuning, pitch filtering, take analysis, the text dump and changesets (`notation.ts`, `changeset.ts`) and the API contract (`api.ts`). It has no dependency on either app.
 - `apps/api/src/features/library/import` is the staged importer: `parse.ts` reads MusicXML faithfully, `interpret.ts` applies named rules that each record a decision an editor can override, and `checks.ts` compares optional MIDI, audio and PDF files with the unrolled score.
-- `apps/api/src/db/schema.ts` is the single Drizzle schema. Migrations live in `apps/api/drizzle`. `apps/api/src/blob` stores archived sources in an S3 bucket or on the filesystem behind one interface.
+- `apps/api/src/db/schema.ts` is the single Drizzle schema. Migrations live in `apps/api/drizzle`. `apps/api/src/blob` stores archived sources in a private S3 bucket.
 - `apps/web/src/features` has practice, library (editor and import), scoring, comments, setlists, sheet (Verovio) and help screens. `apps/cli` prints and corrects scores.
 - `tests` covers behavior across workspaces. PostgreSQL integration checks live in `apps/api/test`.
 
@@ -46,7 +46,7 @@ Without Hub configuration, deployed apps allow guest playback only. Upgrading fr
 
 ### Docker Compose
 
-Copy `.env.example` to `.env`. Use `openssl rand -hex 32` for POSTGRES_PASSWORD. Use hex so the password works in the connection URL. Run `docker compose up --build -d --wait`. The app listens on 127.0.0.1:4174 by default. Set APP_PORT to change the host port. Put an HTTPS proxy in front for remote microphone access. The `migrate` service applies pending migrations and exits before the app starts. Archived sources go to the `blobs` volume, or to an S3 bucket when the `S3_*` settings in `.env.example` are set; production uses its bucket on CSK's storage service. Back up the postgres volume, and the blobs volume if used, and avoid `docker compose down -v` when keeping data.
+Copy `.env.example` to `.env`. Use `openssl rand -hex 32` for POSTGRES_PASSWORD. Use hex so the password works in the connection URL. Run `docker compose up --build -d --wait`. The app listens on 127.0.0.1:4174 by default. Set APP_PORT to change the host port. Put an HTTPS proxy in front for remote microphone access. The `migrate` service applies pending migrations and exits before the app starts. Configure the S3 bucket in `.env` before starting. Copy any existing archives from the old blobs volume to the bucket with their object paths intact before upgrading. Back up PostgreSQL and the bucket. Avoid `docker compose down -v` when keeping data.
 
 ### Releases
 
