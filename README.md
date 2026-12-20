@@ -51,3 +51,9 @@ Copy `.env.example` to `.env`. Use `openssl rand -hex 32` for POSTGRES_PASSWORD.
 ### Releases
 
 Move the Unreleased entries in [CHANGELOG.md](CHANGELOG.md) into a section headed `## vX.Y.Z — YYYY-MM-DD`, merge, then tag that commit with `git tag -a vX.Y.Z -m "Utantill vX.Y.Z"` and push the tag. The [release workflow](.github/workflows/release.yml) runs the checks, publishes `ghcr.io/<owner>/utantill` tagged with the version and `sha-<commit>`, and drafts a GitHub pre-release with the changelog section and image digest. Review and publish the draft. Production changes only when `csk-infra` pins the new digest.
+
+## Portainer maintenance
+
+Open a console in `app` in its default working directory. Run `bun cli.ts` or `bun cli.ts --simple` for the same numbered, read-only menu. Press Enter or 0 to exit. Verify the target against the stack, since the banner uses `UTANTILL_ORIGIN`.
+
+Use `bun cli.ts health` or `bun cli.ts db check` for individual checks (exit 1 on failure). Table access does not prove all migrations ran. See `bun cli.ts db migration-help` for the separate migration job.

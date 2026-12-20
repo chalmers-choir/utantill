@@ -30,6 +30,7 @@ COPY --from=build /app/apps/api/dist/server.mjs /app/apps/api/dist/migrate.mjs .
 COPY --from=build /app/apps/web/dist ./apps/web/dist
 COPY --from=build /app/apps/api/drizzle ./drizzle
 RUN mkdir -p /app/.data/blobs && chown -R bun /app/.data
+COPY cli.ts ./
 USER bun
 EXPOSE 4174
 CMD ["bun", "server.mjs"]

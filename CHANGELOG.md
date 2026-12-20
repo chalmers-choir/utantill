@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Operators can run `bun cli.ts` in the application container for read-only health and database checks.
+
 ### Deployment
 
 - **Configuration:** Move existing local archives to S3 before upgrading. S3 is required. Incomplete Hub settings disable sign-in and the startup log lists missing settings.
