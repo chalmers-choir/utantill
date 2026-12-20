@@ -33,6 +33,6 @@
     "esbuild": "0.25.12"
   },
   "dependencies": {
-    "@chalmers-choir/maintenance": "github:chalmers-choir/csk-infra#265e4b1473e954abe72df221d66e420f3a15a021"
+    "@chalmers-choir/maintenance": "github:chalmers-choir/csk-infra#08d6d8c72c710c3b7939f9e574e53b76ed4b54c6"
   }
 }
