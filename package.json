@@ -31,5 +31,8 @@
   "overrides": {
     "zod": "4.6.7",
     "esbuild": "0.25.12"
+  },
+  "dependencies": {
+    "@chalmers-choir/maintenance": "github:chalmers-choir/csk-infra#maintenance-v0.1.0"
   }
 }
