@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createAuthenticatedApp } from "../apps/api/src/auth/routes";
-import { canEditLibrary, displayName, readHubConfig } from "../apps/api/src/auth/hub";
+import { canEditLibrary, displayName, hubStatus, readHubConfig } from "../apps/api/src/auth/hub";
 
 const origin = "http://127.0.0.1:5173";
 const path = "/api/auth/dev/sign-in";
@@ -11,7 +11,11 @@ function login(singer: string, source = origin) {
 
 test("missing Hub configuration keeps private APIs locked and dev login unavailable", async () => {
   assert.equal(readHubConfig({}), undefined);
-  assert.throws(() => readHubConfig({ UTANTILL_HUB_CLIENT_ID: "partial" }));
+  const status = hubStatus({ UTANTILL_HUB_CLIENT_SECRET: "private" });
+  assert.match(status, /missing UTANTILL_HUB_ISSUER, UTANTILL_HUB_CLIENT_ID, UTANTILL_ORIGIN/);
+  assert.ok(!status.includes("private"));
+  assert.equal(readHubConfig({ UTANTILL_HUB_CLIENT_ID: "partial" }), undefined);
+  assert.throws(() => readHubConfig({ UTANTILL_HUB_ISSUER: "http://hub.example" }));
   const app = createAuthenticatedApp();
   assert.equal((await app.request(path, login("alice"))).status, 404);
   assert.equal((await app.request("/api/auth/login")).status, 503);

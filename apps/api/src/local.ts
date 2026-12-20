@@ -1,9 +1,11 @@
 import { fileURLToPath } from "node:url";
-import { localUrl } from "./db/local";
+import { localUrl, localStorageSettings } from "./db/local";
 import { connect } from "./db/connection";
 import { setUp } from "./db/setup";
 import { start } from "./serve";
 
+// Keep local imports away from deployment buckets, even with a deployment .env.
+Object.assign(process.env, localStorageSettings);
 const db = connect(localUrl);
 const web = fileURLToPath(new URL("../../web/dist/", import.meta.url));
 // Only this entry point uses the fixed local database and fake singers.
