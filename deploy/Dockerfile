@@ -14,7 +14,7 @@ COPY apps/web/package.json apps/web/
 COPY packages/core/package.json packages/core/
 RUN --mount=type=cache,target=/root/.bun/install/cache bun install --frozen-lockfile --network-concurrency 8
 COPY . .
-RUN bun run build
+RUN bun run build && bun build cli.ts --target=bun --outfile=cli.mjs
 
 FROM oven/bun:1.4.5-slim
 WORKDIR /app
@@ -30,7 +30,7 @@ COPY --from=build /app/apps/api/dist/server.mjs /app/apps/api/dist/migrate.mjs .
 COPY --from=build /app/apps/web/dist ./apps/web/dist
 COPY --from=build /app/apps/api/drizzle ./drizzle
 RUN mkdir -p /app/.data/blobs && chown -R bun /app/.data
-COPY cli.ts ./
+COPY --from=build /app/cli.mjs ./cli.ts
 USER bun
 EXPOSE 4174
 CMD ["bun", "server.mjs"]

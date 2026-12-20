@@ -1,20 +1,5 @@
+import { maintenance, targetLabel } from "@chalmers-choir/maintenance";
 import { SQL } from "bun";
-import { createInterface } from "node:readline";
-
-function target(origin = process.env.UTANTILL_ORIGIN) {
-  const host = origin && URL.canParse(origin) ? new URL(origin).hostname : "";
-  switch (host) {
-    case "utantill.chalmerssangkor.se":
-      return "WARNING — PRODUCTION";
-    case "staging-utantill.chalmerssangkor.se":
-      return "STAGING";
-    case "localhost":
-    case "127.0.0.1":
-      return "LOCAL";
-    default:
-      return "WARNING — UNKNOWN target. Verify the deployment.";
-  }
-}
 
 async function health() {
   const port = Number(process.env.API_PORT ?? 4174);
@@ -33,7 +18,9 @@ async function database() {
   const db = new SQL(url, { max: 1, connectionTimeout: 5 });
   try {
     await db`select 1 from public.sources, public.songs limit 0`;
-    console.log("public.sources and public.songs are readable. Migration history was not checked.");
+    console.log(
+      "public.sources and public.songs are readable. Migration history was not checked.",
+    );
   } finally {
     await db.close();
   }
@@ -48,53 +35,29 @@ function migrations() {
 }
 
 const commands = [
-  { group: "Diagnostics", id: "health", label: "Check API health", run: health },
-  { group: "Database", id: "db check", label: "Check table access", run: database },
-  { group: "Database", id: "db migration-help", label: "Show migration instructions", run: migrations },
+  {
+    group: "Diagnostics",
+    id: "health",
+    label: "Check API health",
+    run: health,
+  },
+  {
+    group: "Database",
+    id: "db check",
+    label: "Check table access",
+    run: database,
+  },
+  {
+    group: "Database",
+    id: "db migration-help",
+    label: "Show migration instructions",
+    run: migrations,
+  },
 ];
 
-async function execute(command: (typeof commands)[number]) {
-  try {
-    await command.run();
-    return 0;
-  } catch {
-    console.error(`${command.label} failed. Check service status and configuration.`);
-    return 1;
-  }
-}
-
-function choices() {
-  commands.forEach(({ group, label }, index) => console.log(`${index + 1}. ${group} — ${label}`));
-  console.log("0. Exit");
-}
-
-async function menu() {
-  const input = createInterface({ input: process.stdin, terminal: false, crlfDelay: Infinity });
-  try {
-    choices();
-    for await (const line of input) {
-      const answer = line.trim();
-      if (!answer || answer === "0") break;
-      const command = commands.find((_, index) => String(index + 1) === answer);
-      if (command) await execute(command);
-      else console.log("Choose a listed number or press Enter to exit.");
-      choices();
-    }
-  } finally {
-    input.close();
-  }
-}
-
-console.log(`Utantill · ${process.env.APP_VERSION ?? "dev"} · ${target()}`);
-const args = process.argv.slice(2);
-const action = args.join(" ");
-const command = commands.find(({ id }) => id === action);
-if (command) {
-  process.exitCode = await execute(command);
-} else if (action === "--simple" || (!args.length && process.stdin.isTTY && process.stdout.isTTY)) {
-  await menu();
-} else {
-  console.log("bun cli.ts (interactive terminal) or bun cli.ts --simple (numbered menu)");
-  for (const { id, label } of commands) console.log(`bun cli.ts ${id} — ${label}`);
-  if (args.length && action !== "--help") process.exitCode = 2;
-}
+const target = targetLabel(
+  process.env.UTANTILL_ORIGIN,
+  ["utantill.chalmerssangkor.se"],
+  "staging-utantill.chalmerssangkor.se",
+);
+process.exitCode = await maintenance("Utantill", target, commands);
