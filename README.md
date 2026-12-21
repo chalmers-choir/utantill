@@ -54,6 +54,13 @@ Change only `VERSION` to declare a release. Review the PR preview before merging
 Ordinary PRs need no release edits. See [releasing](https://github.com/chalmers-choir/.github/blob/main/docs/releasing.md)
 and [deployment policy](https://github.com/chalmers-choir/csk-infra/blob/main/docs/deployment-policy.md).
 
+To announce an update, copy [v0.0.6](releases/v0.0.6.json) to `releases/vX.Y.Z.json`
+and update the version, date, English and Swedish text. The web build lists entries
+up to `VERSION` at `/changelog` and uses the newest one in the library. Restart
+Vite after changing notes locally. Put optional editor guidance in
+`releases/editors/vX.Y.Z.json` using the same format. Only editors see it in
+the library, but all notes ship in the public bundle.
+
 ## Portainer maintenance
 
 Open a console in `app` in its default working directory. Run `bun cli.ts` for the interactive menu or `bun cli.ts --simple` for numbered choices. Choose Back or Exit to leave. Verify the target against the stack, since the banner uses `UTANTILL_ORIGIN`.

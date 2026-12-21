@@ -1,0 +1,48 @@
+{
+  "version": "0.0.1",
+  "date": "2026-12-18",
+  "locales": {
+    "en": {
+      "summary": "Pick a voice, slow down a tricky passage or see how much you remember without the score.",
+      "changes": [
+        {
+          "title": "Start with your part",
+          "description": "Search by title or composer, choose a voice and adjust the choir mix. Follow the score and lyrics, change tempo or loop a few measures."
+        },
+        {
+          "title": "Practise nine ways",
+          "description": "Open score and Phrase by phrase keep the music in view. Try Slow build, Tap the rhythm or Follow my voice to work on timing and pitch."
+        },
+        {
+          "title": "Sing from memory",
+          "description": "Hide bars with Missing bars, recall words with Finish the line or follow just the lyrics in Concert. Concert test saves pitch feedback until the end."
+        },
+        {
+          "title": "After signing in",
+          "description": "Open shared setlists, discuss passages in comments and download available sources. Calibrate your microphone, record a take and review your own pitch against the music."
+        }
+      ]
+    },
+    "sv": {
+      "summary": "Välj stämma, sänk tempot i ett svårt avsnitt eller testa hur mycket du kan utantill.",
+      "changes": [
+        {
+          "title": "Börja med din stämma",
+          "description": "Sök på titel eller tonsättare, välj stämma och justera balansen i kören. Följ med i noter och text, ändra tempo eller upprepa några takter."
+        },
+        {
+          "title": "Öva på nio olika sätt",
+          "description": "I Open score och Phrase by phrase ser du noterna hela tiden. Prova Slow build, Tap the rhythm eller Follow my voice för att öva rytm och intonation."
+        },
+        {
+          "title": "Sjung utantill",
+          "description": "Dölj takter med Missing bars, fyll i texten med Finish the line eller följ bara texten i Concert. I Concert test får du återkoppling på intonationen först när du har sjungit klart."
+        },
+        {
+          "title": "När du har loggat in",
+          "description": "Öppna delade låtlistor, diskutera avsnitt i kommentarerna och ladda ner tillgängliga källfiler. Kalibrera mikrofonen, spela in dig själv och jämför med noterna."
+        }
+      ]
+    }
+  }
+}
