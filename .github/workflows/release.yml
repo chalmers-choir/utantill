@@ -1,38 +1,31 @@
-# Publishes the release image when a version tag is pushed, then drafts the GitHub Release.
-#
-#   git tag -a v0.1.0 -m "Utantill v0.1.0" && git push origin v0.1.0
-#
-# Runs the checks on the tagged commit, then chalmers-choir/.github's shared release workflow: it
-# builds deploy/Dockerfile, pushes ghcr.io/<owner>/utantill tagged with the version and
-# sha-<commit>, and drafts a pre-release (0.x or -rc) with the CHANGELOG section and the image
-# digest. A maintainer reviews and publishes the draft. Publishing deploys nothing: production
-# changes when csk-infra pins the new digest.
-
 name: Release
-
 on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, labeled, unlabeled, ready_for_review]
   push:
-    tags: ["v[0-9]+.[0-9]+.[0-9]+*"]
-
-concurrency:
-  group: release-${{ github.ref }}
-  cancel-in-progress: false
-
+    branches: [main]
 permissions:
   contents: read
-
 jobs:
   checks:
+    if: github.event_name == 'push'
     uses: ./.github/workflows/checks.yml
 
   release:
     needs: checks
-    uses: chalmers-choir/.github/.github/workflows/release.yml@v1
+    if: >-
+      !cancelled() && (github.event_name == 'pull_request' || needs.checks.result == 'success')
+    uses: chalmers-choir/.github/.github/workflows/app-release.yml@e407473da74f1c47ee856001fa83034b7bdb0aa5
     permissions:
       contents: write
+      pull-requests: write
       packages: write
+    secrets:
+      CSK_INFRA_TOKEN: ${{ secrets.CSK_INFRA_TOKEN }}
     with:
-      title: Utantill
+      shared-ref: e407473da74f1c47ee856001fa83034b7bdb0aa5
+      migrations: apps/api/drizzle
       images: |
         [
           { "name": "utantill", "label": "App", "file": "deploy/Dockerfile" }
