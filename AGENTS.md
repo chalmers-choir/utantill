@@ -1,4 +1,6 @@
 
-## Changelog
+## Releases
 
-For user-visible changes, add a short English entry under Unreleased in [CHANGELOG.md](CHANGELOG.md). Flag access, migration and configuration changes. At release time, move those entries to a dated version and prepend English singer and editor notes in [WhatsNew.tsx](apps/web/src/features/library/WhatsNew.tsx). Keep the latest published version first. Keep editor guidance scoped to editors in the library.
+Change only `VERSION` to declare a release. Review the PR preview before merging.
+Ordinary PRs need no release edits. See [releasing](https://github.com/chalmers-choir/.github/blob/main/docs/releasing.md)
+and [deployment policy](https://github.com/chalmers-choir/csk-infra/blob/main/docs/deployment-policy.md).

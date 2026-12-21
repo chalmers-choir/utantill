@@ -31,6 +31,9 @@ COPY --from=build /app/apps/web/dist ./apps/web/dist
 COPY --from=build /app/apps/api/drizzle ./drizzle
 RUN mkdir -p /app/.data/blobs && chown -R bun /app/.data
 COPY --from=build /app/cli.mjs ./cli.ts
+# Bind runtime reporting to this image even if Compose overrides APP_VERSION.
+RUN printf '%s\n' "$APP_VERSION" > /app/build-version.txt
 USER bun
+ENTRYPOINT ["sh", "-ec", "APP_VERSION=$(cat /app/build-version.txt); export APP_VERSION; exec \"$@\"", "release"]
 EXPOSE 4174
 CMD ["bun", "server.mjs"]
