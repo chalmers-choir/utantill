@@ -5,7 +5,7 @@
     "": {
       "name": "utantill",
       "dependencies": {
-        "@chalmers-choir/maintenance": "github:chalmers-choir/csk-infra#maintenance-v0.1.0",
+        "@chalmers-choir/maintenance": "0.1.0",
       },
       "devDependencies": {
         "@types/bun": "^1.4.5",
@@ -127,7 +127,7 @@
 
     "@borewit/text-codec": ["@borewit/text-codec@0.2.3", "", {}, "sha512-49CycTz1aAZmvFcwkeFyhud1HUmRIB5Tabf7ALV+VA4Iu85MTfz2cUwzPagMFAdVBvrWdkCxG67I30tUwwpKsw=="],
 
-    "@chalmers-choir/maintenance": ["@chalmers-choir/maintenance@github:chalmers-choir/csk-infra#0c46cf9", { "dependencies": { "@clack/prompts": "1.9.0" } }, "chalmers-choir-csk-infra-0c46cf9", "sha512-dGM1/2w1I4GCjUnaturDjXPdzwDzLKR0rd9dfn95kL6i41/TPu1D7zVOQ8g37OPinu22Ylvg8ffZuo6cieIbtA=="],
+    "@chalmers-choir/maintenance": ["@chalmers-choir/maintenance@0.1.0", "", { "dependencies": { "@clack/prompts": "1.9.0" } }, "sha512-Ja6h3TNVTmhjZAZBf4UKRu408cNookRasyfY4dsSGaD2hTlS8QEs6kg8PI2jo4pasbDZxCgYRGCFZrbqK29cwQ=="],
 
     "@clack/core": ["@clack/core@1.6.0", "", { "dependencies": { "fast-string-width": "^3.0.2", "fast-wrap-ansi": "^0.2.0", "sisteransi": "^2.0.0" } }, "sha512-4GZynIB2IIe431odxesswvWTCP6orvqd6e2b07b3VFWBQRqUqIHc/EPIZwFoKS692QBp+ooPuXKaJV8g4kXuYA=="],
 
