@@ -3,9 +3,12 @@ import { SQL } from "bun";
 import { readS3Settings } from "./apps/api/src/blob";
 import { listKeys, storageUsage } from "./apps/api/src/blob/usage";
 import { connect } from "./apps/api/src/db/connection";
+import { readEnv } from "./apps/api/src/env";
+
+const env = readEnv();
 
 async function health() {
-  const port = Number(process.env.API_PORT ?? 4174);
+  const port = Number(env.PORT || 4174);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error();
   const response = await fetch(`http://127.0.0.1:${port}/api/health`, {
     signal: AbortSignal.timeout(5000),
@@ -88,9 +91,5 @@ const commands: Command[] = [
   },
 ];
 
-const target = targetLabel(
-  process.env.UTANTILL_ORIGIN,
-  ["utantill.chalmerssangkor.se"],
-  "staging-utantill.chalmerssangkor.se",
-);
+const target = targetLabel(env.APP_ORIGIN, ["utantill.chalmerssangkor.se"], "staging-utantill.chalmerssangkor.se");
 process.exitCode = await maintenance("Utantill", target, commands);

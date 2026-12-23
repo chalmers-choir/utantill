@@ -35,4 +35,6 @@ RUN printf '%s\n' "$APP_VERSION" > /app/build-version.txt
 USER bun
 ENTRYPOINT ["sh", "-ec", "APP_VERSION=$(cat /app/build-version.txt); export APP_VERSION; exec \"$@\"", "release"]
 EXPOSE 4174
+HEALTHCHECK --interval=10s --timeout=5s --start-period=30s --retries=5 \
+  CMD ["bun", "-e", "const { PORT, API_PORT } = process.env; const r = await fetch(`http://127.0.0.1:${PORT || API_PORT || 4174}/api/health`); process.exit(r.ok ? 0 : 1)"]
 CMD ["bun", "server.mjs"]

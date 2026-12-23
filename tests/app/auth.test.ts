@@ -11,11 +11,11 @@ function login(singer: string, source = origin) {
 
 test("missing Hub configuration keeps private APIs locked and dev login unavailable", async () => {
   assert.equal(readHubConfig({}), undefined);
-  const status = hubStatus({ UTANTILL_HUB_CLIENT_SECRET: "private" });
-  assert.match(status, /missing UTANTILL_HUB_ISSUER, UTANTILL_HUB_CLIENT_ID, UTANTILL_ORIGIN/);
+  const status = hubStatus({ OIDC_CLIENT_SECRET: "private" });
+  assert.match(status, /missing OIDC_ISSUER, OIDC_CLIENT_ID, APP_ORIGIN/);
   assert.ok(!status.includes("private"));
-  assert.equal(readHubConfig({ UTANTILL_HUB_CLIENT_ID: "partial" }), undefined);
-  assert.throws(() => readHubConfig({ UTANTILL_HUB_ISSUER: "http://hub.example" }));
+  assert.equal(readHubConfig({ OIDC_CLIENT_ID: "partial" }), undefined);
+  assert.throws(() => readHubConfig({ OIDC_ISSUER: "http://hub.example" }));
   const app = createAuthenticatedApp();
   assert.equal((await app.request(path, login("alice"))).status, 404);
   assert.equal((await app.request("/api/auth/login")).status, 503);
@@ -71,10 +71,10 @@ test("private responses cannot be cached and document policies match both hosts"
 
 test("sends the request ID along to Hub", async (t) => {
   const settings = readHubConfig({
-    UTANTILL_HUB_ISSUER: "https://hub.example",
-    UTANTILL_HUB_CLIENT_ID: "utantill",
-    UTANTILL_HUB_CLIENT_SECRET: "hub-client-secret",
-    UTANTILL_ORIGIN: "https://utantill.example",
+    OIDC_ISSUER: "https://hub.example",
+    OIDC_CLIENT_ID: "utantill",
+    OIDC_CLIENT_SECRET: "hub-client-secret",
+    APP_ORIGIN: "https://utantill.example",
   })!;
   const sent: (string | null)[] = [];
   t.mock.method(globalThis, "fetch", async (_url: string, init?: RequestInit) => {

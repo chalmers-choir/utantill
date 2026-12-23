@@ -2,14 +2,29 @@ import { createHubSignIn, readHubConfig } from "./auth/hub";
 import { createAuthenticatedApp, type SignIn } from "./auth/routes";
 import { createBlobStore, type BlobStore } from "./blob";
 import type { Database } from "./db/connection";
+import { readEnv } from "./env";
 import { registerComments } from "./features/library/comments";
 import { registerSongs } from "./features/library/routes";
 import { registerPractice } from "./features/practice/routes";
 import { registerSetlists } from "./features/setlists/routes";
+import { log } from "./log";
 
 function configuredHub() {
-  const settings = readHubConfig(process.env);
+  const settings = readHubConfig(readEnv());
   return settings && createHubSignIn(settings);
+}
+
+/** Fails when the database hangs, so that the health check answers in time. */
+async function withTimeout<T>(work: PromiseLike<T>, ms = 3000) {
+  let timer: Timer | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`No answer within ${ms} ms`)), ms);
+  });
+  try {
+    return await Promise.race([work, timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export function createApp(
@@ -34,8 +49,9 @@ export function createApp(
     const environment = process.env.ENVIRONMENT;
     c.header("Cache-Control", "no-store");
     try {
-      await db.execute("SELECT 1 FROM songs LIMIT 1");
-    } catch {
+      await withTimeout(db.execute("SELECT 1 FROM songs LIMIT 1"));
+    } catch (error) {
+      log.error("health.failed", { err: error });
       return c.json({ status: "unavailable", version, environment }, 503);
     }
     return c.json({ status: "ok", version, environment });

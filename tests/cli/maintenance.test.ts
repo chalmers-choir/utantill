@@ -6,9 +6,9 @@ function run(args: string[], input = "") {
     stdin: Buffer.from(input),
     env: {
       ...process.env,
-      UTANTILL_ORIGIN: "https://utantill.chalmerssangkor.se",
+      APP_ORIGIN: "https://utantill.chalmerssangkor.se",
       DATABASE_URL: "",
-      API_PORT: "secret-invalid-port",
+      PORT: "secret-invalid-port",
     },
   });
   return {

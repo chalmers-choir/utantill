@@ -1,5 +1,6 @@
 import { hubStatus } from "./auth/hub";
 import { connect } from "./db/connection";
+import { readEnv } from "./env";
 import { log } from "./log";
 import { start } from "./serve";
 
@@ -8,5 +9,5 @@ import { start } from "./serve";
 start(connect(), "0.0.0.0");
 
 log.info("api.started", {
-  features: ["✓ Database", "✓ Source storage (S3)", hubStatus(process.env)],
+  features: ["✓ Database", "✓ Source storage (S3)", hubStatus(readEnv())],
 });
