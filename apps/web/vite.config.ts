@@ -1,19 +1,25 @@
-import { readFileSync } from "node:fs";
-import { loadReleases } from "./releases";
+import { readdirSync, readFileSync } from "node:fs";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
 const version = readFileSync(new URL("../../VERSION", import.meta.url), "utf8").trim();
-const directory = new URL("../../releases/", import.meta.url);
 
-export default defineConfig(({ command }) => ({
+function readReleases(folder: string) {
+  const directory = new URL(`../../${folder}/`, import.meta.url);
+  return readdirSync(directory)
+    .filter((name) => name.endsWith(".json"))
+    .map((name) => JSON.parse(readFileSync(new URL(name, directory), "utf8")));
+}
+
+export default defineConfig({
   define: {
-    UTANTILL_RELEASES: JSON.stringify(loadReleases(directory, version, command === "serve")),
-    EDITOR_RELEASES: JSON.stringify(loadReleases(new URL("editors/", directory), version, command === "serve")),
+    UTANTILL_VERSION: JSON.stringify(version),
+    UTANTILL_RELEASES: JSON.stringify(readReleases("releases")),
+    EDITOR_RELEASES: JSON.stringify(readReleases("releases-editors")),
   },
   plugins: [react(), tailwindcss()],
   // Keep the React runtime cacheable across releases of the score and player.
   build: { rollupOptions: { output: { manualChunks: { react: ["react", "react-dom/client"] } } } },
   server: { host: "127.0.0.1", proxy: { "/api": "http://127.0.0.1:4174" } },
-}));
+});

@@ -9,13 +9,14 @@ CSK runs Utantill from [csk-infra](https://github.com/chalmers-choir/csk-infra/t
 - `bun run db:migrate` applies migrations, adds an example song to an empty library and exits. It needs a role that can change the schema.
 - `bun server.mjs` (the default) serves the web app and API on port 4174. Its role only needs to read and write rows. Start it after the migration succeeds.
 
-`GET /api/health` returns the version, and 503 when the database doesn't answer. The startup log lists which features are configured.
+`GET /api/health` returns the version and environment, and 503 when the database doesn't answer. The startup log lists which features are configured.
 
 ## Configuration
 
 | Variable | Value |
 | --- | --- |
 | `DATABASE_URL` | PostgreSQL 17 |
+| `ENVIRONMENT` | `staging`, `production` and so on. Prerelease notes stay hidden in production and when it is missing. |
 | `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | A private bucket for source archives. Required. |
 | `S3_REGION` | Defaults to `garage` |
 | `UTANTILL_ORIGIN` | Public origin, for example `https://utantill.chalmerssangkor.se` |

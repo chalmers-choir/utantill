@@ -23,16 +23,18 @@ export function createApp(db: Database, hub: SignIn | undefined = configuredHub(
     info: { title: "Utantill", version: "1" },
   });
   // The health check every CSK app serves. version is the release the image was built from, so
-  // csk-infra's post-deploy check can wait for a new one.
+  // csk-infra's post-deploy check can wait for a new one. The web app reads environment to decide
+  // whether to announce prereleases.
   app.get("/api/health", async (c) => {
     const version = process.env.APP_VERSION ?? "dev";
+    const environment = process.env.ENVIRONMENT;
     c.header("Cache-Control", "no-store");
     try {
       await db.execute("SELECT 1 FROM songs LIMIT 1");
     } catch {
-      return c.json({ status: "unavailable", version }, 503);
+      return c.json({ status: "unavailable", version, environment }, 503);
     }
-    return c.json({ status: "ok", version });
+    return c.json({ status: "ok", version, environment });
   });
   app.all("/api/*", (c) => c.json({ message: "Not found" }, 404));
   return app;

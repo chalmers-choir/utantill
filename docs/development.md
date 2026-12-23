@@ -32,8 +32,14 @@ Put a test where its subject belongs, not where its imports live. A rule about h
 
 The choir's scores can't be committed, so run this by hand after changing the importer or `unroll`. Point `UTANTILL_CORPUS` at a folder of MusicXML files (default `~/Downloads/MusicXML`). The script rewrites `tests/corpus-summary.txt`, one line per score. Review its diff and commit it with your change. Full results go to `.corpus/new`, and are compared with the first importer's results in `.corpus/legacy` if you have them. `--only TEXT` checks matching files without touching the summary. `scripts/convert-mscz.sh` converts MuseScore files.
 
-## Release notes
+## Releases
 
-Singers read curated notes in the library and at `/changelog`. To announce an update, copy [v0.0.6](../releases/v0.0.6.json) to `releases/vX.Y.Z.json` and update the version, date, and English and Swedish text. The build includes notes up to `VERSION`. Restart Vite after changing them.
+Ordinary pull requests need no release edits. To release, follow [CSK's release guide](https://github.com/chalmers-choir/.github/blob/main/docs/releasing.md): change `VERSION`, and add the announcement in the same pull request. The Release check validates both and previews them.
 
-Optional guidance for editors goes in `releases/editors/vX.Y.Z.json` in the same format. Only editors see it in the library, but it ships in the public bundle, so keep secrets out.
+### Release notes
+
+Singers read curated notes in the library and at `/changelog`. Write them in `releases/vX.Y.Z.json` in English and Swedish ([format](https://github.com/chalmers-choir/csk-shared/tree/main/packages/release-notes)). If singers won't notice the release, a reviewer can exempt it with the label `skip-whats-new`.
+
+The library announces only the running version. Prereleases show outside production only, where `ENVIRONMENT` says so. Restart Vite after changing the notes.
+
+Optional guidance for editors goes in `releases-editors/vX.Y.Z.json` in the same format, beside an announcement for the same version. Only editors see it, but it ships in the public bundle, so keep secrets out. It has its own directory because the Release check allows only announcements in `releases/`; `bun run test:app` checks it instead.
