@@ -1,7 +1,10 @@
 import { createHash } from "node:crypto";
+import { requestLogger } from "@chalmers-choir/logging/hono";
 import { OpenAPIHono } from "@hono/zod-openapi";
 import type { Context } from "hono";
+import { HTTPException } from "hono/http-exception";
 import { deleteCookie, getSignedCookie, setSignedCookie } from "hono/cookie";
+import { log } from "../log";
 import { hubCallbackPath, type HubSignIn, type SignInTransaction } from "./hub";
 
 const lifetime = 12 * 60 * 60;
@@ -28,6 +31,12 @@ export function createAuthenticatedApp(hub?: SignIn) {
         return c.json({ message: `Invalid request: ${issue?.path.join(".")} ${issue?.message}` }, 400);
       }
     },
+  });
+  app.use("/api/*", requestLogger(log));
+  app.onError((error, c) => {
+    if (error instanceof HTTPException) return error.getResponse();
+    log.error("request.failed", { err: error });
+    return c.text("Internal Server Error", 500);
   });
   app.use("*", async (c, next) => {
     c.header("X-Content-Type-Options", "nosniff");
