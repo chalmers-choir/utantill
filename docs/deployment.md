@@ -11,6 +11,8 @@ CSK runs Utantill from [csk-infra](https://github.com/chalmers-choir/csk-infra/t
 
 `GET /api/health` returns the version and environment, and 503 when the database doesn't answer. The `api.started` log entry lists which features are configured.
 
+Every 5 minutes, a deployed Utantill also checks its public address, the storage and Hub sign-in and logs each result as `feature.checked`, with a `reason` when it failed. The [health page in Grafana](https://github.com/chalmers-choir/csk-infra/blob/main/docs/observability.md#dashboards) shows them for every app. These checks never affect `/api/health`.
+
 Logs are one JSON object per line in the [format all CSK apps share](https://github.com/chalmers-choir/.github/blob/main/docs/application-contract.md). Each API request is logged as `request.completed`, and its `requestId` is also in the response's `X-Request-ID`.
 
 ## Configuration
