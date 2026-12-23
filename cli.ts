@@ -1,5 +1,8 @@
 import { type Command, maintenance, targetLabel } from "@chalmers-choir/maintenance";
 import { SQL } from "bun";
+import { readS3Settings } from "./apps/api/src/blob";
+import { listKeys, storageUsage } from "./apps/api/src/blob/usage";
+import { connect } from "./apps/api/src/db/connection";
 
 async function health() {
   const port = Number(process.env.API_PORT ?? 4174);
@@ -23,6 +26,28 @@ async function database() {
     );
   } finally {
     await db.close();
+  }
+}
+
+async function storage() {
+  const keys = await listKeys(readS3Settings(process.env));
+  const db = connect();
+  try {
+    const { sources, takes, untracked, missing } = await storageUsage(db, keys);
+    const mb = (bytes: number) => (bytes / 1e6).toFixed(1) + " MB";
+    console.log(
+      [
+        `Source archives: ${sources.count}, ${mb(sources.bytes)}. ${sources.unused} no longer used by a song.`,
+        `Takes: ${takes.count}, ${mb(takes.bytes)} in PostgreSQL.`,
+        `Bucket objects without a row: ${untracked.length}. An import in progress counts as one.`,
+        `Rows without a bucket object: ${missing.length}.`,
+        ...untracked.map((key) => "  untracked " + key),
+        ...missing.map((key) => "  missing " + key),
+      ].join("\n"),
+    );
+    if (missing.length) throw new Error();
+  } finally {
+    await db.$client.end();
   }
 }
 
@@ -55,6 +80,13 @@ const commands: Command[] = [
     label: "Show migration instructions",
     effect: "read",
     run: migrations,
+  },
+  {
+    group: "Storage",
+    id: "storage check",
+    label: "Report storage use and lost archives",
+    effect: "read",
+    run: storage,
   },
 ];
 

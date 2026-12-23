@@ -3,7 +3,7 @@ import { Maximize, Minimize, AudioLines, Target } from "lucide-react";
 import { Button } from "../../shared/ui/button";
 import { signed, tuning } from "@utantill/core/take";
 import { noteName } from "@utantill/core/music";
-import { practice } from "./session";
+import { practice } from "./session/session";
 import { singer } from "../../app/auth";
 
 function RecordingControls() {

@@ -19,7 +19,7 @@ import {
 import { Button } from "../../shared/ui/button";
 import { time } from "../../shared/time";
 import { Range, Popup } from "./Controls";
-import { practice } from "./session";
+import { practice } from "./session/session";
 
 function setTempo(v: number) {
   const playing = practice.running;

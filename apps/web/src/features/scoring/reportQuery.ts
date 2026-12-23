@@ -1,6 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import type { Report } from "@utantill/core/report";
-import { practiceUrl, waitForSave } from "../practice/session";
+import { practiceUrl, waitForSave } from "../practice/session/session";
 
 export function reportQuery() {
   const url = practiceUrl();

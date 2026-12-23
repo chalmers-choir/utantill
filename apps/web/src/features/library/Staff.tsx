@@ -16,8 +16,8 @@ import {
 } from "@utantill/core/score";
 import { signed } from "@utantill/core/take";
 import { tempoLabel } from "@utantill/core/tempo";
-import { bottom, clefs, lineY, Note, Rest, Signature, TimeSignature } from "../practice/Symbols";
-import { layoutScore, visible, type LayoutNote } from "../practice/engraving";
+import { bottom, clefs, lineY, Note, Rest, Signature, TimeSignature } from "../practice/notation/Symbols";
+import { layoutScore, visible, type LayoutNote } from "../practice/notation/engraving";
 import type { Selection } from "./draftStore";
 
 export const clefNumber = { treble: 0, treble8: 2, bass: 3 } as const;

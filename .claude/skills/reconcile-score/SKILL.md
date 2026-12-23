@@ -17,4 +17,4 @@ The stored score is the score as written, like the PDF: each printed bar appears
 
 5. **Plan.** Run `bun run cli plan <changeset>`. Fix every error the plan reports and run it again until it writes the plan. Then read the printed diff once more against the source: each changed line should match the PDF exactly. Check that note changes did not drop syllables.
 
-6. **Ask for approval.** Show the user the plan summary, the path to the `.plan.html` diff and your open questions. Tell them how to apply it: open the song in the editor, choose **Open plan**, select the `.plan.json`, review the listed bars and choose **Save changes**. Update the changeset and re-plan for any correction they ask for. If someone saved the song in the meantime, the editor refuses the plan as stale: dump again and rebuild it.
+6. **Ask for approval.** Show the user the plan summary, the path to the `.plan.html` diff and your open questions. Point them to the apply steps in the CLI README. Update the changeset and re-plan for any correction they ask for. If someone saved the song in the meantime, the editor refuses the plan as stale: dump again and rebuild it.

@@ -3,8 +3,8 @@ import type { CommentAnchor } from "@utantill/core/api";
 import { printedBar, printedLabel } from "@utantill/core/passes";
 import type { Performance, PlayedNote } from "@utantill/core/score";
 import { CommentsPanel, useComments, type CommentTarget } from "../comments";
-import { noteKey, type Marks } from "./Score";
-import { practice } from "./session";
+import { noteKey, type Marks } from "./notation/Score";
+import { practice } from "./session/session";
 
 // Played bars and notes that carry open comments.
 export function useMarks(song: Performance): { marks?: Marks; open: number } {

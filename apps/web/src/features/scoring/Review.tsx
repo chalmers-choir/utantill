@@ -19,7 +19,7 @@ import {
   tuning,
   type Take,
 } from "@utantill/core/take";
-import type { Result } from "../practice/engine";
+import type { Result } from "../practice/audio/engine";
 
 export type Session = Omit<Result, "take"> & {
   take: Take | null;

@@ -1,6 +1,6 @@
 import { useEffect, useReducer } from "react";
 import { Outlet } from "@tanstack/react-router";
-import { practice } from "../features/practice/session";
+import { practice } from "../features/practice/session/session";
 import { Header } from "./Header";
 import { Version } from "../features/practice/PracticePage";
 

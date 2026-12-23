@@ -2,9 +2,9 @@ import type { ReactNode } from "react";
 import { SlidersVertical, Volume2, VolumeX } from "lucide-react";
 import { Button } from "../../shared/ui/button";
 import { Link } from "@tanstack/react-router";
-import { modes, type Mode } from "./modes";
+import { modes, type Mode } from "./modes/modes";
 import { Range, Popup } from "./Controls";
-import { practice } from "./session";
+import { practice } from "./session/session";
 
 export function Title({
   selectPart,
