@@ -42,6 +42,11 @@ const router = createRouter({
   routeTree: root.addChildren([
     createRoute({
       getParentRoute: () => root,
+      path: "/changelog",
+      component: lazyRouteComponent(() => import("./features/library/WhatsNew"), "Changelog"),
+    }),
+    createRoute({
+      getParentRoute: () => root,
       path: "/library",
       component: lazyRouteComponent(() => import("./features/library/Library"), "Library"),
     }),

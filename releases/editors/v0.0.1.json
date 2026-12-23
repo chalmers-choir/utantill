@@ -1,0 +1,24 @@
+{
+  "version": "0.0.1",
+  "date": "2026-12-18",
+  "locales": {
+    "en": {
+      "summary": "Score editing",
+      "changes": [
+        {
+          "title": "Preparing scores",
+          "description": "Import MusicXML, check the interpretation and compare optional MIDI, audio or PDF files. Edit parts, lyrics and tempo, arrange setlists and choose who can see each song."
+        }
+      ]
+    },
+    "sv": {
+      "summary": "Notredigering",
+      "changes": [
+        {
+          "title": "Förbered noter",
+          "description": "Importera MusicXML, kontrollera tolkningen och jämför med MIDI-, ljud- eller PDF-filer. Redigera stämmor, text och tempo, ordna låtlistor och välj vem som kan se varje sång."
+        }
+      ]
+    }
+  }
+}

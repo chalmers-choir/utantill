@@ -1,0 +1,24 @@
+{
+  "version": "0.0.6",
+  "date": "2026-12-19",
+  "locales": {
+    "en": {
+      "summary": "This maintenance update leaves practice and editing unchanged.",
+      "changes": [
+        {
+          "title": "Easier troubleshooting",
+          "description": "The team can now check which version of Utantill is running and see when the database stops responding."
+        }
+      ]
+    },
+    "sv": {
+      "summary": "Den här underhållsuppdateringen påverkar varken övning eller redigering.",
+      "changes": [
+        {
+          "title": "Enklare felsökning",
+          "description": "Nu kan teamet se vilken version av Utantill som körs och när databasen slutar svara."
+        }
+      ]
+    }
+  }
+}
