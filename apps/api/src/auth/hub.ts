@@ -1,5 +1,7 @@
 import { fetchWithRequestId } from "@chalmers-choir/logging";
 import * as oidc from "openid-client";
+import { log } from "../log";
+
 export const hubCallbackPath = "/api/auth/callback";
 
 /** Reads the CSK Hub Login Client settings. Undefined when incomplete. */
@@ -102,7 +104,10 @@ export function createHubSignIn(settings: HubConfig) {
     if (!claims?.sub) throw new Error("Missing Hub subject");
     // Hub releases roles via UserInfo. Bind the response to the verified ID token.
     // The ID token establishes singer identity even if role lookup is unavailable.
-    const info = await oidc.fetchUserInfo(config, tokens.access_token, claims.sub).catch(() => undefined);
+    const info = await oidc.fetchUserInfo(config, tokens.access_token, claims.sub).catch((error: unknown) => {
+      log.error("auth.roles_unavailable", { err: error });
+      return undefined;
+    });
     const canEdit = !!info && canEditLibrary(info);
     return { subject: claims.sub, canEdit, name: displayName({ ...claims, ...info }) };
   }

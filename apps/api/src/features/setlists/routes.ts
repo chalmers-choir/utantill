@@ -5,6 +5,7 @@ import type { Setlist } from "@utantill/core/api";
 import { userOf, type Api, type Session } from "../../auth/routes";
 import type { Database } from "../../db/connection";
 import { setlists, setlistSongs, songs } from "../../db/schema";
+import { log } from "../../log";
 import { visibleSongs } from "../library/access";
 import { json } from "../library/routes";
 
@@ -122,6 +123,7 @@ export function registerSetlists(api: Api, db: Database) {
       const id = randomUUID();
       const problem = await save(id, c.req.valid("json"), userOf(c)!, true);
       if (problem) return c.json({ message: problem.message }, 400);
+      log.info("setlist.created", { setlistId: id, actorId: userOf(c)!.singer });
       return c.json(await respond(id, userOf(c)), 201);
     },
   );
@@ -136,6 +138,7 @@ export function registerSetlists(api: Api, db: Database) {
       const { id } = c.req.valid("param");
       const problem = await save(id, c.req.valid("json"), userOf(c)!, false);
       if (problem) return c.json({ message: problem.message }, problem.status);
+      log.info("setlist.updated", { setlistId: id, actorId: userOf(c)!.singer });
       return c.json(await respond(id, userOf(c)), 200);
     },
   );
@@ -147,11 +150,13 @@ export function registerSetlists(api: Api, db: Database) {
       responses: { 204: { description: "Deleted" }, 404: error },
     }),
     async (c) => {
-      const deleted = await db
+      const [deleted] = await db
         .delete(setlists)
         .where(eq(setlists.id, c.req.valid("param").id))
         .returning({ id: setlists.id });
-      return deleted.length ? c.body(null, 204) : c.json({ message: "Setlist not found." }, 404);
+      if (!deleted) return c.json({ message: "Setlist not found." }, 404);
+      log.info("setlist.deleted", { setlistId: deleted.id, actorId: userOf(c)!.singer });
+      return c.body(null, 204);
     },
   );
 }

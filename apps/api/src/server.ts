@@ -11,9 +11,9 @@ import { start } from "./serve";
 // therefore connect as a role that reads and writes rows but cannot change the schema.
 const env = readEnv();
 const db = connect();
-start(db, "0.0.0.0");
+const server = start(db, "0.0.0.0");
 
-log.info("api.started", {
+log.info("app.started", {
   features: ["✓ Database", "✓ Source storage (S3)", hubStatus(env)],
 });
 
@@ -27,3 +27,14 @@ reportChecks(
   }),
   (result) => log.info("feature.checked", result),
 );
+
+async function stop(signal: string) {
+  log.info("app.stopping", { signal });
+  // Requests that have begun finish before the database closes.
+  await server.stop();
+  await db.$client.end();
+  process.exit(0);
+}
+
+process.once("SIGTERM", () => void stop("SIGTERM"));
+process.once("SIGINT", () => void stop("SIGINT"));

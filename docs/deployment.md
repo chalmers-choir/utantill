@@ -9,11 +9,11 @@ CSK runs Utantill from [csk-infra](https://github.com/chalmers-choir/csk-infra/t
 - `bun run db:migrate` applies migrations, adds an example song to an empty library and exits. It needs a role that can change the schema.
 - `bun server.mjs` (the default) serves the web app and API on port 4174. Its role only needs to read and write rows. Start it after the migration succeeds.
 
-`GET /api/health` returns the version and environment, and 503 when the database doesn't answer. The `api.started` log entry lists which features are configured.
+`GET /api/health` returns the version and environment, and 503 when the database doesn't answer. The `app.started` log entry lists which features are configured.
 
 Every 5 minutes, a deployed Utantill also checks its public address, the storage and Hub sign-in and logs each result as `feature.checked`, with a `reason` when it failed. The [health page in Grafana](https://github.com/chalmers-choir/csk-infra/blob/main/docs/observability.md#dashboards) shows them for every app. These checks never affect `/api/health`.
 
-Logs are one JSON object per line in the [format all CSK apps share](https://github.com/chalmers-choir/.github/blob/main/docs/application-contract.md). Each API request is logged as `request.completed`, and its `requestId` is also in the response's `X-Request-ID`.
+Logs are one JSON object per line in the [format all CSK apps share](https://github.com/chalmers-choir/.github/blob/main/docs/application-contract.md). Each API request is logged as `request.completed`, and its `requestId` is also in the response's `X-Request-ID`. Sign-ins, and changes to songs, setlists and recordings, are logged by ID. A failed Hub sign-in is `auth.sign_in_failed` with a `reason`.
 
 ## Configuration
 

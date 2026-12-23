@@ -9,6 +9,7 @@ import { userOf, type Api } from "../../auth/routes";
 import { sha256, sourceKey, type BlobStore } from "../../blob";
 import type { Database } from "../../db/connection";
 import { songs, sources } from "../../db/schema";
+import { log } from "../../log";
 import { findVisible, visibleSongs } from "./access";
 import { importBundle } from "./import";
 
@@ -184,6 +185,8 @@ export function registerSongs(api: Api, db: Database, blobs: BlobStore) {
         result = await importBundle(bytes, overrides ? overridesSchema.parse(JSON.parse(overrides)) : {});
         score = parseScore(draft && mode === "save" ? JSON.parse(draft) : result.score);
       } catch (err) {
+        // Usually a bad file, but a bug in the import ends here too.
+        log.warn("song.import_failed", { mode, err });
         return c.json({ message: messageOf(err, "Cannot read ZIP.") }, 400);
       }
       if (mode === "preview") return c.json({ ...result, score }, 200);
@@ -215,6 +218,11 @@ export function registerSongs(api: Api, db: Database, blobs: BlobStore) {
           .returning();
         return row;
       });
+      log.info("song.imported", {
+        songId: saved.id,
+        actorId: user.singer,
+        warnings: result.decisions.filter((d) => d.severity === "warning").length,
+      });
       return c.json(record(saved), 200);
     },
   );
@@ -239,6 +247,7 @@ export function registerSongs(api: Api, db: Database, blobs: BlobStore) {
         .insert(songs)
         .values({ id: randomUUID(), ...fromScore(score), visibility, createdBy: singer, updatedBy: singer })
         .returning();
+      log.info("song.created", { songId: row.id, actorId: singer });
       return c.json(record(row), 201);
     },
   );
@@ -269,7 +278,10 @@ export function registerSongs(api: Api, db: Database, blobs: BlobStore) {
         .set({ ...fromScore(score), revision: revision + 1, updatedBy: userOf(c)!.singer, updatedAt: sql`now()` })
         .where(and(eq(songs.id, id), eq(songs.revision, revision)))
         .returning();
-      if (saved) return c.json(record(saved), 200);
+      if (saved) {
+        log.info("song.updated", { songId: id, actorId: userOf(c)!.singer, revision: saved.revision });
+        return c.json(record(saved), 200);
+      }
       const [current] = await db.select({ revision: songs.revision }).from(songs).where(eq(songs.id, id));
       if (!current) return c.json({ message: "Song not found." }, 404);
       return c.json(
@@ -297,7 +309,9 @@ export function registerSongs(api: Api, db: Database, blobs: BlobStore) {
         .set({ ...(visibility && { visibility }), updatedBy: userOf(c)!.singer, updatedAt: sql`now()` })
         .where(eq(songs.id, id))
         .returning();
-      return row ? c.json(record(row), 200) : c.json({ message: "Song not found." }, 404);
+      if (!row) return c.json({ message: "Song not found." }, 404);
+      if (visibility) log.info("song.visibility_changed", { songId: id, actorId: userOf(c)!.singer, visibility });
+      return c.json(record(row), 200);
     },
   );
 
@@ -310,11 +324,13 @@ export function registerSongs(api: Api, db: Database, blobs: BlobStore) {
     }),
     async (c) => {
       // The archived source stays: other songs may share it.
-      const deleted = await db
+      const [deleted] = await db
         .delete(songs)
         .where(eq(songs.id, c.req.valid("param").id))
         .returning({ id: songs.id });
-      return deleted.length ? c.body(null, 204) : c.json({ message: "Song not found." }, 404);
+      if (!deleted) return c.json({ message: "Song not found." }, 404);
+      log.info("song.deleted", { songId: deleted.id, actorId: userOf(c)!.singer });
+      return c.body(null, 204);
     },
   );
 

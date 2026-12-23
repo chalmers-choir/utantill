@@ -112,6 +112,7 @@ export function createAuthenticatedApp(hub?: SignIn) {
       ...options,
       maxAge: lifetime,
     });
+    log.audit("auth.signed_in", { method: local ? "local" : "hub", actorId: singer, canEdit });
     return c.redirect("/");
   }
 
@@ -138,7 +139,8 @@ export function createAuthenticatedApp(hub?: SignIn) {
         { ...options, maxAge: 600 },
       );
       return c.redirect(authorization.href);
-    } catch {
+    } catch (error) {
+      log.error("auth.sign_in_failed", { method: "hub", reason: "start_failed", err: error });
       return c.redirect("/?login=failed");
     }
   });
@@ -146,11 +148,22 @@ export function createAuthenticatedApp(hub?: SignIn) {
   app.get(hubCallbackPath, async (c) => {
     const transaction = await read<SignInTransaction & { expires: number }>(c, login);
     deleteCookie(c, login, options);
-    if (!hub || local || !transaction) return c.redirect("/?login=failed");
+    if (!hub || local) return c.redirect("/?login=failed");
+    if (!transaction) {
+      log.warn("auth.sign_in_failed", { method: "hub", reason: "expired" });
+      return c.redirect("/?login=failed");
+    }
+    const { search, searchParams } = new URL(c.req.url);
     try {
-      const { subject, canEdit, name } = await hub.finish(new URL(c.req.url).search, transaction);
+      const { subject, canEdit, name } = await hub.finish(search, transaction);
       return await signIn(c, hub.issuer, subject, canEdit, name);
-    } catch {
+    } catch (error) {
+      const failure = { method: "hub", err: error };
+      // A visitor can cause the first two. The rest needs a look.
+      if (searchParams.get("state") !== transaction.state)
+        log.warn("auth.sign_in_failed", { ...failure, reason: "state_mismatch" });
+      else if (searchParams.has("error")) log.warn("auth.sign_in_failed", { ...failure, reason: "refused_by_hub" });
+      else log.error("auth.sign_in_failed", { ...failure, reason: "exchange_failed" });
       return c.redirect("/?login=failed");
     }
   });
