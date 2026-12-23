@@ -35,10 +35,10 @@ services:
     environment:
       ENVIRONMENT: ${ENVIRONMENT:-production}
       DATABASE_URL: postgres://utantill:${POSTGRES_PASSWORD}@db:5432/utantill
-      UTANTILL_ORIGIN: ${UTANTILL_ORIGIN:-}
-      UTANTILL_HUB_ISSUER: ${UTANTILL_HUB_ISSUER:-}
-      UTANTILL_HUB_CLIENT_ID: ${UTANTILL_HUB_CLIENT_ID:-}
-      UTANTILL_HUB_CLIENT_SECRET: ${UTANTILL_HUB_CLIENT_SECRET:-}
+      APP_ORIGIN: ${APP_ORIGIN:-}
+      OIDC_ISSUER: ${OIDC_ISSUER:-}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
       S3_ENDPOINT: ${S3_ENDPOINT:-}
       S3_REGION: ${S3_REGION:-}
       S3_BUCKET: ${S3_BUCKET:-}
@@ -49,10 +49,5 @@ services:
         condition: service_completed_successfully
     ports:
       - "127.0.0.1:${APP_PORT:-4174}:4174"
-    healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4174/api/health').then(r => process.exit(r.ok ? 0 : 1))"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
 volumes:
   postgres:

@@ -4,28 +4,24 @@ export const hubCallbackPath = "/api/auth/callback";
 
 /** Reads the CSK Hub Login Client settings. Undefined when incomplete. */
 export function readHubConfig(env: NodeJS.ProcessEnv) {
-  const { UTANTILL_HUB_ISSUER, UTANTILL_HUB_CLIENT_ID, UTANTILL_HUB_CLIENT_SECRET, UTANTILL_ORIGIN } = env;
-  const issuer = UTANTILL_HUB_ISSUER ? URL.parse(UTANTILL_HUB_ISSUER) : null;
-  const origin = UTANTILL_ORIGIN ? URL.parse(UTANTILL_ORIGIN) : null;
+  const { OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET, APP_ORIGIN } = env;
+  const issuer = OIDC_ISSUER ? URL.parse(OIDC_ISSUER) : null;
+  const origin = APP_ORIGIN ? URL.parse(APP_ORIGIN) : null;
   const localOrigin = origin?.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(origin.hostname);
   if (
-    UTANTILL_HUB_ISSUER &&
+    OIDC_ISSUER &&
     (!issuer || issuer.protocol !== "https:" || issuer.username || issuer.password || issuer.search || issuer.hash)
   )
-    throw new Error("Invalid UTANTILL_HUB_ISSUER");
-  if (
-    UTANTILL_ORIGIN &&
-    (!origin || (origin.protocol !== "https:" && !localOrigin) || origin.href !== origin.origin + "/")
-  )
-    throw new Error("Invalid UTANTILL_ORIGIN");
-  if (!issuer || !origin || !UTANTILL_HUB_ISSUER || !UTANTILL_HUB_CLIENT_ID || !UTANTILL_HUB_CLIENT_SECRET)
-    return undefined;
+    throw new Error("Invalid OIDC_ISSUER");
+  if (APP_ORIGIN && (!origin || (origin.protocol !== "https:" && !localOrigin) || origin.href !== origin.origin + "/"))
+    throw new Error("Invalid APP_ORIGIN");
+  if (!issuer || !origin || !OIDC_ISSUER || !OIDC_CLIENT_ID || !OIDC_CLIENT_SECRET) return undefined;
   return {
     issuer,
-    expectedIssuer: UTANTILL_HUB_ISSUER,
+    expectedIssuer: OIDC_ISSUER,
     origin,
-    clientId: UTANTILL_HUB_CLIENT_ID,
-    clientSecret: UTANTILL_HUB_CLIENT_SECRET,
+    clientId: OIDC_CLIENT_ID,
+    clientSecret: OIDC_CLIENT_SECRET,
   };
 }
 
@@ -123,11 +119,6 @@ export function createHubSignIn(settings: HubConfig) {
 export type HubSignIn = ReturnType<typeof createHubSignIn>;
 
 export function hubStatus(env: NodeJS.ProcessEnv) {
-  const missing = [
-    "UTANTILL_HUB_ISSUER",
-    "UTANTILL_HUB_CLIENT_ID",
-    "UTANTILL_HUB_CLIENT_SECRET",
-    "UTANTILL_ORIGIN",
-  ].filter((name) => !env[name]);
+  const missing = ["OIDC_ISSUER", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "APP_ORIGIN"].filter((name) => !env[name]);
   return missing.length ? "✗ Hub sign-in missing " + missing.join(", ") : "✓ Hub sign-in";
 }
