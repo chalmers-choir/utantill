@@ -42,6 +42,6 @@
     "esbuild": "0.25.12"
   },
   "dependencies": {
-    "@chalmers-choir/maintenance": "0.2.0"
+    "@chalmers-choir/maintenance": "0.3.0"
   }
 }
