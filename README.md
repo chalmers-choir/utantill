@@ -23,7 +23,7 @@ Open http://127.0.0.1:5173 and use **Dev login** to sign in as a local singer or
 | Understand the score model, import and scoring, or find why a score plays wrong | [Architecture](docs/architecture.md) |
 | Configure, deploy or maintain Utantill | [Deployment](docs/deployment.md) |
 | Inspect or correct a score from the terminal | [CLI](apps/cli/README.md) |
-| Release a version | [CSK releases](https://github.com/chalmers-choir/.github/blob/main/docs/releasing.md) and [release notes for singers](docs/development.md#release-notes) |
+| Release a version | [CSK releases](https://github.com/chalmers-choir/.github/blob/main/docs/releasing.md) and [release notes for singers](docs/development.md#releases) |
 | Find known problems and planned work | [Issues](https://github.com/chalmers-choir/utantill/issues) |
 
 ## Technology

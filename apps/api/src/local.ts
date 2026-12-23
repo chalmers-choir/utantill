@@ -6,6 +6,7 @@ import { start } from "./serve";
 
 // Keep local imports away from deployment buckets, even with a deployment .env.
 Object.assign(process.env, localStorageSettings);
+process.env.ENVIRONMENT ??= "development";
 const db = connect(localUrl);
 const web = fileURLToPath(new URL("../../web/dist/", import.meta.url));
 // Only this entry point uses the fixed local database and fake singers.

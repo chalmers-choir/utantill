@@ -88,9 +88,10 @@ try {
   assert.equal(seeded[0].visibility, "public");
   assert.deepEqual(seeded[0].lines, ["Soprano", "Alto", "Tenor", "Bass"]);
   assert.equal((await app.request("/api/songs/ode-to-joy")).status, 200);
+  process.env.ENVIRONMENT = "staging";
   const health = await app.request("/api/health");
   assert.equal(health.status, 200);
-  assert.equal((await health.json()).status, "ok");
+  assert.deepEqual(await health.json(), { status: "ok", version: "dev", environment: "staging" });
   assert.equal((await call(alice, "GET", "/api/missing")).status, 404);
 
   // Songs: create, update with revision checks, visibility.
