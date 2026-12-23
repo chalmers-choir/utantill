@@ -5,6 +5,7 @@
 #       bun server.mjs         (the web app and API on port 4174; the default command)
 #       bun run db:migrate     (applies pending migrations, seeds the example song into an empty
 #                               library and exits; run it before starting a new release)
+#       bun run db:seed:demo   (the same; the name shared dev uses for every app's demo data)
 
 FROM oven/bun:1.4.5-slim AS build
 WORKDIR /app
@@ -24,7 +25,7 @@ ENV NODE_ENV=production \
     UTANTILL_MIGRATIONS=/app/drizzle \
     APP_VERSION=${APP_VERSION}
 COPY <<'JSON' package.json
-{ "private": true, "scripts": { "db:migrate": "bun migrate.mjs" } }
+{ "private": true, "scripts": { "db:migrate": "bun migrate.mjs", "db:seed:demo": "bun migrate.mjs" } }
 JSON
 COPY --from=build /app/apps/api/dist/server.mjs /app/apps/api/dist/migrate.mjs ./
 COPY --from=build /app/apps/web/dist ./apps/web/dist
