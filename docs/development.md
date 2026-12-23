@@ -13,7 +13,7 @@ Start with the [quick start](../README.md#getting-started).
 
 ## Accounts
 
-**Dev login** offers Local Alice, an editor, and Local Bob, a singer. Both can record. Sign out to act as a guest. These accounts exist only in the loopback server that `dev` and `start` run, and a server restart signs everyone out.
+**Dev login** offers **Local Alice (editor)** and **Local Bob (singer)**. Both can record. Sign out to act as a guest. These accounts exist only in the loopback server that `dev` and `start` run, and a server restart signs everyone out.
 
 ## Tests
 
