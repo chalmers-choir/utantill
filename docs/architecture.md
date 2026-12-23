@@ -1,11 +1,11 @@
 # Architecture
 
-| Workspace | Responsibility |
-| --- | --- |
-| `packages/core` | How music is represented, checked, edited, played and scored |
-| `apps/api` | HTTP, sign-in, permissions, PostgreSQL, source archives and the importer |
-| `apps/web` | Library, editor, sheet view, practice, recording and review |
-| `apps/cli` | Prints stored scores and plans corrections |
+| Workspace       | Responsibility                                                           |
+| --------------- | ------------------------------------------------------------------------ |
+| `packages/core` | How music is represented, checked, edited, played and scored             |
+| `apps/api`      | HTTP, sign-in, permissions, PostgreSQL, source archives and the importer |
+| `apps/web`      | Library, editor, sheet view, practice, recording and review              |
+| `apps/cli`      | Prints stored scores and plans corrections                               |
 
 The core depends only on Zod. It can't use a database, HTTP, browser or Node APIs: its `tsconfig.json` leaves those types out, and `tests/music/boundary.test.ts` checks its imports. It also holds the contracts the API and web app share (`api.ts`, `report.ts`), because they are made of musical types. Contracts may import musical modules, never the reverse.
 
@@ -42,7 +42,7 @@ A score is stored as printed:
 - A backward repeat returns to the last forward repeat. An ending plays only in the passes it lists.
 - After D.C. or D.S., repeats are not taken again and endings play their last pass.
 - `throughs` plays the whole form several times, for verses stacked without repeat signs.
-- Pass *n* through a measure sings verse *n* unless `verseMap` says otherwise. A voice without that verse sings its lowest one.
+- Pass _n_ through a measure sings verse _n_ unless `verseMap` says otherwise. A voice without that verse sings its lowest one.
 - A tie extends the note, unless the current verse has a syllable on the next one.
 
 `tempoClock` in `tempo.ts` is the only conversion between beats and seconds. Changing the practice tempo scales every mark. Marks currently carry over when the music jumps back ([#41](https://github.com/chalmers-choir/utantill/issues/41)).
@@ -76,13 +76,13 @@ A take stores its own copy of the sung line, bar boundaries and tempo, plus segm
 
 `apps/web/src/features/practice` keeps the page and its controls at the top level.
 
-| Folder | Holds |
-| --- | --- |
-| `audio` | The `Practice` engine (playback, recording and live scoring) and pitch detection |
-| `calibration` | Sound settings, microphone check and delay measurement |
-| `session` | The shared engine instance, upload queue and visit history |
-| `notation` | The scrolling score, also used by the editor |
-| `modes` | The rehearsal modes, their picker and the lyric phrases they use |
+| Folder        | Holds                                                                            |
+| ------------- | -------------------------------------------------------------------------------- |
+| `audio`       | The `Practice` engine (playback, recording and live scoring) and pitch detection |
+| `calibration` | Sound settings, microphone check and delay measurement                           |
+| `session`     | The shared engine instance, upload queue and visit history                       |
+| `notation`    | The scrolling score, also used by the editor                                     |
+| `modes`       | The rehearsal modes, their picker and the lyric phrases they use                 |
 
 Modes use the shared engine and never each other. The engine knows nothing about modes or React.
 

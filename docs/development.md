@@ -17,16 +17,16 @@ Start with the [quick start](../README.md#getting-started).
 
 ## Tests
 
-| Command | Covers | Needs |
-| --- | --- | --- |
-| `bun run test:music` | `tests/music`: score model, notation, import, editing and the core's boundaries | Nothing |
-| `bun run test:app` | `tests/app`: practice engine, scoring, sign-in, storage and release notes | Nothing |
-| `bun run test:cli` | `tests/cli`: score corrections and the maintenance menu | Nothing |
-| `bun run test` | All of the above | Nothing |
-| `bun run test:integration` | `apps/api/test`: HTTP, permissions and persistence in a disposable database | Docker, or `UTANTILL_TEST_DATABASE_URL` |
-| `bun run corpus` | The importer against real choir scores | The corpus |
+| Command                    | Covers                                                                          | Needs                          |
+| -------------------------- | ------------------------------------------------------------------------------- | ------------------------------ |
+| `bun run test:music`       | `tests/music`: score model, notation, import, editing and the core's boundaries | Nothing                        |
+| `bun run test:app`         | `tests/app`: practice engine, scoring, sign-in, storage and release notes       | Nothing                        |
+| `bun run test:cli`         | `tests/cli`: score corrections and the maintenance menu                         | Nothing                        |
+| `bun run test:unit`        | All of the above                                                                | Nothing                        |
+| `bun run test:integration` | `apps/api/test`: HTTP, permissions and persistence in a disposable database     | Docker, or `TEST_DATABASE_URL` |
+| `bun run corpus`           | The importer against real choir scores                                          | The corpus                     |
 
-Put a test where its subject belongs, not where its imports live. A rule about how music is read goes in `tests/music`. CI runs everything except the corpus, and also type-checks, builds and audits dependencies.
+Put a test where its subject belongs, not where its imports live. A rule about how music is read goes in `tests/music`. Also run `bun run format`, `bun run lint` and `bun run typecheck` before you open a pull request. The [shared CI](https://github.com/chalmers-choir/.github/blob/main/docs/continuous-integration.md) runs everything except the corpus, and also builds and audits dependencies.
 
 ### Corpus
 

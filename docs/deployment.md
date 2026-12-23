@@ -13,15 +13,15 @@ CSK runs Utantill from [csk-infra](https://github.com/chalmers-choir/csk-infra/t
 
 ## Configuration
 
-| Variable | Value |
-| --- | --- |
-| `DATABASE_URL` | PostgreSQL 17 |
-| `ENVIRONMENT` | `staging`, `production` and so on. Prerelease notes stay hidden in production and when it is missing. |
-| `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | A private bucket for source archives. Required. |
-| `S3_REGION` | Defaults to `garage` |
-| `UTANTILL_ORIGIN` | Public origin, for example `https://utantill.chalmerssangkor.se` |
-| `UTANTILL_HUB_ISSUER` | `https://portal.chalmerssangkor.se/api/auth` |
-| `UTANTILL_HUB_CLIENT_ID`, `UTANTILL_HUB_CLIENT_SECRET` | From the Hub client |
+| Variable                                                               | Value                                                                                                 |
+| ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                                                         | PostgreSQL 17                                                                                         |
+| `ENVIRONMENT`                                                          | `staging`, `production` and so on. Prerelease notes stay hidden in production and when it is missing. |
+| `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | A private bucket for source archives. Required.                                                       |
+| `S3_REGION`                                                            | Defaults to `garage`                                                                                  |
+| `UTANTILL_ORIGIN`                                                      | Public origin, for example `https://utantill.chalmerssangkor.se`                                      |
+| `UTANTILL_HUB_ISSUER`                                                  | `https://portal.chalmerssangkor.se/api/auth`                                                          |
+| `UTANTILL_HUB_CLIENT_ID`, `UTANTILL_HUB_CLIENT_SECRET`                 | From the Hub client                                                                                   |
 
 If `UTANTILL_ORIGIN` or a Hub setting is missing, the app runs with guest playback only.
 
@@ -29,11 +29,11 @@ If `UTANTILL_ORIGIN` or a Hub setting is missing, the app runs with guest playba
 
 Register a Hub Login Client with the scopes `openid` and `profile`, client secret basic authentication, and the callback `<UTANTILL_ORIGIN>/api/auth/callback`.
 
-| Who | Can |
-| --- | --- |
-| Guest | Play public songs |
+| Who                   | Can                                                                                          |
+| --------------------- | -------------------------------------------------------------------------------------------- |
+| Guest                 | Play public songs                                                                            |
 | Singer (any Hub user) | Also open members' songs, download source archives, comment, record, and see their own takes |
-| Editor | Also import, edit and delete songs, change visibility and arrange setlists |
+| Editor                | Also import, edit and delete songs, change visibility and arrange setlists                   |
 
 Editors have the exact role `utantill-admin` in the UserInfo claim `https://chalmerssangkor.se/claims/utantill-roles`. Roles are read at sign-in, so sign out and in again after a change. Sessions last 12 hours. Changing the client secret signs everyone out.
 
@@ -41,12 +41,12 @@ New songs are visible to members until an editor chooses otherwise. Check that t
 
 ## Stored data
 
-| Data | Where | Who can read it | Removed when |
-| --- | --- | --- | --- |
-| Voice audio | The singer's browser | The singer, in that browser | They remove it or clear browser data |
-| Takes: pitch trace, timing and sung line | PostgreSQL | The singer | Never |
-| Songs, comments and setlists | PostgreSQL | By song visibility. Setlists and comments need sign-in. | An editor deletes the song or setlist. Authors and editors can delete comments. |
-| Source archives | S3, `sources/<sha256>.zip` | Signed-in users who can see the song | Never |
+| Data                                     | Where                      | Who can read it                                         | Removed when                                                                    |
+| ---------------------------------------- | -------------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Voice audio                              | The singer's browser       | The singer, in that browser                             | They remove it or clear browser data                                            |
+| Takes: pitch trace, timing and sung line | PostgreSQL                 | The singer                                              | Never                                                                           |
+| Songs, comments and setlists             | PostgreSQL                 | By song visibility. Setlists and comments need sign-in. | An editor deletes the song or setlist. Authors and editors can delete comments. |
+| Source archives                          | S3, `sources/<sha256>.zip` | Signed-in users who can see the song                    | Never                                                                           |
 
 - Takes belong to a hash of the singer's Hub identity. The API refuses requests for anyone else's, editors included. Takes of a song the singer can no longer see are hidden, and takes of a deleted song remain.
 - A take waits in the browser until the server confirms it. Resending one never creates a duplicate.
@@ -60,12 +60,12 @@ Back up PostgreSQL and the bucket. csk-infra owns [database](https://github.com/
 
 In Portainer, open a console in `app` and run `bun cli.ts` for a read-only menu, or `bun cli.ts --simple` if it redraws badly. Check the target in the banner first.
 
-| Command | Reports |
-| --- | --- |
-| `bun cli.ts health` | Whether the API answers |
-| `bun cli.ts db check` | Whether tables are readable. It doesn't prove every migration ran. |
-| `bun cli.ts db migration-help` | How to run migrations |
-| `bun cli.ts storage check` | Space used by archives and takes, and archives missing from the bucket or the database |
+| Command                        | Reports                                                                                |
+| ------------------------------ | -------------------------------------------------------------------------------------- |
+| `bun cli.ts health`            | Whether the API answers                                                                |
+| `bun cli.ts db check`          | Whether tables are readable. It doesn't prove every migration ran.                     |
+| `bun cli.ts db migration-help` | How to run migrations                                                                  |
+| `bun cli.ts storage check`     | Space used by archives and takes, and archives missing from the bucket or the database |
 
 Checks exit with 1 on failure. `storage check` fails only if an archive listed in the database is missing from the bucket. Restore that object from a backup.
 
