@@ -1,13 +1,29 @@
-import { hubStatus } from "./auth/hub";
+import { reportChecks } from "@chalmers-choir/maintenance/checks";
+import { hubStatus, readHubConfig } from "./auth/hub";
+import { readS3Settings } from "./blob";
 import { connect } from "./db/connection";
 import { readEnv } from "./env";
+import { createFeatureChecks } from "./feature-checks";
 import { log } from "./log";
 import { start } from "./serve";
 
 // The Docker image serves an already migrated database: run `bun run db:migrate` first. The app can
 // therefore connect as a role that reads and writes rows but cannot change the schema.
-start(connect(), "0.0.0.0");
+const env = readEnv();
+const db = connect();
+start(db, "0.0.0.0");
 
 log.info("api.started", {
-  features: ["✓ Database", "✓ Source storage (S3)", hubStatus(readEnv())],
+  features: ["✓ Database", "✓ Source storage (S3)", hubStatus(env)],
 });
+
+// The health page in Grafana reads these.
+reportChecks(
+  createFeatureChecks({
+    database: () => db.execute("SELECT 1"),
+    storage: new Bun.S3Client(readS3Settings(env)),
+    origin: env.APP_ORIGIN,
+    issuer: readHubConfig(env)?.expectedIssuer,
+  }),
+  (result) => log.info("feature.checked", result),
+);
