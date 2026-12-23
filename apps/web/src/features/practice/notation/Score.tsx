@@ -48,7 +48,7 @@ export function Score({
   const compact = w < 720;
   const label = compact ? 43 : 106;
   const key = keyAt(e.song, e.measure);
-  const written = useMemo(() => e.song.tracks.map(track => writtenStaff(e.song, track)), [e.song]);
+  const written = useMemo(() => e.song.tracks.map((track) => writtenStaff(e.song, track)), [e.song]);
   const keyWidth = Math.abs(key.fifths) * 10 + (key.fifths ? 4 : 0);
   const baseWidth = label + keyWidth + (compact ? 96 : 116);
   const spacing = compact ? 76 : Math.max(75, Math.min(100, (width - baseWidth) / 12));
@@ -61,8 +61,7 @@ export function Score({
   const portrait = window.matchMedia("(max-width: 720px) and (orientation: portrait)").matches;
   const initial = baseWidth + (inset.get(0) ?? 0);
   const cursor =
-    initial +
-    Math.min(at(pos), spacing * (portrait ? 0.25 : 1.95), Math.max(0, width - initial - 1.65 * spacing));
+    initial + Math.min(at(pos), spacing * (portrait ? 0.25 : 1.95), Math.max(0, width - initial - 1.65 * spacing));
   const origin = cursor - at(pos);
   const x = (beat: number) => origin + at(beat);
   const row = Math.min(155, (height - 32) / count);
@@ -73,8 +72,11 @@ export function Score({
   useEffect(() => {
     const node = ref.current!;
     node.scrollTop = Math.max(0, center(e.part) * scale - h / 2);
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- predates the linter
   }, [e.part, h, scale, count]);
-  const seek = (beat: number) => { if (!locked) e.seek(beat); };
+  const seek = (beat: number) => {
+    if (!locked) e.seek(beat);
+  };
   const scroll = useTransportScroll(ref, pos, locked ? 0 : spacing * scale, beats, seek);
   const masked = (start: number) => hidden !== undefined && barAt(e.song, start) % 2 === hidden;
   const end = Math.min(width, x(beats));
@@ -185,9 +187,18 @@ export function Score({
                   ))}
                 {i < bars && hidden === i % 2 && (
                   <g fill="#456f68" pointerEvents="none">
-                    <rect x={dx} y="35" height={height - 40}
-                      width={Math.max(0, x(e.song.boundaries[i+1]) - dx - 22)} opacity=".1" />
-                    {parts.map((part,j) => <text key={part} x={dx+18} y={center(j)+5} fontSize="22">?</text>)}
+                    <rect
+                      x={dx}
+                      y="35"
+                      height={height - 40}
+                      width={Math.max(0, x(e.song.boundaries[i + 1]) - dx - 22)}
+                      opacity=".1"
+                    />
+                    {parts.map((part, j) => (
+                      <text key={part} x={dx + 18} y={center(j) + 5} fontSize="22">
+                        ?
+                      </text>
+                    ))}
                   </g>
                 )}
                 {i < bars && (
@@ -207,9 +218,7 @@ export function Score({
                     strokeWidth={i === bars ? 4 : 1}
                   />
                 )}
-                {i === bars && (
-                  <path d={`M-6 ${center(0) - 18}V${center(count - 1) + 18}`} stroke="#292825" />
-                )}
+                {i === bars && <path d={`M-6 ${center(0) - 18}V${center(count - 1) + 18}`} stroke="#292825" />}
               </g>
             );
           })}
@@ -243,45 +252,54 @@ export function Score({
                 const step = symbol.line - bottom[staff(i)];
                 return (
                   <g key={n.start}>
-                  {id && marks?.notes.has(id) && !n.continuation && (
-                    <circle cx={x(n.start) + 4} cy={-34} r="3.5" fill="#2f6fb0" pointerEvents="none" />
-                  )}
-                  {id && picked?.key === id && picked.start === played.start && !n.continuation && (
-                    <rect x={x(n.start) - 6} y={lineY(step) - 9} width="20" height="18" rx="5"
-                      fill="none" stroke="#2f6fb0" strokeWidth="1.6" pointerEvents="none" />
-                  )}
-                  <Note
-                    tie={n.tie}
-                    continuation={n.continuation}
-                    extra={symbol.extra.map((v) => ({
-                      step: v.line - bottom[staff(i)],
-                      accidental: v.accidental,
-                    }))}
-                    accidental={symbol.accidental}
-                    step={step}
-                    duration={n.duration}
-                    word={n.word}
-                    x={x(n.start)}
-                    spacing={(at(n.start + n.duration) - at(n.start)) / n.duration}
-                    selected={active}
-                    hit={hit}
-                    cents={cents}
-                    ink={
-                      hit === undefined
-                        ? active
-                          ? "#c84a19"
-                          : "#252421"
-                        : hit
-                          ? "#158264"
-                          : (cents ?? 0) < 0
-                            ? "#365eb1"
-                            : "#b82c3d"
-                    }
-                    onSeek={() => {
-                      seek(n.start);
-                      if (played?.ref) onPick?.(i, played);
-                    }}
-                  />
+                    {id && marks?.notes.has(id) && !n.continuation && (
+                      <circle cx={x(n.start) + 4} cy={-34} r="3.5" fill="#2f6fb0" pointerEvents="none" />
+                    )}
+                    {id && picked?.key === id && picked.start === played.start && !n.continuation && (
+                      <rect
+                        x={x(n.start) - 6}
+                        y={lineY(step) - 9}
+                        width="20"
+                        height="18"
+                        rx="5"
+                        fill="none"
+                        stroke="#2f6fb0"
+                        strokeWidth="1.6"
+                        pointerEvents="none"
+                      />
+                    )}
+                    <Note
+                      tie={n.tie}
+                      continuation={n.continuation}
+                      extra={symbol.extra.map((v) => ({
+                        step: v.line - bottom[staff(i)],
+                        accidental: v.accidental,
+                      }))}
+                      accidental={symbol.accidental}
+                      step={step}
+                      duration={n.duration}
+                      word={n.word}
+                      x={x(n.start)}
+                      spacing={(at(n.start + n.duration) - at(n.start)) / n.duration}
+                      selected={active}
+                      hit={hit}
+                      cents={cents}
+                      ink={
+                        hit === undefined
+                          ? active
+                            ? "#c84a19"
+                            : "#252421"
+                          : hit
+                            ? "#158264"
+                            : (cents ?? 0) < 0
+                              ? "#365eb1"
+                              : "#b82c3d"
+                      }
+                      onSeek={() => {
+                        seek(n.start);
+                        if (played?.ref) onPick?.(i, played);
+                      }}
+                    />
                   </g>
                 );
               })}

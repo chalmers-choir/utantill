@@ -17,8 +17,7 @@ export function Drafts() {
     gcTime: 0,
   });
   const [error, fail] = useState("");
-  if (isError)
-    return <p role="status">Local drafts are unavailable. Check your browser’s storage settings.</p>;
+  if (isError) return <p role="status">Local drafts are unavailable. Check your browser’s storage settings.</p>;
   if (!data?.length) return null;
   return (
     <section className="paper draftList" aria-label="Local drafts">
@@ -43,8 +42,7 @@ export function Drafts() {
               size="icon"
               aria-label={"Discard draft of " + title}
               onClick={async () => {
-                if (!window.confirm("Delete the local draft of “" + title + "”? This cannot be undone."))
-                  return;
+                if (!window.confirm("Delete the local draft of “" + title + "”? This cannot be undone.")) return;
                 fail("");
                 try {
                   await changeDraft(id, version);

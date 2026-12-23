@@ -26,10 +26,7 @@ export function layoutScore(song: Layout, spacing: number) {
           inset.set(start, Math.max(inset.get(start) ?? 0, 14 * n.extra.length + 10));
         grid.set(
           n.start,
-          Math.max(
-            grid.get(n.start) ?? 0,
-            Math.max(46 + (n.extra?.length ?? 0) * 28, 18 + n.word.length * 9),
-          ),
+          Math.max(grid.get(n.start) ?? 0, Math.max(46 + (n.extra?.length ?? 0) * 28, 18 + n.word.length * 9)),
         );
       }
       if (end > t + 0.00001) gaps.push({ start: t, duration: end - t, whole: t === start });
@@ -43,15 +40,17 @@ export function layoutScore(song: Layout, spacing: number) {
   });
   const signatures = new Map<number, { fifths: number; cancel: number; width: number }>();
   let previous = song.key?.fifths ?? 0;
-  for (const {bar, key: {fifths}} of song.keyChanges ?? []) {
+  for (const {
+    bar,
+    key: { fifths },
+  } of song.keyChanges ?? []) {
     const cancel = fifths === 0 ? previous : 0;
     signatures.set(song.boundaries[bar], { fifths, cancel, width: 14 + 11 * Math.abs(fifths || cancel) });
     previous = fifths;
   }
   const meterChanges = new Set<number>();
   song.meters?.forEach(([beats, unit], bar, meters) => {
-    if (bar && (beats !== meters[bar - 1][0] || unit !== meters[bar - 1][1]))
-      meterChanges.add(song.boundaries[bar]);
+    if (bar && (beats !== meters[bar - 1][0] || unit !== meters[bar - 1][1])) meterChanges.add(song.boundaries[bar]);
   });
   for (const change of song.tempos ?? []) grid.set(change.start, Math.max(100, grid.get(change.start) ?? 0));
   const times = [...grid.keys()].sort((a, b) => a - b);

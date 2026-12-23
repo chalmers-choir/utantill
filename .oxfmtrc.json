@@ -1,0 +1,7 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 120,
+  "trailingComma": "all",
+  "sortPackageJson": false,
+  "ignorePatterns": ["apps/api/drizzle/**", "bun.lock"]
+}

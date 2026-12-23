@@ -30,10 +30,23 @@ export function registerSetlists(api: Api, db: Database) {
   async function load(rows: (typeof setlists.$inferSelect)[], user: Session | undefined): Promise<Setlist[]> {
     const entries = rows.length
       ? await db
-          .select({ setlistId: setlistSongs.setlistId, songId: setlistSongs.songId, note: setlistSongs.note, title: songs.title })
+          .select({
+            setlistId: setlistSongs.setlistId,
+            songId: setlistSongs.songId,
+            note: setlistSongs.note,
+            title: songs.title,
+          })
           .from(setlistSongs)
           .innerJoin(songs, eq(songs.id, setlistSongs.songId))
-          .where(and(inArray(setlistSongs.setlistId, rows.map((r) => r.id)), visibleSongs(user)))
+          .where(
+            and(
+              inArray(
+                setlistSongs.setlistId,
+                rows.map((r) => r.id),
+              ),
+              visibleSongs(user),
+            ),
+          )
           .orderBy(asc(setlistSongs.position))
       : [];
     return rows.map((row) => ({
@@ -50,7 +63,10 @@ export function registerSetlists(api: Api, db: Database) {
   api.openapi(
     createRoute({ method: "get", path: "/api/setlists", responses: { 200: json(z.array(setlistSchema), "Setlists") } }),
     async (c) => {
-      const rows = await db.select().from(setlists).orderBy(sql`${setlists.date} DESC NULLS LAST`, desc(setlists.createdAt));
+      const rows = await db
+        .select()
+        .from(setlists)
+        .orderBy(sql`${setlists.date} DESC NULLS LAST`, desc(setlists.createdAt));
       return c.json(await load(rows, userOf(c)), 200);
     },
   );
@@ -87,7 +103,9 @@ export function registerSetlists(api: Api, db: Database) {
       if (input.songs.length)
         await tx
           .insert(setlistSongs)
-          .values(input.songs.map((s, position) => ({ setlistId: id, songId: s.songId, position, note: s.note || null })));
+          .values(
+            input.songs.map((s, position) => ({ setlistId: id, songId: s.songId, position, note: s.note || null })),
+          );
     });
   }
   const respond = async (id: string, user?: Session) =>
@@ -129,7 +147,10 @@ export function registerSetlists(api: Api, db: Database) {
       responses: { 204: { description: "Deleted" }, 404: error },
     }),
     async (c) => {
-      const deleted = await db.delete(setlists).where(eq(setlists.id, c.req.valid("param").id)).returning({ id: setlists.id });
+      const deleted = await db
+        .delete(setlists)
+        .where(eq(setlists.id, c.req.valid("param").id))
+        .returning({ id: setlists.id });
       return deleted.length ? c.body(null, 204) : c.json({ message: "Setlist not found." }, 404);
     },
   );

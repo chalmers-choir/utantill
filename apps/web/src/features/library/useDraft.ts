@@ -45,6 +45,7 @@ export function useDraft(draft: Draft, dirty: boolean, recovered?: Recovery) {
       window.clearTimeout(timer.current);
     };
     // Cursor movement alone should not rewrite an entire score.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- predates the linter
   }, [draft.score, dirty]);
 
   return { status, clear: () => update() };

@@ -30,15 +30,7 @@ export function Range({
     />
   );
 }
-export function Popup({
-  button,
-  title,
-  children,
-}: {
-  button: ReactNode;
-  title: string;
-  children: ReactNode;
-}) {
+export function Popup({ button, title, children }: { button: ReactNode; title: string; children: ReactNode }) {
   return (
     <Popover.Root>
       <Popover.Trigger asChild>{button}</Popover.Trigger>

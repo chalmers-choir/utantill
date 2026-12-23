@@ -38,7 +38,8 @@ const environments: Record<string, string> = {
 function origin(env?: string) {
   const value = env ?? process.env.UTANTILL_URL ?? "prod";
   const url = environments[value] ?? value;
-  if (!/^https?:\/\//.test(url)) throw new ChangesetError(`Unknown environment “${value}”. Use prod, local, dev or a URL.`);
+  if (!/^https?:\/\//.test(url))
+    throw new ChangesetError(`Unknown environment “${value}”. Use prod, local, dev or a URL.`);
   return new URL(url).origin;
 }
 
@@ -47,7 +48,8 @@ type Loaded = { id: string; revision: number; score: Score; source: string };
 async function get<T>(source: string, path: string): Promise<T> {
   const res = await fetch(source + path, { headers: { accept: "application/json" } });
   const body = (await res.json().catch(() => null)) as (T & { message?: string }) | null;
-  if (!res.ok || !body) throw new ChangesetError(`${source}${path}: ${body?.message ?? res.status + " " + res.statusText}`);
+  if (!res.ok || !body)
+    throw new ChangesetError(`${source}${path}: ${body?.message ?? res.status + " " + res.statusText}`);
   return body;
 }
 
@@ -90,7 +92,9 @@ async function loadSong(target: string, env?: string): Promise<Loaded> {
   const id = decodeURIComponent((link ? /\/(?:library|rehearse)\/([^/?#]+)/.exec(link.pathname)?.[1] : target) ?? "");
   if (!id) throw new ChangesetError(`Cannot find a song id in ${target}.`);
   if (process.env.DATABASE_URL && !link && !env) {
-    const [row] = await query((sql) => sql<{ revision: number; score: Score }[]>`select revision, score from songs where id = ${id}`);
+    const [row] = await query(
+      (sql) => sql<{ revision: number; score: Score }[]>`select revision, score from songs where id = ${id}`,
+    );
     if (!row) throw new ChangesetError(`No song ${id} in the database.`);
     return { id, revision: row.revision, score: row.score, source: "database" };
   }
@@ -103,7 +107,8 @@ function barRange(text: string | undefined, score: Score): [number, number] | un
   if (!text) return undefined;
   const find = (ref: string) => {
     const m = /^#\d+$/.test(ref) ? Number(ref.slice(1)) - 1 : score.measures.findIndex((x) => x.label === ref);
-    if (!score.measures[m]) throw new ChangesetError(`No bar ${ref}. Use printed labels such as 9-16 or indices such as #3-#5.`);
+    if (!score.measures[m])
+      throw new ChangesetError(`No bar ${ref}. Use printed labels such as 9-16 or indices such as #3-#5.`);
     return m;
   };
   const [from, to = from] = text.trim().split(/\s*[-–]\s*/);
@@ -130,16 +135,30 @@ async function main(argv: string[]) {
     const find = values.find?.toLowerCase();
     const songs =
       process.env.DATABASE_URL && !values.env
-        ? await query((sql) => sql<{ id: string; revision: number; title: string; composer: string }[]>`select id, revision, title, composer from songs order by title`)
-        : await get<{ id: string; title: string; composer: string; revision?: number }[]>(origin(values.env), "/api/songs");
+        ? await query(
+            (sql) =>
+              sql<
+                { id: string; revision: number; title: string; composer: string }[]
+              >`select id, revision, title, composer from songs order by title`,
+          )
+        : await get<{ id: string; title: string; composer: string; revision?: number }[]>(
+            origin(values.env),
+            "/api/songs",
+          );
     for (const s of songs.filter((s) => !find || (s.title + " " + s.composer).toLowerCase().includes(find)))
-      console.log(`${s.id}\t${s.revision ? "v" + s.revision + "\t" : ""}${s.title}${s.composer ? " — " + s.composer.replace(/\s*\n\s*/g, " / ") : ""}`);
+      console.log(
+        `${s.id}\t${s.revision ? "v" + s.revision + "\t" : ""}${s.title}${s.composer ? " — " + s.composer.replace(/\s*\n\s*/g, " / ") : ""}`,
+      );
     return;
   }
   if (!target) throw new ChangesetError(usage);
   if (command === "dump") {
     const song = await loadSong(target, values.env);
-    process.stdout.write(values.json ? JSON.stringify(song.score, null, 2) + "\n" : dumpScore(song.score, song, barRange(values.bars, song.score)));
+    process.stdout.write(
+      values.json
+        ? JSON.stringify(song.score, null, 2) + "\n"
+        : dumpScore(song.score, song, barRange(values.bars, song.score)),
+    );
     return;
   }
   if (command === "plan") {
@@ -154,7 +173,9 @@ async function main(argv: string[]) {
     const meta = local ? { id: songId, revision: Number((input as { revision?: unknown }).revision) } : song;
     const source = song.source === "database" || song.source.startsWith("file:") ? origin(values.env) : song.source;
     const plan = buildPlan(song.score, meta, input, source);
-    const stem = values.out ? resolve(values.out).replace(/\.(json|html)$/i, "") : join(dirname(path), basename(path, extname(path)) + ".plan");
+    const stem = values.out
+      ? resolve(values.out).replace(/\.(json|html)$/i, "")
+      : join(dirname(path), basename(path, extname(path)) + ".plan");
     await writeFile(stem + ".json", JSON.stringify(plan, null, 2) + "\n");
     await writeFile(stem + ".html", planHtml(plan));
     console.log(planText(plan));

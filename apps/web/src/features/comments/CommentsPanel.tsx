@@ -44,7 +44,10 @@ export function CommentsPanel({
 
   async function submit() {
     if (!chosen || !draft.trim()) return;
-    await state.add.mutateAsync({ anchor: chosen.anchor, body: draft.trim() }).then(() => setDraft(""), () => {});
+    await state.add.mutateAsync({ anchor: chosen.anchor, body: draft.trim() }).then(
+      () => setDraft(""),
+      () => {},
+    );
   }
   return (
     <aside className="commentsPanel" aria-label="Comments">
@@ -95,8 +98,8 @@ export function CommentsPanel({
             )}
             {resolved > 0 && (
               <label className="commentsNote">
-                <input type="checkbox" checked={showResolved} onChange={(e) => setShowResolved(e.target.checked)} /> Show{" "}
-                {resolved} resolved
+                <input type="checkbox" checked={showResolved} onChange={(e) => setShowResolved(e.target.checked)} />{" "}
+                Show {resolved} resolved
               </label>
             )}
           </div>

@@ -12,7 +12,17 @@ import {
   tokenLines,
   voiceLines,
 } from "./notation";
-import { activeKeys, jumpSchema, legacyPitch, midiOf, nameOf, scoreProblem, type Note, type Score, type Voice } from "./score";
+import {
+  activeKeys,
+  jumpSchema,
+  legacyPitch,
+  midiOf,
+  nameOf,
+  scoreProblem,
+  type Note,
+  type Score,
+  type Voice,
+} from "./score";
 
 // A changeset is what an agent writes after comparing a score with its
 // source. Bars are written measures addressed by printed label, so they match
@@ -47,11 +57,17 @@ export const changeSchema = z
     words: z.string().optional(),
     form: formChangeSchema.optional(),
     // Which verse each pass through these bars sings, replacing their overrides.
-    sing: z.array(z.object({ pass: z.number().int().min(1), verse: z.number().int().min(1).max(9) }).strict()).max(16).optional(),
+    sing: z
+      .array(z.object({ pass: z.number().int().min(1), verse: z.number().int().min(1).max(9) }).strict())
+      .max(16)
+      .optional(),
   })
   .strict()
   .refine((c) => [c.notes, c.words, c.form, c.sing].some((v) => v !== undefined), "Give notes, words, form or sing.")
-  .refine((c) => (c.notes === undefined && c.words === undefined) || c.voices !== undefined, "notes and words need voices.")
+  .refine(
+    (c) => (c.notes === undefined && c.words === undefined) || c.voices !== undefined,
+    "notes and words need voices.",
+  )
   .refine((c) => c.words === undefined || c.verse !== undefined, "words need a verse.");
 export const changesetSchema = z
   .object({
@@ -95,18 +111,22 @@ export class ChangesetError extends Error {}
 export function readChangeset(input: unknown): Changeset {
   const parsed = changesetSchema.safeParse(input);
   if (!parsed.success)
-    throw new ChangesetError(parsed.error.issues.map((i) => (i.path.length ? i.path.join(".") + ": " : "") + i.message).join("\n"));
+    throw new ChangesetError(
+      parsed.error.issues.map((i) => (i.path.length ? i.path.join(".") + ": " : "") + i.message).join("\n"),
+    );
   return parsed.data;
 }
 
 function voicesFor(score: Score, voices: Change["voices"]) {
   const lines = voiceLines(score);
-  const wanted = voices === "all" ? lines.filter((l) => !l.accompaniment).map((l) => l.voice.id) : [voices ?? []].flat();
+  const wanted =
+    voices === "all" ? lines.filter((l) => !l.accompaniment).map((l) => l.voice.id) : [voices ?? []].flat();
   return wanted.map((name) => {
     const key = name.toLowerCase();
     const found = lines.filter((l) => l.voice.id.toLowerCase() === key || l.voice.name.toLowerCase() === key);
     if (found.length === 1) return found[0].voice;
-    if (found.length > 1) throw new ChangesetError(`Voice “${name}” is ambiguous. Use an id: ${found.map((l) => l.voice.id).join(", ")}.`);
+    if (found.length > 1)
+      throw new ChangesetError(`Voice “${name}” is ambiguous. Use an id: ${found.map((l) => l.voice.id).join(", ")}.`);
     throw new ChangesetError(`Unknown voice “${name}”. Voices: ${lines.map((l) => l.voice.name).join(", ")}.`);
   });
 }
@@ -119,13 +139,16 @@ function measuresFor(score: Score, value: string | number) {
   const find = (ref: string) => {
     if (/^#\d+$/.test(ref)) {
       const m = Number(ref.slice(1)) - 1;
-      if (!score.measures[m]) throw new ChangesetError(`No bar ${ref}; the score has ${score.measures.length} written bars.`);
+      if (!score.measures[m])
+        throw new ChangesetError(`No bar ${ref}; the score has ${score.measures.length} written bars.`);
       return m;
     }
     const found = score.measures.flatMap((x, m) => (x.label === ref ? [m] : []));
     if (!found.length) throw new ChangesetError(`No printed bar ${ref}.`);
     if (found.length > 1)
-      throw new ChangesetError(`Printed bar ${ref} appears ${found.length} times (${found.map((m) => "#" + (m + 1)).join(", ")}). Use the #number from the dump.`);
+      throw new ChangesetError(
+        `Printed bar ${ref} appears ${found.length} times (${found.map((m) => "#" + (m + 1)).join(", ")}). Use the #number from the dump.`,
+      );
     return found[0];
   };
   const from = find(match[1]),
@@ -139,7 +162,9 @@ const segments = (value: string) => value.split("|").map((s) => s.trim());
 function applyNotes(score: Score, voice: Voice, measures: number[], value: string, fresh: () => string) {
   const parts = segments(value);
   if (parts.length !== measures.length)
-    throw new ChangesetError(`${voice.name}: the notes have ${parts.length} bar(s) between | but the change covers ${measures.length}.`);
+    throw new ChangesetError(
+      `${voice.name}: the notes have ${parts.length} bar(s) between | but the change covers ${measures.length}.`,
+    );
   const covered = new Set(measures);
   const old = new Map(voice.notes.filter((n) => covered.has(n.m)).map((n) => [n.m + ":" + n.offset, n]));
   const keys = activeKeys(score);
@@ -154,12 +179,14 @@ function applyNotes(score: Score, voice: Voice, measures: number[], value: strin
       const slash = body.indexOf("/");
       const head = body.slice(0, slash);
       const duration = parseDuration(body.slice(slash + 1));
-      if (slash < 1 || !duration) throw new ChangesetError(`${where}: cannot read “${item}”. Write pitch/duration, e.g. E4/q.`);
+      if (slash < 1 || !duration)
+        throw new ChangesetError(`${where}: cannot read “${item}”. Write pitch/duration, e.g. E4/q.`);
       if (head === "r") {
         if (tie) throw new ChangesetError(`${where}: a rest cannot be tied.`);
       } else {
         const pitches = parsePitches(head);
-        if (!pitches) throw new ChangesetError(`${where}: cannot read pitch “${head}”. Use names like C4, F#3, Bb4 or [C4 E4].`);
+        if (!pitches)
+          throw new ChangesetError(`${where}: cannot read pitch “${head}”. Use names like C4, F#3, Bb4 or [C4 E4].`);
         const before = old.get(m + ":" + cursor);
         const main = pitches[0];
         const plain = spell({ ...legacyPitch(main), explicit: false }).name !== nameOf(main);
@@ -179,23 +206,31 @@ function applyNotes(score: Score, voice: Voice, measures: number[], value: strin
     }
     const length = score.measures[m].length;
     if (cursor !== length)
-      throw new ChangesetError(`${where}: the bar adds up to ${formatDuration(cursor)} but should be ${formatDuration(length)}.`);
+      throw new ChangesetError(
+        `${where}: the bar adds up to ${formatDuration(cursor)} but should be ${formatDuration(length)}.`,
+      );
   });
-  voice.notes = [...voice.notes.filter((n) => !covered.has(n.m)), ...made].sort((a, b) => a.m - b.m || a.offset - b.offset);
+  voice.notes = [...voice.notes.filter((n) => !covered.has(n.m)), ...made].sort(
+    (a, b) => a.m - b.m || a.offset - b.offset,
+  );
 }
 
 function applyWords(score: Score, voice: Voice, measures: number[], verse: number, value: string) {
   const v = String(verse);
   const parts = value.includes("|") ? segments(value) : [value];
   if (parts.length > 1 && parts.length !== measures.length)
-    throw new ChangesetError(`${voice.name}: the words have ${parts.length} bar(s) between | but the change covers ${measures.length}.`);
+    throw new ChangesetError(
+      `${voice.name}: the words have ${parts.length} bar(s) between | but the change covers ${measures.length}.`,
+    );
   const by = notesByMeasure(score, voice);
   const groups = parts.length > 1 ? measures.map((m) => by[m]) : [measures.flatMap((m) => by[m])];
   const words = parts.map(parseWords);
   groups.forEach((notes, i) => {
     if (notes.length !== words[i].length) {
       const where = parts.length > 1 ? "bar " + measureRef(score, measures[i]) : "the change";
-      throw new ChangesetError(`${voice.name}: ${where} has ${notes.length} note(s) but ${words[i].length} word token(s). Use _ for a note without a syllable.`);
+      throw new ChangesetError(
+        `${voice.name}: ${where} has ${notes.length} note(s) but ${words[i].length} word token(s). Use _ for a note without a syllable.`,
+      );
     }
   });
   const targets = groups.flat();
@@ -216,7 +251,11 @@ function applyWords(score: Score, voice: Voice, measures: number[], verse: numbe
     const t = tokens[i];
     const lyrics = { ...n.lyrics };
     if (t) {
-      lyrics[v] = { text: t.text, syllabic: open ? (t.continues ? "middle" : "end") : t.continues ? "begin" : "single", ...(t.extend ? { extend: true } : {}) };
+      lyrics[v] = {
+        text: t.text,
+        syllabic: open ? (t.continues ? "middle" : "end") : t.continues ? "begin" : "single",
+        ...(t.extend ? { extend: true } : {}),
+      };
       open = t.continues;
     } else delete lyrics[v];
     if (Object.keys(lyrics).length) n.lyrics = lyrics;
@@ -243,13 +282,19 @@ function applyForm(score: Score, measures: number[], form: NonNullable<Change["f
 
 function applySing(score: Score, measures: number[], sing: NonNullable<Change["sing"]>) {
   const covered = new Set(measures);
-  const map = [...(score.verseMap ?? []).filter((v) => !covered.has(v.m)), ...measures.flatMap((m) => sing.map((s) => ({ m, ...s })))];
+  const map = [
+    ...(score.verseMap ?? []).filter((v) => !covered.has(v.m)),
+    ...measures.flatMap((m) => sing.map((s) => ({ m, ...s }))),
+  ];
   if (map.length) score.verseMap = map.sort((a, b) => a.m - b.m || a.pass - b.pass);
   else delete score.verseMap;
 }
 
 export function describe(change: Change) {
-  const voices = change.voices === undefined ? "" : (change.voices === "all" ? "all voices" : [change.voices].flat().join(", ")) + " · ";
+  const voices =
+    change.voices === undefined
+      ? ""
+      : (change.voices === "all" ? "all voices" : [change.voices].flat().join(", ")) + " · ";
   const kinds = [
     change.notes !== undefined && "notes",
     change.words !== undefined && "words v" + change.verse,
@@ -277,7 +322,9 @@ export function applyChangeset(score: Score, input: Changeset): { score: Score; 
   const changes = changeset.changes.map((change, index) => {
     try {
       const measures = measuresFor(next, change.bars);
-      for (const voice of change.notes !== undefined || change.words !== undefined ? voicesFor(next, change.voices) : []) {
+      for (const voice of change.notes !== undefined || change.words !== undefined
+        ? voicesFor(next, change.voices)
+        : []) {
         if (change.notes !== undefined) applyNotes(next, voice, measures, change.notes, fresh);
         if (change.words !== undefined) applyWords(next, voice, measures, change.verse!, change.words);
       }
@@ -285,7 +332,8 @@ export function applyChangeset(score: Score, input: Changeset): { score: Score; 
       if (change.sing) applySing(next, measures, change.sing);
       return describe(change) + ": " + change.why;
     } catch (err) {
-      if (err instanceof ChangesetError) throw new ChangesetError(`Change ${index + 1} (${describe(change)}): ${err.message}`);
+      if (err instanceof ChangesetError)
+        throw new ChangesetError(`Change ${index + 1} (${describe(change)}): ${err.message}`);
       throw err;
     }
   });
@@ -310,11 +358,13 @@ export function diffScores(before: Score, after: Score): BarDiff[] {
   after.measures.forEach((measure, m) => {
     const bar = measureRef(after, m);
     const form = [marks(before, m), marks(after, m)];
-    if (JSON.stringify(form[0]) !== JSON.stringify(form[1])) out.push({ bar, m, voice: "form", before: form[0], after: form[1] });
+    if (JSON.stringify(form[0]) !== JSON.stringify(form[1]))
+      out.push({ bar, m, voice: "form", before: form[0], after: form[1] });
     for (const { line, a, b } of lines) {
       const was = tokenLines(measureTokens(before.measures[m] ?? measure, a[m] ?? []));
       const now = tokenLines(measureTokens(measure, b[m]));
-      if (JSON.stringify(was) !== JSON.stringify(now)) out.push({ bar, m, voice: line.voice.name, before: was, after: now });
+      if (JSON.stringify(was) !== JSON.stringify(now))
+        out.push({ bar, m, voice: line.voice.name, before: was, after: now });
     }
   });
   return out;
@@ -322,7 +372,8 @@ export function diffScores(before: Score, after: Score): BarDiff[] {
 
 export function buildPlan(score: Score, meta: { id: string; revision: number }, input: unknown, source: string): Plan {
   const changeset = readChangeset(input);
-  if (changeset.song !== meta.id) throw new ChangesetError(`The changeset is for song ${changeset.song}, not ${meta.id}.`);
+  if (changeset.song !== meta.id)
+    throw new ChangesetError(`The changeset is for song ${changeset.song}, not ${meta.id}.`);
   if (changeset.revision !== meta.revision)
     throw new ChangesetError(
       `The changeset was written against revision ${changeset.revision}, but the song is at revision ${meta.revision}. Dump it again and check the changes.`,

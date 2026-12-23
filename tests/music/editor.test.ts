@@ -2,10 +2,43 @@ import { describe, expect, test } from "bun:test";
 import { demo, type Song } from "@utantill/core/music";
 import { tempoClock } from "@utantill/core/tempo";
 import {
-  TPQ, addVoice, attacks, blankScore, duplicateVoice, enterNote, extractDivisi, fillLyrics, findVoice, idMaker,
-  letterPitch, pasteLyrics, playOrder, removeNote, removeVoice, renameVoice, scoreProblem, setDuration, setKey,
-  setLyric, setMarks, setMeta, setPitch, setRole, setTempo, setTime, setVerseOverride, shiftLyrics, splitNote,
-  spell, syllableText, transpose, underlay, unroll, nameOf, type Pitch, type Score,
+  TPQ,
+  addVoice,
+  attacks,
+  blankScore,
+  duplicateVoice,
+  enterNote,
+  extractDivisi,
+  fillLyrics,
+  findVoice,
+  idMaker,
+  letterPitch,
+  pasteLyrics,
+  playOrder,
+  removeNote,
+  removeVoice,
+  renameVoice,
+  scoreProblem,
+  setDuration,
+  setKey,
+  setLyric,
+  setMarks,
+  setMeta,
+  setPitch,
+  setRole,
+  setTempo,
+  setTime,
+  setVerseOverride,
+  shiftLyrics,
+  splitNote,
+  spell,
+  syllableText,
+  transpose,
+  underlay,
+  unroll,
+  nameOf,
+  type Pitch,
+  type Score,
 } from "@utantill/core/score";
 import { layoutScore } from "../../apps/web/src/features/practice/notation/engraving";
 
@@ -13,7 +46,8 @@ const q = TPQ;
 const C5: Pitch = { step: "C", alter: 0, octave: 5 };
 const notes = (s: Score, voice = "P1V1") => findVoice(s, voice).voice.notes;
 const shape = (s: Score, voice = "P1V1") => notes(s, voice).map((n) => [n.m, n.offset / q, n.duration / q, !!n.tie]);
-const words = (s: Score, verse = 1, voice = "P1V1") => attacks(findVoice(s, voice).voice).map((n) => syllableText(n.lyrics?.[verse]));
+const words = (s: Score, verse = 1, voice = "P1V1") =>
+  attacks(findVoice(s, voice).voice).map((n) => syllableText(n.lyrics?.[verse]));
 // Four quarter notes C5 D5 E5 F5 in bar 1 of a blank SATB score.
 function scale(): Score {
   let s = blankScore(4, { beats: 4, unit: 4 }, "SATB");
@@ -28,7 +62,12 @@ describe("blank scores and ids", () => {
     const s = ok(blankScore(8, { beats: 6, unit: 8 }, "TTBB"));
     expect(s.measures).toHaveLength(8);
     expect(s.measures[3].length).toBe(3 * q);
-    expect(s.parts.map((p) => [p.name, p.clef])).toEqual([["Tenor 1", "treble8"], ["Tenor 2", "treble8"], ["Bass 1", "bass"], ["Bass 2", "bass"]]);
+    expect(s.parts.map((p) => [p.name, p.clef])).toEqual([
+      ["Tenor 1", "treble8"],
+      ["Tenor 2", "treble8"],
+      ["Bass 1", "bass"],
+      ["Bass 2", "bass"],
+    ]);
   });
   test("new ids never collide", () => {
     const make = idMaker(blankScore(2, { beats: 4, unit: 4 }, "SATB"));
@@ -68,14 +107,21 @@ describe("rhythm", () => {
     let s = blankScore(3, { beats: 4, unit: 4 }, "SATB");
     s = enterNote(s, "P1V1", { m: 1, offset: 2 * q }, q, C5);
     s = enterNote(s, "P1V1", { m: 0, offset: 2 * q }, 8 * q, C5);
-    expect(shape(ok(s))).toEqual([[0, 2, 2, true], [1, 0, 2, false], [1, 2, 1, false]]);
+    expect(shape(ok(s))).toEqual([
+      [0, 2, 2, true],
+      [1, 0, 2, false],
+      [1, 2, 1, false],
+    ]);
     expect(() => enterNote(s, "P1V1", { m: 1, offset: q }, q, C5)).toThrow();
   });
   test("lengthening covers following notes and ties over the barline; shortening leaves a rest", () => {
     let s = scale();
     const [c] = notes(s);
     s = ok(setDuration(s, "P1V1", c.id, 6 * q));
-    expect(shape(s)).toEqual([[0, 0, 4, true], [1, 0, 2, false]]);
+    expect(shape(s)).toEqual([
+      [0, 0, 4, true],
+      [1, 0, 2, false],
+    ]);
     expect(notes(s)[0].id).toBe(c.id);
     s = ok(setDuration(s, "P1V1", c.id, q / 2));
     expect(shape(s)).toEqual([[0, 0, 0.5, false]]);
@@ -84,7 +130,10 @@ describe("rhythm", () => {
     const before = scale();
     const frozen = JSON.stringify(before);
     let s = ok(splitNote(before, "P1V1", notes(before)[0].id));
-    expect(shape(s).slice(0, 2)).toEqual([[0, 0, 0.5, false], [0, 0.5, 0.5, false]]);
+    expect(shape(s).slice(0, 2)).toEqual([
+      [0, 0, 0.5, false],
+      [0, 0.5, 0.5, false],
+    ]);
     s = ok(removeNote(s, "P1V1", notes(s)[2].id));
     expect(notes(s)).toHaveLength(4);
     expect(notes(s)[2].offset).toBe(2 * q);
@@ -163,14 +212,42 @@ describe("voices", () => {
     const ns = notes(s);
     s = {
       ...s,
-      parts: s.parts.map((p, i) => (i ? p : { ...p, voices: [{ ...p.voices[0], notes: ns.map((n, k) => (k === 0 ? { ...n, pitches: [n.pitches[0], { step: "A", alter: 0, octave: 4 }], lyrics: { "1": { text: "la", syllabic: "single" } } } : n)) }] })),
+      parts: s.parts.map((p, i) =>
+        i
+          ? p
+          : {
+              ...p,
+              voices: [
+                {
+                  ...p.voices[0],
+                  notes: ns.map((n, k) =>
+                    k === 0
+                      ? {
+                          ...n,
+                          pitches: [n.pitches[0], { step: "A", alter: 0, octave: 4 }],
+                          lyrics: { "1": { text: "la", syllabic: "single" } },
+                        }
+                      : n,
+                  ),
+                },
+              ],
+            },
+      ),
     };
     const { score, id } = extractDivisi(ok(s), "P1V1");
     ok(score);
     expect(score.parts[0].voices.map((v) => v.id)).toEqual(["P1V1", id]);
     expect(notes(score)[0].pitches).toHaveLength(1);
-    expect(notes(score, id).map((n) => [n.offset, n.duration, nameOf(n.pitches[0]), n.lyrics?.["1"]?.text])).toEqual([[0, 2 * q, "A4", "la"]]);
-    expect(unroll(score, { id: "x", revision: 1 }).lines.map((l) => l.divisi)).toEqual([false, true, false, false, false]);
+    expect(notes(score, id).map((n) => [n.offset, n.duration, nameOf(n.pitches[0]), n.lyrics?.["1"]?.text])).toEqual([
+      [0, 2 * q, "A4", "la"],
+    ]);
+    expect(unroll(score, { id: "x", revision: 1 }).lines.map((l) => l.divisi)).toEqual([
+      false,
+      true,
+      false,
+      false,
+      false,
+    ]);
     expect(() => extractDivisi(score, id)).toThrow();
   });
 });
@@ -207,16 +284,26 @@ describe("measures and form", () => {
     s = pasteLyrics(s, "P1V1", notes(s)[0].id, 1, "a");
     s = pasteLyrics(s, "P1V1", notes(s)[0].id, 2, "b");
     s = ok(setVerseOverride(s, 0, 2, 1));
-    expect(unroll(s, { id: "x", revision: 1 }).tracks[0].filter((n) => n.word).map((n) => n.word)).toEqual(["a", "a"]);
+    expect(
+      unroll(s, { id: "x", revision: 1 })
+        .tracks[0].filter((n) => n.word)
+        .map((n) => n.word),
+    ).toEqual(["a", "a"]);
     expect(setVerseOverride(s, 0, 2).verseMap).toBeUndefined();
   });
   test("tempo marks with ramps, a tempo and removal", () => {
     let s = setTempo(scale(), { m: 1, offset: 0 }, { bpm: 60, ramp: 4 * q });
     s = setTempo(s, { m: 0, offset: q }, { bpm: 100 });
     s = setTempo(s, { m: 3, offset: 0 }, { bpm: s.bpm });
-    expect(ok(s).tempos.map((t) => [t.m, t.offset / q, t.bpm, (t.ramp ?? 0) / q])).toEqual([[0, 1, 100, 0], [1, 0, 60, 4], [3, 0, 88, 0]]);
+    expect(ok(s).tempos.map((t) => [t.m, t.offset / q, t.bpm, (t.ramp ?? 0) / q])).toEqual([
+      [0, 1, 100, 0],
+      [1, 0, 60, 4],
+      [3, 0, 88, 0],
+    ]);
     expect(unroll(s, { id: "x", revision: 1 }).tempos).toEqual([
-      { start: 1, end: 1, bpm: 100 }, { start: 4, end: 8, bpm: 60 }, { start: 12, end: 12, bpm: 88 },
+      { start: 1, end: 1, bpm: 100 },
+      { start: 4, end: 8, bpm: 60 },
+      { start: 12, end: 12, bpm: 88 },
     ]);
     expect(setTempo(s, { m: 1, offset: 0 }).tempos).toHaveLength(2);
   });

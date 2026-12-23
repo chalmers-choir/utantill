@@ -9,10 +9,7 @@ export function tempoClock(score: Timing, playback = score.bpm) {
   type Span = (typeof spans)[number];
   function seconds(span: Span, beat: number) {
     const d = beat - span.beat;
-    return (
-      span.time +
-      (span.slope ? (60 * Math.log1p((d * span.slope) / span.bpm)) / span.slope : (d * 60) / span.bpm)
-    );
+    return span.time + (span.slope ? (60 * Math.log1p((d * span.slope) / span.bpm)) / span.slope : (d * 60) / span.bpm);
   }
   for (const { start, end, bpm } of score.tempos ?? []) {
     const last = spans.at(-1)!;

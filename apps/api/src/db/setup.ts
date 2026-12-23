@@ -13,6 +13,13 @@ export async function setUp(db: Database, migrationsFolder: string) {
   const score = fromLegacy(demo);
   await db
     .insert(songs)
-    .values({ id: demo.id, visibility: "public", title: score.title, composer: score.composer, score, assets: demo.assets })
+    .values({
+      id: demo.id,
+      visibility: "public",
+      title: score.title,
+      composer: score.composer,
+      score,
+      assets: demo.assets,
+    })
     .onConflictDoNothing();
 }

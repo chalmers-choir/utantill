@@ -1,4 +1,4 @@
-import {cMajor,type KeySignature} from "./keySignature";
+import { cMajor, type KeySignature } from "./keySignature";
 export const parts = ["Soprano", "Alto", "Tenor", "Bass"] as const;
 export const men = ["Tenor 1", "Tenor 2", "Bass 1", "Bass 2"] as const;
 export const voiceNames = (song: { voicing?: string; voices?: string[] }) =>
@@ -71,9 +71,7 @@ export const frequency = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
 export const midiFor = (hz: number) => 69 + 12 * Math.log2(hz / 440);
 export function noteName(midi: number) {
   const n = Math.round(midi);
-  return (
-    "C C♯ D E♭ E F F♯ G A♭ A B♭ B".split(" ")[n % 12] + (Math.floor(n / 12) - 1)
-  );
+  return "C C♯ D E♭ E F F♯ G A♭ A B♭ B".split(" ")[n % 12] + (Math.floor(n / 12) - 1);
 }
 export function currentNote(beat: number) {
   return notes.findIndex((n) => beat >= n.start && beat < n.start + n.duration);
@@ -97,7 +95,7 @@ export type Song = {
   voices?: string[];
   clefs?: number[];
   tempos?: import("./tempo").TempoChange[];
-  key:KeySignature;
+  key: KeySignature;
   keyChanges?: { bar: number; key: KeySignature }[];
   id: string;
   revision: number;
@@ -121,7 +119,7 @@ export type LegacySong = Song & {
   backing?: { channel: number; notes: VoiceNote[] }[];
 };
 export const demo: Song = {
-  key:cMajor,
+  key: cMajor,
   id: "ode-to-joy",
   revision: 1,
   title: "Ode to Joy",

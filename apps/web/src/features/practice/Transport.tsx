@@ -106,13 +106,7 @@ export function Transport() {
             size="icon"
             disabled={practice.preparing || practice.pending}
             aria-label={practice.armed ? "Finish recording" : practice.running ? "Pause" : "Play"}
-            title={
-              practice.armed
-                ? "Finish recording (Space)"
-                : practice.running
-                  ? "Pause (Space)"
-                  : "Play (Space)"
-            }
+            title={practice.armed ? "Finish recording (Space)" : practice.running ? "Pause (Space)" : "Play (Space)"}
             className="play"
             onClick={() => practice.toggle()}
           >
@@ -153,9 +147,7 @@ export function Transport() {
             aria-label="Next measure"
             title="Next measure"
             onClick={() =>
-              practice.seek(
-                practice.song.boundaries[Math.min((practice.loop ? practice.to : bars) - 1, measure + 1)],
-              )
+              practice.seek(practice.song.boundaries[Math.min((practice.loop ? practice.to : bars) - 1, measure + 1)])
             }
           >
             <SkipForward fill="currentColor" />
@@ -182,8 +174,7 @@ export function Transport() {
                     value={practice[key]}
                     onChange={(ev) => {
                       practice[key] = +ev.target.value;
-                      if (practice.from > practice.to)
-                        practice[key === "from" ? "to" : "from"] = practice[key];
+                      if (practice.from > practice.to) practice[key === "from" ? "to" : "from"] = practice[key];
                       if (practice.loop) practice.seek(practice.first);
                     }}
                   >

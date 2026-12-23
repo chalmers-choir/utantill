@@ -38,7 +38,8 @@ export function playOrder(score: Score): Played[] {
   // After a jump, a volta group plays its final ending, or the ending that
   // holds the Fine (or To coda) the jump is heading for.
   const passAfterJump = (i: number) => {
-    let a = i, b = i;
+    let a = i,
+      b = i;
     while (a > 0 && measures[a - 1].ending) a--;
     while (b + 1 < measures.length && measures[b + 1].ending) b++;
     const group = measures.slice(a, b + 1);
@@ -73,7 +74,13 @@ export function playOrder(score: Score): Played[] {
     }
     if (m.jump && !jumped) {
       jumped = m.jump;
-      const target = m.jump.to === "segno" ? Math.max(0, measures.findIndex((x) => x.segno)) : 0;
+      const target =
+        m.jump.to === "segno"
+          ? Math.max(
+              0,
+              measures.findIndex((x) => x.segno),
+            )
+          : 0;
       i = target - 1;
     }
   }
@@ -124,13 +131,17 @@ export function unroll(score: Score, meta: { id: string; revision: number; asset
       const byMeasure = score.measures.map(() => [] as number[]);
       notes.forEach((n, i) => byMeasure[n.m]?.push(i));
       // Verse numbers this voice sings in each written measure.
-      const sungIn = score.measures.map((_, m) => new Set(byMeasure[m].flatMap((i) => Object.keys(notes[i].lyrics ?? {}).map(Number))));
+      const sungIn = score.measures.map(
+        (_, m) => new Set(byMeasure[m].flatMap((i) => Object.keys(notes[i].lyrics ?? {}).map(Number))),
+      );
       const lyric = (n: Note, verse: number) => {
         const own = n.lyrics ?? {};
         if (own[verse]) return syllableWord(own[verse]);
         // Another note of this voice carries the verse here: this one is held.
         if (sungIn[n.m].has(verse)) return "";
-        const lowest = Object.keys(own).map(Number).sort((a, b) => a - b)[0];
+        const lowest = Object.keys(own)
+          .map(Number)
+          .sort((a, b) => a - b)[0];
         return lowest ? syllableWord(own[lowest]) : "";
       };
       const track: PlayedNote[] = [];
@@ -143,8 +154,13 @@ export function unroll(score: Score, meta: { id: string; revision: number; asset
           const word = lyric(n, verses[bar]);
           const prior = previous && notes[previous.index];
           // A tie joins the next written note unless this verse sings a syllable on it.
-          if (prior?.tie && previous!.index === i - 1 && !word && midiOf(prior.pitches[0]) === midiOf(n.pitches[0]) &&
-            previous!.played.start + previous!.played.duration === start) {
+          if (
+            prior?.tie &&
+            previous!.index === i - 1 &&
+            !word &&
+            midiOf(prior.pitches[0]) === midiOf(n.pitches[0]) &&
+            previous!.played.start + previous!.played.duration === start
+          ) {
             previous!.played.duration += n.duration;
             previous = { index: i, played: previous!.played };
             continue;
@@ -180,7 +196,9 @@ export function unroll(score: Score, meta: { id: string; revision: number; asset
   );
   const tracks = lines(vocal.flatMap((p) => p.voices.map((v) => ({ part: p.id, voice: v.id, notes: v.notes }))));
   const accompaniment = lines(
-    score.parts.filter((p) => p.role === "accompaniment").flatMap((p) => p.voices.map((v) => ({ part: p.id, voice: v.id, notes: v.notes }))),
+    score.parts
+      .filter((p) => p.role === "accompaniment")
+      .flatMap((p) => p.voices.map((v) => ({ part: p.id, voice: v.id, notes: v.notes }))),
   );
 
   const tempos: TempoChange[] = [];
@@ -189,7 +207,11 @@ export function unroll(score: Score, meta: { id: string; revision: number; asset
       const start = quarters(boundaries[bar] + t.offset);
       const last = tempos.at(-1);
       if (last && (start <= last.start || start < last.end)) continue;
-      tempos.push({ start, end: quarters(Math.min(boundaries[bar] + t.offset + (t.ramp ?? 0), boundaries.at(-1)!)), bpm: t.bpm });
+      tempos.push({
+        start,
+        end: quarters(Math.min(boundaries[bar] + t.offset + (t.ramp ?? 0), boundaries.at(-1)!)),
+        bpm: t.bpm,
+      });
     }
   });
   const meters = order.map(({ m }) => [times[m].beats, times[m].unit] as [number, number]);

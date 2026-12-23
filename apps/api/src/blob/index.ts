@@ -17,7 +17,8 @@ const s3Names = ["S3_ENDPOINT", "S3_BUCKET", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCE
 export function readS3Settings(env: NodeJS.ProcessEnv): S3Settings {
   const missing = s3Names.filter((name) => !env[name]);
   if (missing.length) throw new Error(`Set ${missing.join(", ")} to store sources in S3`);
-  if (!["http:", "https:"].includes(URL.parse(env.S3_ENDPOINT!)?.protocol ?? "")) throw new Error("Invalid S3_ENDPOINT");
+  if (!["http:", "https:"].includes(URL.parse(env.S3_ENDPOINT!)?.protocol ?? ""))
+    throw new Error("Invalid S3_ENDPOINT");
   return {
     endpoint: env.S3_ENDPOINT!,
     region: env.S3_REGION || "garage",

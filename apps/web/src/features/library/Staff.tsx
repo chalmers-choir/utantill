@@ -155,6 +155,7 @@ export function Staff({
     const y = center(activeRow);
     if (y - 50 < el.scrollTop || y + 77 > el.scrollTop + el.clientHeight)
       el.scrollTop = Math.max(0, y - el.clientHeight / 2);
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- predates the linter
   }, [cursor, activeRow, editing, row]);
   useLayoutEffect(() => {
     if (editing) {
@@ -263,7 +264,11 @@ export function Staff({
                     const w = left(starts[bar + 1]) - left(t);
                     const marks = i === firstRow;
                     return (
-                      <g key={bar} transform={`translate(${left(t)} 0)`} onClick={() => select(voice.id, { m: bar, offset: 0 })}>
+                      <g
+                        key={bar}
+                        transform={`translate(${left(t)} 0)`}
+                        onClick={() => select(voice.id, { m: bar, offset: 0 })}
+                      >
                         <rect y="-51" width={w} height="113" fill="transparent" />
                         <path d="M0 -18v36" stroke="#716f6a" />
                         {measure.repeatStart && (
@@ -309,7 +314,11 @@ export function Staff({
                         )}
                         {marks && (measure.toCoda || measure.fine || measure.jump) && (
                           <text x={w - 6} y="-27" fontSize="12" fontStyle="italic" textAnchor="end" fill="#3d3c38">
-                            {[measure.fine && "Fine", measure.toCoda && "To Coda", measure.jump && jumpText(measure.jump)]
+                            {[
+                              measure.fine && "Fine",
+                              measure.toCoda && "To Coda",
+                              measure.jump && jumpText(measure.jump),
+                            ]
                               .filter(Boolean)
                               .join(" · ")}
                           </text>
@@ -328,7 +337,8 @@ export function Staff({
                   })}
                   {visible(rests[p], x, view.left - 200, view.left + view.width + 200).map((r) => {
                     const pos = position(r.start);
-                    const active = voice.id === selection.voice && pos.m === selection.m && pos.offset === selection.offset;
+                    const active =
+                      voice.id === selection.voice && pos.m === selection.m && pos.offset === selection.offset;
                     return (
                       <g
                         key={r.start}
@@ -344,14 +354,23 @@ export function Staff({
                   {visible(notes[p], x, view.left - 200, view.left + view.width + 200).map((n) => {
                     const s = written[p][n.index],
                       note = voice.notes[n.index];
-                    const active = voice.id === selection.voice && note.m === selection.m && note.offset === selection.offset;
+                    const active =
+                      voice.id === selection.voice && note.m === selection.m && note.offset === selection.offset;
                     const dx = x(n.start);
                     const low = Math.min(s.line, ...s.extra.map((e) => e.line)) - bottom[clef];
                     const spacing = (x(n.start + n.duration) - dx) / n.duration;
                     const held = !!voice.notes[n.index - 1]?.tie;
                     return (
                       <g key={n.start} className="attack" onClick={() => select(voice.id, note)}>
-                        <rect className="hoverNote" x={dx - 18} y="-41" width="36" height="105" rx="5" fill="transparent" />
+                        <rect
+                          className="hoverNote"
+                          x={dx - 18}
+                          y="-41"
+                          width="36"
+                          height="105"
+                          rx="5"
+                          fill="transparent"
+                        />
                         <Note
                           tie={n.tie}
                           continuation={n.continuation}
@@ -388,7 +407,10 @@ export function Staff({
                                   </text>
                                 )}
                                 {syllable.extend && (
-                                  <path d={`M${dx + 4 + syllable.text.length * 3.5} ${y + 1}H${dx + end - 4}`} stroke="currentColor" />
+                                  <path
+                                    d={`M${dx + 4 + syllable.text.length * 3.5} ${y + 1}H${dx + end - 4}`}
+                                    stroke="currentColor"
+                                  />
                                 )}
                               </g>
                             );

@@ -16,7 +16,15 @@ import { localUrl } from "../src/db/local";
 import { setUp } from "../src/db/setup";
 
 // A disposable database: the migration names the public schema explicitly.
-const server = process.env.UTANTILL_TEST_DATABASE_URL || localUrl;
+if (!process.env.TEST_DATABASE_URL) {
+  const up = Bun.spawn(["bun", "run", "db:up"], {
+    cwd: fileURLToPath(new URL("../../..", import.meta.url)),
+    stdout: "inherit",
+    stderr: "inherit",
+  });
+  if (await up.exited) throw new Error("Could not start the local database.");
+}
+const server = process.env.TEST_DATABASE_URL || localUrl;
 const name = "test_" + randomUUID().replaceAll("-", "");
 const admin = postgres(server, { max: 1, onnotice: () => {} });
 await admin.unsafe(`CREATE DATABASE ${name}`);
@@ -79,7 +87,8 @@ try {
       headers: { ...who.headers, ...(body !== undefined && { "Content-Type": "application/json" }) },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
-  const ids = async (who: Who) => ((await (await call(who, "GET", "/api/songs")).json()) as { id: string }[]).map((s) => s.id);
+  const ids = async (who: Who) =>
+    ((await (await call(who, "GET", "/api/songs")).json()) as { id: string }[]).map((s) => s.id);
 
   // Migrated and seeded once, visible to guests.
   const seeded = await (await app.request("/api/songs")).json();
@@ -104,7 +113,9 @@ try {
   const song = await created.json();
   assert.equal(song.visibility, "members");
   assert.equal(song.revision, 1);
-  const hidden = await (await call(alice, "POST", "/api/songs", { score: { ...score, title: "1. First" }, visibility: "editors" })).json();
+  const hidden = await (
+    await call(alice, "POST", "/api/songs", { score: { ...score, title: "1. First" }, visibility: "editors" })
+  ).json();
   assert.equal(hidden.visibility, "editors");
 
   assert.deepEqual(await ids(guest), ["ode-to-joy"]);
@@ -117,7 +128,8 @@ try {
 
   const edited = { ...song.score, title: "2. Second, edited" };
   edited.parts[0].voices[0].notes[0].lyrics = { "1": { text: "Draft", syllabic: "single" } };
-  const update = (who: Who, revision: number, body = edited) => call(who, "PUT", "/api/songs/" + song.id, { revision, score: body });
+  const update = (who: Who, revision: number, body = edited) =>
+    call(who, "PUT", "/api/songs/" + song.id, { revision, score: body });
   assert.equal((await update(bob, 1)).status, 403);
   const saved = await update(alice, 1);
   assert.equal(saved.status, 200);
@@ -181,21 +193,46 @@ try {
   const comments = "/api/songs/" + song.id + "/comments";
   const note = song.score.parts[1].voices[0];
   assert.equal((await call(guest, "GET", comments)).status, 401);
-  assert.equal((await call(bob, "POST", comments, { anchor: { kind: "measure", measure: "nope" }, body: "Hi" })).status, 400);
-  assert.equal((await call(bob, "POST", comments, { anchor: { kind: "note", voice: note.id, note: "nope" }, body: "Hi" })).status, 400);
+  assert.equal(
+    (await call(bob, "POST", comments, { anchor: { kind: "measure", measure: "nope" }, body: "Hi" })).status,
+    400,
+  );
+  assert.equal(
+    (await call(bob, "POST", comments, { anchor: { kind: "note", voice: note.id, note: "nope" }, body: "Hi" })).status,
+    400,
+  );
   assert.equal((await call(bob, "POST", comments, { anchor: { kind: "song" }, body: "  " })).status, 400);
-  assert.equal((await call(bob, "POST", "/api/songs/" + hidden.id + "/comments", { anchor: { kind: "song" }, body: "Hi" })).status, 404);
-  const mine = await (await call(bob, "POST", comments, { anchor: { kind: "note", voice: note.id, note: note.notes[0].id }, body: "Breathe here" })).json();
+  assert.equal(
+    (await call(bob, "POST", "/api/songs/" + hidden.id + "/comments", { anchor: { kind: "song" }, body: "Hi" })).status,
+    404,
+  );
+  const mine = await (
+    await call(bob, "POST", comments, {
+      anchor: { kind: "note", voice: note.id, note: note.notes[0].id },
+      body: "Breathe here",
+    })
+  ).json();
   assert.deepEqual(mine.author, { id: bob.user.singer, name: "Bob B" });
   assert.equal(mine.mine, true);
-  const theirs = await (await call(alice, "POST", comments, { anchor: { kind: "measure", measure: "m2", voice: note.id }, body: "Softer" })).json();
+  const theirs = await (
+    await call(alice, "POST", comments, { anchor: { kind: "measure", measure: "m2", voice: note.id }, body: "Softer" })
+  ).json();
   const listed = await (await call(bob, "GET", comments)).json();
-  assert.deepEqual(listed.map((c: { id: number; mine: boolean }) => [c.id, c.mine]), [[mine.id, true], [theirs.id, false]]);
+  assert.deepEqual(
+    listed.map((c: { id: number; mine: boolean }) => [c.id, c.mine]),
+    [
+      [mine.id, true],
+      [theirs.id, false],
+    ],
+  );
   assert.ok((await (await call(alice, "GET", comments)).json()).every((c: { mine: boolean }) => c.mine));
   const comment = (id: number) => "/api/comments/" + id;
   assert.equal((await call(alice, "PATCH", comment(mine.id), { body: "Changed" })).status, 403);
   assert.equal((await call(bob, "PATCH", comment(theirs.id), { resolved: true })).status, 403);
-  assert.equal((await (await call(bob, "PATCH", comment(mine.id), { body: "Breathe later" })).json()).body, "Breathe later");
+  assert.equal(
+    (await (await call(bob, "PATCH", comment(mine.id), { body: "Breathe later" })).json()).body,
+    "Breathe later",
+  );
   assert.equal((await (await call(alice, "PATCH", comment(mine.id), { resolved: true })).json()).resolved, true);
   assert.equal((await call(bob, "DELETE", comment(theirs.id))).status, 403);
   assert.equal((await call(alice, "DELETE", comment(mine.id))).status, 204);
@@ -211,17 +248,31 @@ try {
   await call(alice, "PATCH", "/api/songs/" + song.id, { visibility: "members" });
 
   // Setlists.
-  const setlist = { title: "Spring concert", date: "2027-04-01", songs: [{ songId: hidden.id }, { songId: song.id, note: "Encore" }] };
+  const setlist = {
+    title: "Spring concert",
+    date: "2027-04-01",
+    songs: [{ songId: hidden.id }, { songId: song.id, note: "Encore" }],
+  };
   assert.equal((await call(bob, "POST", "/api/setlists", setlist)).status, 403);
-  assert.equal((await call(alice, "POST", "/api/setlists", { ...setlist, songs: [{ songId: "missing" }] })).status, 400);
+  assert.equal(
+    (await call(alice, "POST", "/api/setlists", { ...setlist, songs: [{ songId: "missing" }] })).status,
+    400,
+  );
   const list = await (await call(alice, "POST", "/api/setlists", setlist)).json();
   assert.equal(list.songs.length, 2);
   assert.equal((await call(guest, "GET", "/api/setlists")).status, 401);
   const seen = await (await call(bob, "GET", "/api/setlists/" + list.id)).json();
   assert.deepEqual(seen.songs, [{ songId: song.id, title: "2. Second, edited", note: "Encore" }]);
-  const reordered = await call(alice, "PUT", "/api/setlists/" + list.id, { ...setlist, notes: "Bring folders", songs: [{ songId: song.id }, { songId: "ode-to-joy" }] });
+  const reordered = await call(alice, "PUT", "/api/setlists/" + list.id, {
+    ...setlist,
+    notes: "Bring folders",
+    songs: [{ songId: song.id }, { songId: "ode-to-joy" }],
+  });
   assert.equal(reordered.status, 200);
-  assert.deepEqual((await reordered.json()).songs.map((s: { songId: string }) => s.songId), [song.id, "ode-to-joy"]);
+  assert.deepEqual(
+    (await reordered.json()).songs.map((s: { songId: string }) => s.songId),
+    [song.id, "ode-to-joy"],
+  );
   assert.equal((await (await call(bob, "GET", "/api/setlists")).json())[0].notes, "Bring folders");
   assert.equal((await call(alice, "PUT", "/api/setlists/missing", setlist)).status, 404);
   assert.equal((await call(alice, "DELETE", "/api/setlists/" + list.id)).status, 204);
@@ -259,9 +310,20 @@ try {
         segments: [{ at: 0, beat: 0, duration: 1, bpm: 88 }],
       },
     });
-  assert.equal((await saveTake(bob, [[0.8, 5], [0.4, 1]])).status, 400);
+  assert.equal(
+    (
+      await saveTake(bob, [
+        [0.8, 5],
+        [0.4, 1],
+      ])
+    ).status,
+    400,
+  );
   assert.equal((await saveTake(bob, [[1.5, 5]])).status, 400);
-  const frames = [[0.25, 5], [0.5, -3, 200]];
+  const frames = [
+    [0.25, 5],
+    [0.5, -3, 200],
+  ];
   const first = await saveTake(bob, frames);
   assert.equal(first.status, 201);
   const take = await first.json();
@@ -298,7 +360,11 @@ try {
   await setUp(db, migrations);
   assert.ok(!(await ids(alice)).includes("ode-to-joy"));
 
-  assert.equal((await call({ headers: { ...alice.headers, origin: "https://other.example" } }, "POST", "/api/songs", { score })).status, 403);
+  assert.equal(
+    (await call({ headers: { ...alice.headers, origin: "https://other.example" } }, "POST", "/api/songs", { score }))
+      .status,
+    403,
+  );
   const logout = await app.request("/api/auth/logout", { method: "POST", headers: alice.headers });
   assert.equal(logout.status, 303);
   assert.match(logout.headers.get("set-cookie")!, /Max-Age=0/i);

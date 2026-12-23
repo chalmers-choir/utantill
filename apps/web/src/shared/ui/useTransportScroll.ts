@@ -1,10 +1,4 @@
-import {
-  useEffect,
-  useRef,
-  type RefObject,
-  type PointerEvent,
-  type MouseEvent,
-} from "react";
+import { useEffect, useRef, type RefObject, type PointerEvent, type MouseEvent } from "react";
 
 // The transport owns the position. Gestures update that same cursor rather
 // than maintaining a second scroll offset that can drift during playback.
@@ -22,8 +16,7 @@ export function useTransportScroll(
   useEffect(() => {
     const node = host.current!;
     function wheel(ev: WheelEvent) {
-      if (ev.ctrlKey || ev.metaKey || !(ev.target as Element).closest("svg"))
-        return;
+      if (ev.ctrlKey || ev.metaKey || !(ev.target as Element).closest("svg")) return;
       if (node.scrollHeight > node.clientHeight + 1 && !ev.deltaX && !ev.shiftKey) return;
       const { position, pixels, end, seek } = state.current;
       const delta =

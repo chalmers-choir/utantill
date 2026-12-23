@@ -1,12 +1,4 @@
-import {
-  accuracy,
-  empty,
-  passages,
-  matchSplit,
-  tally,
-  type Frame,
-  type Take,
-} from "./take";
+import { accuracy, empty, passages, matchSplit, tally, type Frame, type Take } from "./take";
 
 // An octave can be real. Only discard it if a nearby sample returns to
 // the previous pitch, within the same note and uninterrupted passage.
@@ -24,21 +16,14 @@ export class PitchFilter {
     if (note !== this.note) this.flush();
     this.note = note;
     if (this.pending && this.last) {
-      if (
-        !adjacent(this.pending, frame) ||
-        Math.abs(frame[1] - this.last[1]) > 70
-      ) {
+      if (!adjacent(this.pending, frame) || Math.abs(frame[1] - this.last[1]) > 70) {
         this.accept(note, this.pending);
         this.last = this.pending;
       }
       this.pending = undefined;
     }
     const prev = this.last;
-    if (
-      prev &&
-      adjacent(prev, frame) &&
-      Math.abs(Math.abs(frame[1] - prev[1]) - 1200) <= 110
-    ) {
+    if (prev && adjacent(prev, frame) && Math.abs(Math.abs(frame[1] - prev[1]) - 1200) <= 110) {
       this.pending = frame;
       return prev[1];
     }
@@ -52,9 +37,7 @@ export class PitchFilter {
 }
 
 // Apply the same guard to old sessions without rewriting their stored data.
-export function cleanSession<
-  T extends { take: Take | null; accuracy: number | null },
->(session: T): T {
+export function cleanSession<T extends { take: Take | null; accuracy: number | null }>(session: T): T {
   const { take } = session;
   if (!take?.frames.length) return session;
   const frames: Frame[] = [];
@@ -63,8 +46,7 @@ export function cleanSession<
   let cursor = 0;
   let adjusted = false;
   for (const frame of take.frames) {
-    while (cursor < sequence.length && frame[0] >= sequence[cursor].end)
-      cursor++;
+    while (cursor < sequence.length && frame[0] >= sequence[cursor].end) cursor++;
     const current = sequence[cursor];
     const matched = current && frame[0] >= current.at ? matchSplit(current.voice, frame) : frame;
     if (matched !== frame) adjusted = true;

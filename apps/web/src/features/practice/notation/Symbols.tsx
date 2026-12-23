@@ -103,9 +103,7 @@ export function Note({
       <text fontFamily="Bravura" fontSize="36" x="-5.5" y={y}>
         {head}
       </text>
-      {duration < 4 && (
-        <path d={`M${stem} ${lineY(down ? high : low)}V${tip}`} stroke={ink} strokeWidth="1.25" />
-      )}
+      {duration < 4 && <path d={`M${stem} ${lineY(down ? high : low)}V${tip}`} stroke={ink} strokeWidth="1.25" />}
       {duration < 1 && (
         <text fontFamily="Bravura" fontSize="36" x={stem - 0.6} y={tip}>
           {duration < 0.25
@@ -171,12 +169,24 @@ export function Rest({ duration, whole }: { duration: number; whole: boolean }) 
 }
 const dotted = (duration: number) => [0.1875, 0.375, 0.75, 1.5, 3, 6].includes(duration);
 
-export function Signature({ fifths, cancel = 0, bass, x }: { fifths: number; cancel?: number; bass: boolean; x: number }) {
-  return <g fontFamily="Bravura" fontSize="36">
-    {signatureSteps(fifths || cancel, bass).map((step, i) => (
-      <text key={step} x={x+i*11} y={lineY(step)}>
-        {glyphs[cancel ? "♮" : fifths < 0 ? "♭" : "♯"]}
-      </text>
-    ))}
-  </g>
+export function Signature({
+  fifths,
+  cancel = 0,
+  bass,
+  x,
+}: {
+  fifths: number;
+  cancel?: number;
+  bass: boolean;
+  x: number;
+}) {
+  return (
+    <g fontFamily="Bravura" fontSize="36">
+      {signatureSteps(fifths || cancel, bass).map((step, i) => (
+        <text key={step} x={x + i * 11} y={lineY(step)}>
+          {glyphs[cancel ? "♮" : fifths < 0 ? "♭" : "♯"]}
+        </text>
+      ))}
+    </g>
+  );
 }

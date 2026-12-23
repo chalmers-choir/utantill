@@ -1,9 +1,4 @@
-import {
-  getCurrentRelease,
-  getReleaseHistory,
-  validate,
-  type Options,
-} from "@chalmers-choir/release-notes";
+import { getCurrentRelease, getReleaseHistory, validate, type Options } from "@chalmers-choir/release-notes";
 import { useQuery } from "@tanstack/react-query";
 
 // Embedded by vite.config.ts.

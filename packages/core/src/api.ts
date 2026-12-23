@@ -56,7 +56,11 @@ export type ImportResult = {
 export const commentAnchorSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("song") }),
   // A written measure, for every voice or one voice.
-  z.object({ kind: z.literal("measure"), measure: z.string().min(1).max(64), voice: z.string().min(1).max(64).optional() }),
+  z.object({
+    kind: z.literal("measure"),
+    measure: z.string().min(1).max(64),
+    voice: z.string().min(1).max(64).optional(),
+  }),
   z.object({ kind: z.literal("note"), voice: z.string().min(1).max(64), note: z.string().min(1).max(64) }),
 ]);
 export type CommentAnchor = z.infer<typeof commentAnchorSchema>;

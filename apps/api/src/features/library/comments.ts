@@ -62,7 +62,10 @@ export function registerComments(api: Api, db: Database) {
       const song = await findVisible(db, c.req.valid("param").id, user);
       if (!song) return c.json({ message: "Song not found." }, 404);
       const rows = await db.select().from(comments).where(eq(comments.songId, song.id)).orderBy(asc(comments.id));
-      return c.json(rows.map((row) => view(row, user)), 200);
+      return c.json(
+        rows.map((row) => view(row, user)),
+        200,
+      );
     },
   );
   api.openapi(
@@ -73,7 +76,9 @@ export function registerComments(api: Api, db: Database) {
         params,
         body: {
           required: true,
-          content: { "application/json": { schema: z.object({ anchor: commentAnchorSchema, body: commentBodySchema }) } },
+          content: {
+            "application/json": { schema: z.object({ anchor: commentAnchorSchema, body: commentBodySchema }) },
+          },
         },
       },
       responses: { 201: json(commentSchema, "Comment added"), 400: error, 404: error },
@@ -129,7 +134,11 @@ export function registerComments(api: Api, db: Database) {
         return c.json({ message: "Only the author or an editor can resolve a comment." }, 403);
       const [saved] = await db
         .update(comments)
-        .set({ ...(body !== undefined && { body }), ...(resolved !== undefined && { resolved }), updatedAt: sql`now()` })
+        .set({
+          ...(body !== undefined && { body }),
+          ...(resolved !== undefined && { resolved }),
+          updatedAt: sql`now()`,
+        })
         .where(eq(comments.id, id))
         .returning();
       return c.json(view(saved, user), 200);

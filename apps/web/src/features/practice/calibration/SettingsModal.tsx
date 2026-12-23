@@ -14,12 +14,7 @@ export function SettingsModal() {
   return (
     <Dialog.Root>
       <Dialog.Trigger asChild>
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label="Practice settings"
-          title="Practice settings"
-        >
+        <Button variant="ghost" size="icon" aria-label="Practice settings" title="Practice settings">
           <Settings size={20} />
         </Button>
       </Dialog.Trigger>
@@ -33,23 +28,21 @@ export function SettingsModal() {
             </Dialog.Close>
           </div>
           <Dialog.Description>
-            Use headphones so the microphone hears your voice clearly. Wired headphones give the
-            shortest delay.
+            Use headphones so the microphone hears your voice clearly. Wired headphones give the shortest delay.
           </Dialog.Description>
           <label className="row">
             Microphone for live pitch
-            <input type="checkbox" checked={!!practice.stream}
+            <input
+              type="checkbox"
+              checked={!!practice.stream}
               disabled={practice.preparing || practice.pending || calibrating || practice.armed}
-              onChange={()=>void practice.mic()}/>
+              onChange={() => void practice.mic()}
+            />
           </label>
           <SoundCheck engine={practice} calibrating={calibrating} />
           <label className="row">
             Count-in with starting pitch
-            <input
-              type="checkbox"
-              checked={practice.countIn}
-              onChange={() => (practice.countIn = !practice.countIn)}
-            />
+            <input type="checkbox" checked={practice.countIn} onChange={() => (practice.countIn = !practice.countIn)} />
           </label>
           <div className="row">
             Pitch timing compensation <b>{practice.offset} ms</b>
@@ -68,12 +61,13 @@ export function SettingsModal() {
           <details>
             <summary>How scoring works</summary>
             <p>
-              When a part splits, the closest written pitch counts. Each cent away costs one point, down to zero at a semitone. The
-              score averages detected pitches, skipping silence and note transitions. Green is
-              within 15 cents. Negative is flat and positive is sharp.
+              When a part splits, the closest written pitch counts. Each cent away costs one point, down to zero at a
+              semitone. The score averages detected pitches, skipping silence and note transitions. Green is within 15
+              cents. Negative is flat and positive is sharp.
             </p>
             <p>
-              Record starts playback with your microphone. Stop or finish the piece to save your take. Each pass through a loop saves separately.
+              Record starts playback with your microphone. Stop or finish the piece to save your take. Each pass through
+              a loop saves separately.
             </p>
           </details>
         </Dialog.Content>

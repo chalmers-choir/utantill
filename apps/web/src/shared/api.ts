@@ -8,7 +8,10 @@ export class ApiError extends Error {
 }
 
 // JSON request against the API. A body is sent as JSON; 204 resolves to undefined.
-export async function api<T>(path: string, { body, ...init }: Omit<RequestInit, "body"> & { body?: unknown } = {}): Promise<T> {
+export async function api<T>(
+  path: string,
+  { body, ...init }: Omit<RequestInit, "body"> & { body?: unknown } = {},
+): Promise<T> {
   const res = await fetch("/api" + path, {
     ...init,
     ...(body === undefined ? {} : { body: JSON.stringify(body), headers: { "Content-Type": "application/json" } }),

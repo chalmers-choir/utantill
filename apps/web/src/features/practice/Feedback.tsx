@@ -21,15 +21,10 @@ function RecordingControls() {
         ))}
       </div>
       <div className="stat">
-        <AudioLines /> <span>Pitch</span>{" "}
-        <b>{practice.midi === null ? "—" : noteName(practice.midi)}</b>
+        <AudioLines /> <span>Pitch</span> <b>{practice.midi === null ? "—" : noteName(practice.midi)}</b>
         {practice.running && <span className="targetNote">/ {practice.targetName}</span>}
         {practice.cents !== null && (
-          <small
-            className={
-              Math.abs(practice.cents) <= 15 ? "good" : practice.cents < 0 ? "flat" : "miss"
-            }
-          >
+          <small className={Math.abs(practice.cents) <= 15 ? "good" : practice.cents < 0 ? "flat" : "miss"}>
             {signed(practice.cents)}¢ {tuning(practice.cents)}
           </small>
         )}
@@ -40,7 +35,7 @@ function RecordingControls() {
         <b>{practice.score === null ? "—" : practice.score + "%"}</b>
       </div>
       {!practice.running && practice.completed && (
-        <Link className="saveTake" to="/scoring/$id" params={{id:practice.song.id}}>
+        <Link className="saveTake" to="/scoring/$id" params={{ id: practice.song.id }}>
           Recorded · Review
         </Link>
       )}

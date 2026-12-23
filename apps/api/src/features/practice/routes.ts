@@ -58,7 +58,13 @@ export function registerPractice(api: Api, db: Database) {
       .max(5000),
     // [time, cents relative to the main pitch, matched split offset?]
     frames: z
-      .array(z.tuple([z.number().nonnegative(), z.number().int().min(-5000).max(5000), z.number().min(-5000).max(5000).optional()]))
+      .array(
+        z.tuple([
+          z.number().nonnegative(),
+          z.number().int().min(-5000).max(5000),
+          z.number().min(-5000).max(5000).optional(),
+        ]),
+      )
       .max(150000),
     recorded: z.boolean(),
   });
@@ -71,8 +77,7 @@ export function registerPractice(api: Api, db: Database) {
   const path = "/api/practice/{singer}";
   const params = z.object({ singer: z.string().regex(/^[a-f0-9]{64}$/) });
   const recorded = (singer: string) => and(eq(takes.singer, singer), eq(takes.recorded, true));
-  const history = () =>
-    db.select({ take: takes }).from(takes).leftJoin(songs, eq(songs.id, takes.songId)).$dynamic();
+  const history = () => db.select({ take: takes }).from(takes).leftJoin(songs, eq(songs.id, takes.songId)).$dynamic();
   api.openapi(
     createRoute({
       method: "get",
@@ -174,8 +179,7 @@ export function registerPractice(api: Api, db: Database) {
       const problem = recordingProblem(entry.take);
       if (problem) return c.json({ message: problem }, 400);
       const names = entry.take.score?.voices ?? (entry.take.score ? [...parts, ...men] : parts);
-      if (!names.some((name) => name === entry.part))
-        return c.json({ message: "Unknown voice in recording." }, 400);
+      if (!names.some((name) => name === entry.part)) return c.json({ message: "Unknown voice in recording." }, 400);
       const { take } = entry;
       const [saved] = await db
         .insert(takes)

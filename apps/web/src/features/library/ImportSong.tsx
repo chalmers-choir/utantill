@@ -91,22 +91,14 @@ export function ImportSong() {
         <label>
           Meter
           <select value={meter} onChange={(e) => setMeter(e.target.value)}>
-            {["2/2", "3/2", "2/4", "3/4", "4/4", "5/4", "6/4", "3/8", "5/8", "6/8", "7/8", "9/8", "12/8"].map(
-              (m) => (
-                <option key={m}>{m}</option>
-              ),
-            )}
+            {["2/2", "3/2", "2/4", "3/4", "4/4", "5/4", "6/4", "3/8", "5/8", "6/8", "7/8", "9/8", "12/8"].map((m) => (
+              <option key={m}>{m}</option>
+            ))}
           </select>
         </label>
         <label>
           Bars
-          <input
-            type="number"
-            min={1}
-            max={1000}
-            value={bars || ""}
-            onChange={(e) => setBars(+e.target.value)}
-          />
+          <input type="number" min={1} max={1000} value={bars || ""} onChange={(e) => setBars(+e.target.value)} />
         </label>
         <Button
           variant="outline"
@@ -153,7 +145,13 @@ export function ImportSong() {
         {result && (
           <>
             <SongInfo score={result.score} />
-            <Decisions decisions={result.decisions} score={result.score} overrides={overrides} change={override} disabled={busy} />
+            <Decisions
+              decisions={result.decisions}
+              score={result.score}
+              overrides={overrides}
+              change={override}
+              disabled={busy}
+            />
             <Checks assets={result.assets} />
             {blocked ? (
               <p className="problem">Replace or remove mismatched files and choose the ZIP again.</p>
@@ -185,14 +183,14 @@ export function ImportSong() {
       <section className="instructions">
         <h2>Preparing your score</h2>
         <p>
-          Export one .musicxml, .xml or .mxl with 1–16 vocal lines. Repeats, endings, D.C., D.S., coda and fine,
-          key and meter changes, numbered verses and divisi are kept as written. Check the decisions listed in the
-          preview and change any that read the score differently from what you sing.
+          Export one .musicxml, .xml or .mxl with 1–16 vocal lines. Repeats, endings, D.C., D.S., coda and fine, key and
+          meter changes, numbered verses and divisi are kept as written. Check the decisions listed in the preview and
+          change any that read the score differently from what you sing.
         </p>
         <p>
-          Everything else is optional. MIDI is checked against pitches and timing. Audio is checked for length
-          and PDFs for title metadata. The source is archived as a ZIP. The edited score is saved
-          independently. Practice uses the score’s synthesized voices.
+          Everything else is optional. MIDI is checked against pitches and timing. Audio is checked for length and PDFs
+          for title metadata. The source is archived as a ZIP. The edited score is saved independently. Practice uses
+          the score’s synthesized voices.
         </p>
         <a href="/example-choir.zip" download>
           <Download size={16} />

@@ -219,7 +219,14 @@ function SetlistEditor({ initial, done }: { initial?: Setlist; done: () => void 
               />
             </div>
             <div className="actions">
-              <Button type="button" variant="ghost" size="icon" aria-label="Move up" disabled={!i} onClick={() => move(i, -1)}>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label="Move up"
+                disabled={!i}
+                onClick={() => move(i, -1)}
+              >
                 <ArrowUp />
               </Button>
               <Button
@@ -277,7 +284,11 @@ function SetlistEditor({ initial, done }: { initial?: Setlist; done: () => void 
           </Button>
         )}
         <div className="actions">
-          <Button type="button" variant="outline" onClick={() => (initial ? done() : void navigate({ to: "/setlists" }))}>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => (initial ? done() : void navigate({ to: "/setlists" }))}
+          >
             Cancel
           </Button>
           <Button disabled={save.isPending || !form.title.trim()}>{save.isPending ? "Saving…" : "Save"}</Button>

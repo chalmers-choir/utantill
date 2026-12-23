@@ -95,8 +95,11 @@ function parseScore(raw: unknown): Score {
   return score;
 }
 const messageOf = (err: unknown, fallback: string) =>
-  err instanceof z.ZodError ? "Invalid score: " + err.issues[0]?.path.join(".") + " " + err.issues[0]?.message
-  : err instanceof Error ? err.message : fallback;
+  err instanceof z.ZodError
+    ? "Invalid score: " + err.issues[0]?.path.join(".") + " " + err.issues[0]?.message
+    : err instanceof Error
+      ? err.message
+      : fallback;
 
 export function registerSongs(api: Api, db: Database, blobs: BlobStore) {
   const limitJson = bodyLimit({ maxSize: 16 * 1024 * 1024 });
@@ -114,7 +117,9 @@ export function registerSongs(api: Api, db: Database, blobs: BlobStore) {
           title: songs.title,
           composer: songs.composer,
           visibility: songs.visibility,
-          lines: sql<string[]>`jsonb_path_query_array(${songs.score}, '$.parts[*] ? (@.role == "voice").voices[*].name')`,
+          lines: sql<
+            string[]
+          >`jsonb_path_query_array(${songs.score}, '$.parts[*] ? (@.role == "voice").voices[*].name')`,
           updatedAt: songs.updatedAt,
         })
         .from(songs)
@@ -125,7 +130,12 @@ export function registerSongs(api: Api, db: Database, blobs: BlobStore) {
   );
 
   api.openapi(
-    createRoute({ method: "get", path, request: { params }, responses: { 200: json(recordSchema), 401: error, 404: error } }),
+    createRoute({
+      method: "get",
+      path,
+      request: { params },
+      responses: { 200: json(recordSchema), 401: error, 404: error },
+    }),
     async (c) => {
       const { id } = c.req.valid("param");
       const user = userOf(c);
@@ -263,7 +273,10 @@ export function registerSongs(api: Api, db: Database, blobs: BlobStore) {
       const [current] = await db.select({ revision: songs.revision }).from(songs).where(eq(songs.id, id));
       if (!current) return c.json({ message: "Song not found." }, 404);
       return c.json(
-        { message: "The song changed in another window. Your changes are still open here.", revision: current.revision },
+        {
+          message: "The song changed in another window. Your changes are still open here.",
+          revision: current.revision,
+        },
         409,
       );
     },
@@ -289,10 +302,18 @@ export function registerSongs(api: Api, db: Database, blobs: BlobStore) {
   );
 
   api.openapi(
-    createRoute({ method: "delete", path, request: { params }, responses: { 204: { description: "Deleted" }, 404: error } }),
+    createRoute({
+      method: "delete",
+      path,
+      request: { params },
+      responses: { 204: { description: "Deleted" }, 404: error },
+    }),
     async (c) => {
       // The archived source stays: other songs may share it.
-      const deleted = await db.delete(songs).where(eq(songs.id, c.req.valid("param").id)).returning({ id: songs.id });
+      const deleted = await db
+        .delete(songs)
+        .where(eq(songs.id, c.req.valid("param").id))
+        .returning({ id: songs.id });
       return deleted.length ? c.body(null, 204) : c.json({ message: "Song not found." }, 404);
     },
   );
@@ -312,9 +333,7 @@ export function registerSongs(api: Api, db: Database, blobs: BlobStore) {
     }),
     async (c) => {
       const song = await findVisible(db, c.req.valid("param").id, userOf(c));
-      const [source] = song?.sourceHash
-        ? await db.select().from(sources).where(eq(sources.hash, song.sourceHash))
-        : [];
+      const [source] = song?.sourceHash ? await db.select().from(sources).where(eq(sources.hash, song.sourceHash)) : [];
       const bytes = source && (await blobs.get(sourceKey(source.hash)));
       if (!bytes) return c.json({ message: "No source file." }, 404);
       const name = source.filename.replace(/\.(musicxml|xml|mxl)$/i, "").replace(/\.zip$/i, "") + ".zip";

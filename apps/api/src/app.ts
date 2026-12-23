@@ -12,7 +12,11 @@ function configuredHub() {
   return settings && createHubSignIn(settings);
 }
 
-export function createApp(db: Database, hub: SignIn | undefined = configuredHub(), blobs: BlobStore = createBlobStore()) {
+export function createApp(
+  db: Database,
+  hub: SignIn | undefined = configuredHub(),
+  blobs: BlobStore = createBlobStore(),
+) {
   const app = createAuthenticatedApp(hub);
   registerSongs(app, db, blobs);
   registerComments(app, db);

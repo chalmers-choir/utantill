@@ -90,7 +90,8 @@ export function check(condition: unknown, message: string): asserts condition {
 const elements = (node: Element, name?: string) =>
   Array.from(node.childNodes).filter((n): n is Element => n.nodeType === 1 && (!name || n.localName === name));
 const child = (node: Element | undefined, name: string) => (node ? elements(node, name)[0] : undefined);
-const text = (node: Element | undefined, tag: string) => node?.getElementsByTagName(tag).item(0)?.textContent?.trim() ?? "";
+const text = (node: Element | undefined, tag: string) =>
+  node?.getElementsByTagName(tag).item(0)?.textContent?.trim() ?? "";
 const own = (node: Element | undefined, tag: string) => child(node, tag)?.textContent?.trim() ?? "";
 
 export function xml(data: Uint8Array) {
@@ -125,7 +126,8 @@ function scoreRoot(file: string, bytes: Uint8Array) {
   const entries = unpack(bytes);
   const manifest = entries.find(([n]) => n === "META-INF/container.xml");
   const path = manifest && xml(manifest[1]).getElementsByTagName("rootfile").item(0)?.getAttribute("full-path");
-  const body = entries.find(([n]) => n === path) ?? (manifest ? undefined : entries.find(([n]) => /\.(xml|musicxml)$/i.test(n)));
+  const body =
+    entries.find(([n]) => n === path) ?? (manifest ? undefined : entries.find(([n]) => /\.(xml|musicxml)$/i.test(n)));
   check(body, "Missing score inside MXL.");
   return xml(body[1]);
 }
@@ -147,7 +149,9 @@ export function parse(file: string, bytes: Uint8Array): RawScore {
   check(root.localName === "score-partwise", "Export a partwise MusicXML score.");
   const creators = Array.from(root.getElementsByTagName("creator"));
   const creator = (type: string) => creators.find((n) => n.getAttribute("type") === type)?.textContent?.trim() ?? "";
-  const scoreParts = new Map(Array.from(root.getElementsByTagName("score-part")).map((n) => [n.getAttribute("id") ?? "", n]));
+  const scoreParts = new Map(
+    Array.from(root.getElementsByTagName("score-part")).map((n) => [n.getAttribute("id") ?? "", n]),
+  );
   const partElements = elements(root, "part");
   check(partElements.length > 0, "The score contains no parts.");
   let inexact = 0,
@@ -206,7 +210,8 @@ export function parse(file: string, bytes: Uint8Array): RawScore {
           if (t) {
             const octave = Number(own(t, "octave-change") || 0);
             const chromatic = Number(own(t, "chromatic") || 0) + 12 * octave;
-            const diatonic = Number(own(t, "diatonic") || Math.round((Number(own(t, "chromatic") || 0) * 7) / 12)) + 7 * octave;
+            const diatonic =
+              Number(own(t, "diatonic") || Math.round((Number(own(t, "chromatic") || 0) * 7) / 12)) + 7 * octave;
             transpose = chromatic || diatonic ? { chromatic, diatonic } : undefined;
           }
           continue;
@@ -222,7 +227,9 @@ export function parse(file: string, bytes: Uint8Array): RawScore {
           measure.directions.push({
             offset: Math.max(0, cursor + (own(item, "offset") ? ticks(Number(own(item, "offset"))) : 0)),
             staff: Number(own(item, "staff") || 1),
-            words: of("words").map((w) => w.textContent?.trim() ?? "").filter(Boolean),
+            words: of("words")
+              .map((w) => w.textContent?.trim() ?? "")
+              .filter(Boolean),
             segno: of("segno").length > 0,
             coda: of("coda").length > 0,
             sound: Object.fromEntries(Array.from(sound?.attributes ?? []).map((a) => [a.name, a.value])),
@@ -237,9 +244,15 @@ export function parse(file: string, bytes: Uint8Array): RawScore {
             location: item.getAttribute("location") ?? "right",
             repeat:
               direction === "forward" || direction === "backward"
-                ? { direction, times: repeat!.getAttribute("times") ? Number(repeat!.getAttribute("times")) : undefined }
+                ? {
+                    direction,
+                    times: repeat!.getAttribute("times") ? Number(repeat!.getAttribute("times")) : undefined,
+                  }
                 : undefined,
-            endings: elements(item, "ending").map((e) => ({ number: e.getAttribute("number") ?? "", type: e.getAttribute("type") ?? "" })),
+            endings: elements(item, "ending").map((e) => ({
+              number: e.getAttribute("number") ?? "",
+              type: e.getAttribute("type") ?? "",
+            })),
           });
           continue;
         }
@@ -259,8 +272,10 @@ export function parse(file: string, bytes: Uint8Array): RawScore {
           alter = Number(text(item, "alter") || 0);
         const rest = !!child(item, "rest") || !!child(item, "unpitched");
         if (!rest)
-          check(/^[A-G]$/.test(step) && /^[0-8]$/.test(octave) && Number.isInteger(alter) && Math.abs(alter) <= 2,
-            "Unsupported pitch" + where + ".");
+          check(
+            /^[A-G]$/.test(step) && /^[0-8]$/.test(octave) && Number.isInteger(alter) && Math.abs(alter) <= 2,
+            "Unsupported pitch" + where + ".",
+          );
         const staff = Number(own(item, "staff") || 1);
         const ties = [...elements(item, "tie"), ...elements(item, "notations").flatMap((n) => elements(n, "tied"))];
         const note: RawNote = {
@@ -280,7 +295,10 @@ export function parse(file: string, bytes: Uint8Array): RawScore {
           lyrics: elements(item, "lyric").map((l) => ({
             number: l.getAttribute("number") ?? "",
             name: l.getAttribute("name") ?? undefined,
-            text: elements(l, "text").map((t) => t.textContent ?? "").join(" ").trim(),
+            text: elements(l, "text")
+              .map((t) => t.textContent ?? "")
+              .join(" ")
+              .trim(),
             syllabic: own(l, "syllabic") || undefined,
             extend: elements(l, "extend").some((e) => e.getAttribute("type") !== "stop"),
           })),
@@ -308,7 +326,9 @@ export function parse(file: string, bytes: Uint8Array): RawScore {
       id,
       name: own(info, "part-name"),
       abbreviation: own(info, "part-abbreviation"),
-      instruments: Array.from(info?.getElementsByTagName("instrument-name") ?? []).map((n) => n.textContent?.trim() ?? ""),
+      instruments: Array.from(info?.getElementsByTagName("instrument-name") ?? []).map(
+        (n) => n.textContent?.trim() ?? "",
+      ),
       programs: Array.from(info?.getElementsByTagName("midi-program") ?? []).map((n) => Number(n.textContent)),
       staves,
       measures: raw,
@@ -322,7 +342,9 @@ export function parse(file: string, bytes: Uint8Array): RawScore {
     composer: creator("composer"),
     lyricist: creator("lyricist") || creator("poet"),
     arranger: creator("arranger"),
-    software: Array.from(root.getElementsByTagName("software")).map((s) => s.textContent ?? "").join(" "),
+    software: Array.from(root.getElementsByTagName("software"))
+      .map((s) => s.textContent ?? "")
+      .join(" "),
     parts,
     inexact,
   };

@@ -190,8 +190,8 @@ export function Concert({ lines, test }: { lines: Phrase[]; test: boolean }) {
         <>
           <h2>Sing with the choir</h2>
           <p>
-            One full pass with rolling lyrics and your own part muted. Use headphones. Your mic checks pitch
-            only. No audio is saved.
+            One full pass with rolling lyrics and your own part muted. Use headphones. Your mic checks pitch only. No
+            audio is saved.
           </p>
         </>
       )}

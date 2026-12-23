@@ -9,7 +9,8 @@ import { SCHEMA_VERSION, type Clef, type Measure, type Note, type Part, type Sco
 export function fromLegacy(song: Song): Score {
   const bars = song.boundaries.length - 1;
   const starts = song.boundaries.map(ticks);
-  let lastTime = "", lastKey = "";
+  let lastTime = "",
+    lastKey = "";
   const measures: Measure[] = Array.from({ length: bars }, (_, b) => {
     const [beats, unit] = song.meters?.[b] ?? song.meter;
     let key = song.key;
@@ -17,7 +18,8 @@ export function fromLegacy(song: Song): Score {
     const time = { beats, unit: unit as 1 | 2 | 4 | 8 | 16 };
     const m: Measure = {
       id: "m" + (b + 1),
-      label: song.barLabels && song.writtenBars ? (song.barLabels[song.writtenBars[b]] ?? String(b + 1)) : String(b + 1),
+      label:
+        song.barLabels && song.writtenBars ? (song.barLabels[song.writtenBars[b]] ?? String(b + 1)) : String(b + 1),
       length: starts[b + 1] - starts[b],
     };
     if (JSON.stringify(time) !== lastTime) m.time = time;

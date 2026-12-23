@@ -1,27 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Practice } from "../../apps/web/src/features/practice/audio/engine";
-import {
-  accuracy,
-  empty,
-  bias,
-  deviation,
-  tally,
-  passages,
-  pitchRoll,
-  matchSplit,
-} from "@utantill/core/take";
+import { accuracy, empty, bias, deviation, tally, passages, pitchRoll, matchSplit } from "@utantill/core/take";
 import { fromLegacy, ticks, unroll } from "@utantill/core/score";
-import {
-  demo,
-  notes,
-  pitch,
-  currentNote,
-  beats,
-  frequency,
-  midiFor,
-  noteName,
-} from "@utantill/core/music";
+import { demo, notes, pitch, currentNote, beats, frequency, midiFor, noteName } from "@utantill/core/music";
 
 test("four voices share the same complete 16-bar timeline", () => {
   let t = 0;
@@ -58,8 +40,7 @@ test("run the pitch detector with simulated input in each voice range", () => {
     e.context = ctx as AudioContext;
     e.analyser = {
       getFloatTimeDomainData(buf: Float32Array) {
-        for (let i = 0; i < buf.length; i++)
-          buf[i] = 0.18 * Math.sin((i * 2 * Math.PI * hz) / ctx.sampleRate);
+        for (let i = 0; i < buf.length; i++) buf[i] = 0.18 * Math.sin((i * 2 * Math.PI * hz) / ctx.sampleRate);
       },
     } as AnalyserNode;
     e.tick();
@@ -100,8 +81,7 @@ test("find round-trip lag in three quiet inverted echoes and reject noise or inc
       pilot.map((x) => -x * 0.05),
       at + rate * 0.183,
     );
-  for (let i = 0; i < signal.length; i++)
-    signal[i] += 0.0001 * Math.sin(i * 0.11);
+  for (let i = 0; i < signal.length; i++) signal[i] += 0.0001 * Math.sin(i * 0.11);
   assert.equal(estimate(signal, rate, starts), 183);
   signal.set(pilot, rate * 0.031);
   assert.throws(() => estimate(signal, rate, starts));
@@ -120,10 +100,7 @@ test("audio is trimmed at the count-in, aligned after a pause and padded during 
       blocks: [{ start: 30, data: Float32Array.from([-1, 0.5, 1]) }],
     },
   ];
-  assert.deepEqual(
-    Array.from(r.render(6, 1)!.samples),
-    [16384, 0, 0, 0, -32767, 16384],
-  );
+  assert.deepEqual(Array.from(r.render(6, 1)!.samples), [16384, 0, 0, 0, -32767, 16384]);
 });
 test("repeated notes are distinct in review after a seek and tempo change", () => {
   const data = passages({
@@ -187,7 +164,12 @@ test("pitch roll uses the selected part and correct visit after a seek", () => {
   assert.equal(pitchRoll(passages(take), [], 1).trace.length, 0);
 });
 
-import { recommend, singingDelays, beatSeconds, countInBeats } from "../../apps/web/src/features/practice/calibration/singingTest";
+import {
+  recommend,
+  singingDelays,
+  beatSeconds,
+  countInBeats,
+} from "../../apps/web/src/features/practice/calibration/singingTest";
 test("singing test measures four onsets and ignores background and click bleed", () => {
   for (const rate of [44100, 48000]) {
     const first = Math.round(rate * countInBeats * beatSeconds);
@@ -199,18 +181,13 @@ test("singing test measures four onsets and ignores background and click bleed",
     const offsets = [180, 195, 170, 185];
     offsets.forEach((delay, i) => {
       const at = first + Math.round(rate * i * beatSeconds);
-      for (let k = 0; k < rate * 0.03; k++)
-        samples[at + k] += 0.012 * Math.sin((2 * Math.PI * 1320 * k) / rate);
+      for (let k = 0; k < rate * 0.03; k++) samples[at + k] += 0.012 * Math.sin((2 * Math.PI * 1320 * k) / rate);
       for (let k = 0; k < rate * 0.21; k++)
         samples[at + Math.round((rate * delay) / 1000) + k] +=
-          0.08 *
-          Math.sin((2 * Math.PI * 185 * k) / rate) *
-          Math.min(1, k / (rate * 0.016));
+          0.08 * Math.sin((2 * Math.PI * 185 * k) / rate) * Math.min(1, k / (rate * 0.016));
     });
     const delays = singingDelays(samples, rate, first);
-    delays.forEach((d, i) =>
-      assert.ok(d !== null && Math.abs(offsets[i] - d) <= 5),
-    );
+    delays.forEach((d, i) => assert.ok(d !== null && Math.abs(offsets[i] - d) <= 5));
     const result = recommend(delays);
     assert.equal(result.heard, 4);
     assert.ok(Math.abs(result.ms - 183) <= 5);
@@ -220,9 +197,7 @@ test("singing test tolerates a missed beat but rejects silence and erratic timin
   assert.equal(recommend([160, null, 155, 165]).ms, 160);
   assert.equal(recommend([160, 505, 155, 165]).ms, 160);
   assert.throws(() => recommend([60, 205, 390, 130]));
-  assert.throws(() =>
-    recommend(singingDelays(new Float32Array(48000 * 7), 48000, 48000 * 3)),
-  );
+  assert.throws(() => recommend(singingDelays(new Float32Array(48000 * 7), 48000, 48000 * 3)));
 });
 
 import { cleanSession, PitchFilter } from "@utantill/core/pitchFilter";
@@ -239,8 +214,7 @@ test("live pitch ignores isolated octave slips in either direction but keeps sus
   let hz = 0;
   e.analyser = {
     getFloatTimeDomainData(buf: Float32Array) {
-      for (let i = 0; i < buf.length; i++)
-        buf[i] = 0.18 * Math.sin((i * 2 * Math.PI * hz) / ctx.sampleRate);
+      for (let i = 0; i < buf.length; i++) buf[i] = 0.18 * Math.sin((i * 2 * Math.PI * hz) / ctx.sampleRate);
     },
   } as AnalyserNode;
   function sing(semitones: number) {
@@ -347,7 +321,12 @@ test("count-in follows the written meter at the song or loop start, including pi
       e.song = {
         ...e.song,
         meter: loop ? [4, 4] : [beats, denominator],
-        meters: loop ? [[4, 4], [beats, denominator]] : undefined,
+        meters: loop
+          ? [
+              [4, 4],
+              [beats, denominator],
+            ]
+          : undefined,
         boundaries: [0, pickup, pickup + length],
       };
       e.loop = loop;
@@ -419,7 +398,10 @@ test("split notes score against the nearest pitch live and in saved reviews", ()
     assert.equal(e.score, 100);
     assert.equal(e.targetName, noteName(value));
   }
-  assert.deepEqual(e.take.frames.map(f => f[1]), [-415, 0, 285]);
+  assert.deepEqual(
+    e.take.frames.map((f) => f[1]),
+    [-415, 0, 285],
+  );
   const take: Take = {
     ...e.take,
     segments: [{ at: 0, duration: 1, beat: 0, bpm: 60 }],
@@ -428,7 +410,10 @@ test("split notes score against the nearest pitch live and in saved reviews", ()
   const review = cleanSession({ take, accuracy: 33 });
   assert.equal(review.accuracy, 100);
   const roll = pitchRoll(passages(review.take), review.take.frames, 0);
-  assert.deepEqual(roll.trace.map(p => Math.round(p.midi * 100)), [6000, 6415, 6700]);
+  assert.deepEqual(
+    roll.trace.map((p) => Math.round(p.midi * 100)),
+    [6000, 6415, 6700],
+  );
   assert.equal(accuracy(roll.targets[0].score), 100);
   assert.equal(take.frames[0][1], -415);
 });
@@ -436,18 +421,32 @@ test("split notes score against the nearest pitch live and in saved reviews", ()
 test("independent divisi count only during their sounding beats and in their own part", () => {
   const score = fromLegacy(demo);
   const first = score.parts[0].voices[0].notes[0];
-  score.parts[0].voices.push({ id: "P1V2", name: "Soprano div. 2", notes: [
-    { id: "d1", m: 0, offset: ticks(0.25), duration: ticks(0.5), pitches: [{ step: "G", alter: 0, octave: 4 }] },
-  ] });
-  score.parts.push({ id: "Pno", name: "Piano", role: "accompaniment", clef: "treble", voices: [
-    { id: "PnoV1", name: "Piano", notes: [{ ...first, id: "a1", lyrics: undefined }] },
-  ] });
+  score.parts[0].voices.push({
+    id: "P1V2",
+    name: "Soprano div. 2",
+    notes: [
+      { id: "d1", m: 0, offset: ticks(0.25), duration: ticks(0.5), pitches: [{ step: "G", alter: 0, octave: 4 }] },
+    ],
+  });
+  score.parts.push({
+    id: "Pno",
+    name: "Piano",
+    role: "accompaniment",
+    clef: "treble",
+    voices: [{ id: "PnoV1", name: "Piano", notes: [{ ...first, id: "a1", lyrics: undefined }] }],
+  });
   const song = unroll(score, { id: "divisi", revision: 1 });
   const e = new Practice(() => {});
   e.load(song);
   assert.deepEqual(e.parts, ["Soprano", "Soprano div. 2", "Alto", "Tenor", "Bass"]);
-  assert.deepEqual(e.track.slice(0, 3).map(n => [n.start, n.duration, matchSplit(n, [0, 305])[1]]),
-    [[0, .25, 305], [.25, .5, 5], [.75, .25, 305]]);
+  assert.deepEqual(
+    e.track.slice(0, 3).map((n) => [n.start, n.duration, matchSplit(n, [0, 305])[1]]),
+    [
+      [0, 0.25, 305],
+      [0.25, 0.5, 5],
+      [0.75, 0.25, 305],
+    ],
+  );
   assert.equal(song.tracks[0][0].extra, undefined);
   e.select(1);
   assert.equal(e.track, song.tracks[1]);
@@ -457,7 +456,9 @@ test("independent divisi count only during their sounding beats and in their own
   // Accompaniment plays on its own channel after click and cue, and is never a line.
   const calls: number[] = [];
   e.context = { currentTime: 0 } as AudioContext;
-  e.tone = (channel) => { calls.push(channel); };
+  e.tone = (channel) => {
+    calls.push(channel);
+  };
   e.schedule();
   assert.deepEqual([...new Set(calls)].sort(), [0, 2, 3, 4, 7]);
 });
@@ -466,7 +467,11 @@ test("input changes preserve the active mic on failure and release it on success
   const old = Object.getOwnPropertyDescriptor(navigator, "mediaDevices");
   const requests: MediaTrackConstraints[] = [];
   let stopped = 0;
-  const track = { stop() { stopped++; } };
+  const track = {
+    stop() {
+      stopped++;
+    },
+  };
   const devices = {
     async getUserMedia({ audio }: { audio: MediaTrackConstraints }) {
       requests.push(audio);
@@ -478,7 +483,8 @@ test("input changes preserve the active mic on failure and release it on success
   try {
     const e = new Practice(() => {});
     e.context = {
-      state: "running", createAnalyser: () => ({}),
+      state: "running",
+      createAnalyser: () => ({}),
       createMediaStreamSource: () => ({ connect() {} }),
     } as unknown as AudioContext;
     assert.ok(await e.chooseInput("usb"));
@@ -508,11 +514,13 @@ test("input changes preserve the active mic on failure and release it on success
 
 test("ending a recording saves once and returns Play to listening mode", () => {
   let saves = 0;
-  const practice = new Practice(() => { saves++; });
-  practice.context = {sampleRate: 44100} as AudioContext;
+  const practice = new Practice(() => {
+    saves++;
+  });
+  practice.context = { sampleRate: 44100 } as AudioContext;
   practice.armed = true;
   practice.seconds = 1;
-  practice.recorder.sections = [{origin:0,at:0,blocks:[{start:0,data:new Float32Array([0.1])}]}];
+  practice.recorder.sections = [{ origin: 0, at: 0, blocks: [{ start: 0, data: new Float32Array([0.1]) }] }];
   practice.toggle();
   assert.equal(practice.completed, true);
   assert.equal(practice.armed, false);

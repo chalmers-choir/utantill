@@ -80,7 +80,9 @@ export const takes = pgTable(
   },
   (t) => [
     unique("takes_upload").on(t.singer, t.clientId),
-    index("takes_recorded_by_singer").on(t.singer, t.id.desc()).where(sql`${t.recorded}`),
+    index("takes_recorded_by_singer")
+      .on(t.singer, t.id.desc())
+      .where(sql`${t.recorded}`),
     index("takes_song").on(t.songId),
   ],
 );

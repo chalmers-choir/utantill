@@ -27,10 +27,7 @@ async function openDrafts() {
   });
 }
 
-async function transaction<T>(
-  mode: IDBTransactionMode,
-  run: (tx: IDBTransaction, set: (value: T) => void) => void,
-) {
+async function transaction<T>(mode: IDBTransactionMode, run: (tx: IDBTransaction, set: (value: T) => void) => void) {
   const db = await openDrafts();
   try {
     return await new Promise<T>((resolve, reject) => {

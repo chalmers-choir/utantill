@@ -11,7 +11,8 @@ const label = (score: Score, m: number) => score.measures[m]?.label || String(m 
 // Shape is checked by scoreSchema; this checks what a schema cannot.
 export function scoreProblem(score: Score): string {
   const parsed = scoreSchema.safeParse(score);
-  if (!parsed.success) return "Invalid score: " + parsed.error.issues[0]?.path.join(".") + " " + parsed.error.issues[0]?.message;
+  if (!parsed.success)
+    return "Invalid score: " + parsed.error.issues[0]?.path.join(".") + " " + parsed.error.issues[0]?.message;
   const { measures, parts } = score;
   if (!measures[0].time || !measures[0].key) return "The first measure needs a time signature and key.";
   const ids = new Set<string>();
@@ -30,7 +31,8 @@ export function scoreProblem(score: Score): string {
         if (!unique(n.id)) return "Duplicate note id " + n.id;
         const measure = measures[n.m];
         if (!measure) return `${voice.name}: a note refers to a missing measure.`;
-        if (n.offset + n.duration > measure.length) return `${voice.name}, bar ${label(score, n.m)}: a note runs past the barline. Split it with a tie.`;
+        if (n.offset + n.duration > measure.length)
+          return `${voice.name}, bar ${label(score, n.m)}: a note runs past the barline. Split it with a tie.`;
         if (n.m < previous.m || (n.m === previous.m && n.offset < previous.end))
           return `${voice.name}, bar ${label(score, n.m)}: notes overlap or are out of order.`;
         if (!n.pitches.every(validPitch)) return `${voice.name}, bar ${label(score, n.m)}: invalid pitch.`;

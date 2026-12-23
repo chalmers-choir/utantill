@@ -95,10 +95,16 @@ test("review handles seeks into held notes and validates the elapsed timeline", 
 });
 
 test("stored pitch frames keep time, cents and split offsets", () => {
-  const plain: [number, number][] = [[0.25, 5], [1.5, -1200]];
+  const plain: [number, number][] = [
+    [0.25, 5],
+    [1.5, -1200],
+  ];
   assert.deepEqual(decodeFrames(encodeFrames(plain)), plain);
   assert.equal(encodeFrames(plain).byteLength, 4 * 5);
-  const split: Take["frames"] = [[0.25, 5], [0.5, -3, 200]];
+  const split: Take["frames"] = [
+    [0.25, 5],
+    [0.5, -3, 200],
+  ];
   assert.deepEqual(decodeFrames(encodeFrames(split)), split);
   assert.deepEqual(decodeFrames(encodeFrames([])), []);
   // A Buffer slice from the driver need not be aligned.

@@ -135,7 +135,11 @@ function structural(score: Score) {
     ...score,
     title: named(score.title),
     bpm: Number.isInteger(score.bpm) && score.bpm >= 20 && score.bpm <= 300 ? score.bpm : 100,
-    parts: score.parts.map((p) => ({ ...p, name: named(p.name), voices: p.voices.map((v) => ({ ...v, name: named(v.name) })) })),
+    parts: score.parts.map((p) => ({
+      ...p,
+      name: named(p.name),
+      voices: p.voices.map((v) => ({ ...v, name: named(v.name) })),
+    })),
   });
 }
 // The tick where a note and the notes tied on from it end.
@@ -218,7 +222,8 @@ export function Editor({
     enableBeforeUnload: busy || (dirty && backup.status !== "saved"),
     shouldBlockFn: () =>
       busy ||
-      (backup.status !== "saved" && !window.confirm("Leave without a current local backup? Your latest edits may be lost.")),
+      (backup.status !== "saved" &&
+        !window.confirm("Leave without a current local backup? Your latest edits may be lost.")),
   });
 
   const starts = useMemo(() => writtenStarts(score), [score]);
@@ -271,7 +276,10 @@ export function Editor({
     const e = new Practice(() => {});
     player.current = e;
     e.load(played);
-    const line = Math.max(0, played.lines.findIndex((l) => l.voice === voiceId));
+    const line = Math.max(
+      0,
+      played.lines.findIndex((l) => l.voice === voiceId),
+    );
     e.select(line);
     if (solo) e.levels = e.parts.map((_, i) => Number(i === line));
     const bar = played.writtenBars!.indexOf(selection.m);
@@ -342,7 +350,9 @@ export function Editor({
       const next = parsed.data;
       if (next.song !== base.id) throw Error(`This plan is for “${next.title}”.`);
       if (next.revision !== base.revision)
-        throw Error(`This plan was made from v${next.revision}, but the song is at v${base.revision}. Dump the song and plan again.`);
+        throw Error(
+          `This plan was made from v${next.revision}, but the song is at v${base.revision}. Dump the song and plan again.`,
+        );
       if (dirty) throw Error("Save or undo your edits before opening a plan.");
       const applied = applyChangeset(score, next.changeset);
       const problem = scoreProblem(applied.score);
@@ -479,7 +489,9 @@ export function Editor({
       return (named ? named + ", " : "") + "bar " + (m?.label ?? "?");
     }
     const n = rows.find((r) => r.voice.id === anchor.voice)?.voice.notes.find((x) => x.id === anchor.note);
-    return (named ?? "Voice") + (n ? ", bar " + score.measures[n.m].label + " · " + nameOf(n.pitches[0]) : " · removed note");
+    return (
+      (named ?? "Voice") + (n ? ", bar " + score.measures[n.m].label + " · " + nameOf(n.pitches[0]) : " · removed note")
+    );
   };
   const targets: CommentTarget[] = [
     ...(note ? [{ label: "This note", anchor: { kind: "note", voice: voiceId, note: note.id } as const }] : []),
@@ -524,7 +536,9 @@ export function Editor({
                       <input
                         value={score[field] ?? ""}
                         maxLength={300}
-                        onChange={(e) => meta({ [field]: field === "composer" ? e.target.value : e.target.value || undefined })}
+                        onChange={(e) =>
+                          meta({ [field]: field === "composer" ? e.target.value : e.target.value || undefined })
+                        }
                       />
                     </label>
                   ))}
@@ -532,7 +546,15 @@ export function Editor({
                     Opening key
                     <select
                       value={keyName(activeKeys(score)[0])}
-                      onChange={(e) => edit((s) => setKey(s, 0, keys.find((k) => keyName(k) === e.target.value)))}
+                      onChange={(e) =>
+                        edit((s) =>
+                          setKey(
+                            s,
+                            0,
+                            keys.find((k) => keyName(k) === e.target.value),
+                          ),
+                        )
+                      }
                     >
                       {keys.map((k) => (
                         <option key={keyName(k)}>{keyName(k)}</option>
@@ -575,10 +597,22 @@ export function Editor({
                 ? "Only you can see this draft"
                 : "Saved · v" + base.revision}
           </small>
-          <Button variant="ghost" size="icon" disabled={busy || !undo.current.length} aria-label="Undo" onClick={() => history(true)}>
+          <Button
+            variant="ghost"
+            size="icon"
+            disabled={busy || !undo.current.length}
+            aria-label="Undo"
+            onClick={() => history(true)}
+          >
             <Undo2 />
           </Button>
-          <Button variant="ghost" size="icon" disabled={busy || !redo.current.length} aria-label="Redo" onClick={() => history(false)}>
+          <Button
+            variant="ghost"
+            size="icon"
+            disabled={busy || !redo.current.length}
+            aria-label="Redo"
+            onClick={() => history(false)}
+          >
             <Redo2 />
           </Button>
           {!draft && (
@@ -588,7 +622,10 @@ export function Editor({
             </Button>
           )}
           {!draft && !dirty && (
-            <PracticeLink song={{ id: base.id, title: score.title }} part={part.role === "voice" ? voice.name : undefined} />
+            <PracticeLink
+              song={{ id: base.id, title: score.title }}
+              part={part.role === "voice" ? voice.name : undefined}
+            />
           )}
           {!draft && (
             <>
@@ -623,10 +660,15 @@ export function Editor({
           Local backup failed. Check storage or another open tab. Keep this page open until you save.
         </p>
       )}
-      {backup.status === "failed" && !dirty && <p role="alert">Check the library for an older local draft. It could not be removed.</p>}
+      {backup.status === "failed" && !dirty && (
+        <p role="alert">Check the library for an older local draft. It could not be removed.</p>
+      )}
       {conflict && dirty && (
         <div className="row problem" role="alert">
-          <span>A newer version exists. Your changes to v{base.revision} are still here. Compare them before reapplying edits.</span>
+          <span>
+            A newer version exists. Your changes to v{base.revision} are still here. Compare them before reapplying
+            edits.
+          </span>
           <Button asChild variant="outline">
             <a href={"/library/" + encodeURIComponent(base.id)} target="_blank" rel="noopener noreferrer">
               Open latest in new tab
@@ -657,7 +699,11 @@ export function Editor({
             {plan.plan.diff.map((d, i) => {
               const target = rows.find((r) => r.voice.name === d.voice)?.voice.id ?? voiceId;
               return (
-                <button key={i} aria-pressed={target === voiceId && selection.m === d.m} onClick={() => go({ m: d.m, offset: 0 }, target)}>
+                <button
+                  key={i}
+                  aria-pressed={target === voiceId && selection.m === d.m}
+                  onClick={() => go({ m: d.m, offset: 0 }, target)}
+                >
                   {d.voice} · bar {d.bar}
                 </button>
               );
@@ -749,7 +795,9 @@ export function Editor({
                 title="Toggle dot"
                 onClick={() =>
                   note &&
-                  edit((s) => setDuration(s, voiceId, note.id, durations.includes(length) ? length * 1.5 : length / 1.5))
+                  edit((s) =>
+                    setDuration(s, voiceId, note.id, durations.includes(length) ? length * 1.5 : length / 1.5),
+                  )
                 }
               >
                 ●
@@ -760,7 +808,9 @@ export function Editor({
                   key={i}
                   disabled={!note}
                   aria-pressed={note?.pitches[0].alter === i - 2}
-                  onClick={() => note && edit((s) => setPitch(s, voiceId, note.id, { ...note.pitches[0], alter: i - 2 }, true))}
+                  onClick={() =>
+                    note && edit((s) => setPitch(s, voiceId, note.id, { ...note.pitches[0], alter: i - 2 }, true))
+                  }
                 >
                   {sign || "♮"}
                 </button>
@@ -801,7 +851,14 @@ export function Editor({
                 const next = line[line.indexOf(attack) + direction];
                 if (hyphen)
                   edit(
-                    (s) => setLyric(s, voiceId, attack.id, verse, syllableText(attack.lyrics?.[verse]).replace(/[-_]+$/, "") + "-"),
+                    (s) =>
+                      setLyric(
+                        s,
+                        voiceId,
+                        attack.id,
+                        verse,
+                        syllableText(attack.lyrics?.[verse]).replace(/[-_]+$/, "") + "-",
+                      ),
                     next,
                   );
                 else if (next) go(next);
@@ -815,7 +872,11 @@ export function Editor({
                 Bar {measure.label} · ♩ {+(quarters(selection.offset) + 1).toFixed(3)} · verse {verse}
                 {passes > 1 && " · played " + passes + " times"}
               </strong>
-              <button aria-label="Next note" disabled={(note ? here + length : here) >= starts.at(-1)!} onClick={() => move(1)}>
+              <button
+                aria-label="Next note"
+                disabled={(note ? here + length : here) >= starts.at(-1)!}
+                onClick={() => move(1)}
+              >
                 <ChevronRight />
               </button>
               <span>A–G pitch &nbsp; ← → notes &nbsp; ↑ ↓ semitone &nbsp; Shift ↑ ↓ octave &nbsp; L lyrics</span>
@@ -869,7 +930,8 @@ export function Editor({
                     onBlur={(e) => {
                       const offset = ticks(+e.target.value - 1);
                       e.target.value = String(+(1 + quarters(selection.offset)).toFixed(6));
-                      if (offset !== selection.offset && offset >= 0 && offset < measure.length) go({ m: selection.m, offset });
+                      if (offset !== selection.offset && offset >= 0 && offset < measure.length)
+                        go({ m: selection.m, offset });
                     }}
                     onKeyDown={(e) => {
                       if (e.key === "Enter") e.currentTarget.blur();

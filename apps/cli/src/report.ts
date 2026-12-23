@@ -6,7 +6,7 @@ type Mark = { text: string; changed: boolean };
 export function compare(before: string[], after: string[]) {
   const n = before.length,
     m = after.length;
-  const table = Array.from({ length: n + 1 }, () => new Array<number>(m + 1).fill(0));
+  const table = Array.from({ length: n + 1 }, () => Array.from({ length: m + 1 }, () => 0));
   for (let i = n - 1; i >= 0; i--)
     for (let j = m - 1; j >= 0; j--)
       table[i][j] = before[i] === after[j] ? table[i + 1][j + 1] + 1 : Math.max(table[i + 1][j], table[i][j + 1]);
@@ -27,11 +27,12 @@ export function compare(before: string[], after: string[]) {
 const escape = (text: string) =>
   text.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
-const where = (d: Plan["diff"][number]) => `Bar ${d.bar}` + (d.bar !== String(d.m + 1) && !d.bar.startsWith("#") ? ` (#${d.m + 1})` : "");
+const where = (d: Plan["diff"][number]) =>
+  `Bar ${d.bar}` + (d.bar !== String(d.m + 1) && !d.bar.startsWith("#") ? ` (#${d.m + 1})` : "");
 // Pair the before and after lines of a diff by their kind ("notes", "words v2", "form").
 function pairs(d: Plan["diff"][number]) {
   const split = (line: string) => {
-    const kind = d.voice === "form" ? "form" : /^(notes|words v\d)/.exec(line)?.[1] ?? line;
+    const kind = d.voice === "form" ? "form" : (/^(notes|words v\d)/.exec(line)?.[1] ?? line);
     return [kind, line.slice(d.voice === "form" ? 0 : kind.length).trim()] as const;
   };
   const before = new Map(d.before.map(split)),

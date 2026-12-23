@@ -22,9 +22,7 @@ export function ImportHelp() {
             Export <b>compressed MusicXML (.mxl)</b>. MuseScore: File → Export → MusicXML, compressed. Sibelius: File →
             Export → MusicXML, compressed.
           </li>
-          <li>
-            Don’t upload MIDI as the score. MIDI loses lyrics, verses, note spelling, repeats and part names.
-          </li>
+          <li>Don’t upload MIDI as the score. MIDI loses lyrics, verses, note spelling, repeats and part names.</li>
           <li>
             You may add a MIDI file, an audio recording or the PDF to a ZIP together with the .mxl. They are optional
             checks against the imported score.
@@ -102,9 +100,7 @@ export function ImportHelp() {
       <section className="paper">
         <h2>After upload</h2>
         <ul>
-          <li>
-            The preview lists every decision the importer made, such as verse lines, divisi and accompaniment.
-          </li>
+          <li>The preview lists every decision the importer made, such as verse lines, divisi and accompaniment.</li>
           <li>Editors can override each decision before saving the song.</li>
         </ul>
       </section>

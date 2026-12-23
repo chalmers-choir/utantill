@@ -28,8 +28,12 @@ export function parsePitch(text: string): Pitch | undefined {
 }
 
 export const validPitch = (p: Pitch) =>
-  steps.includes(p.step) && Number.isInteger(p.alter) && Math.abs(p.alter) <= 2 &&
-  Number.isInteger(p.octave) && p.octave >= 0 && p.octave <= 8;
+  steps.includes(p.step) &&
+  Number.isInteger(p.alter) &&
+  Math.abs(p.alter) <= 2 &&
+  Number.isInteger(p.octave) &&
+  p.octave >= 0 &&
+  p.octave <= 8;
 
 export const samePitch = (a: Pitch, b: Pitch) => a.step === b.step && a.alter === b.alter && a.octave === b.octave;
 

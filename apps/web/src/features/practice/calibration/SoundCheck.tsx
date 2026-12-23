@@ -17,9 +17,13 @@ export function SoundCheck({ engine: e, calibrating }: { engine: Practice; calib
     const media = navigator.mediaDevices;
     if (!media?.enumerateDevices) return;
     let active = true;
-    const refresh = () => void media.enumerateDevices()
-      .then(items => { if (active) list(items); })
-      .catch(() => {});
+    const refresh = () =>
+      void media
+        .enumerateDevices()
+        .then((items) => {
+          if (active) list(items);
+        })
+        .catch(() => {});
     refresh();
     media.addEventListener?.("devicechange", refresh);
     return () => {
@@ -27,9 +31,9 @@ export function SoundCheck({ engine: e, calibrating }: { engine: Practice; calib
       media.removeEventListener?.("devicechange", refresh);
     };
   }, [e.stream]);
-  const named = devices.filter(d => d.deviceId && d.deviceId !== "default");
-  const inputs = named.filter(d => d.kind === "audioinput");
-  const outputs = named.filter(d => d.kind === "audiooutput");
+  const named = devices.filter((d) => d.deviceId && d.deviceId !== "default");
+  const inputs = named.filter((d) => d.kind === "audioinput");
+  const outputs = named.filter((d) => d.kind === "audiooutput");
   async function showInputs() {
     setListing(true);
     inputMessage("");
@@ -38,7 +42,7 @@ export function SoundCheck({ engine: e, calibrating }: { engine: Practice; calib
       try {
         list(await navigator.mediaDevices.enumerateDevices());
       } finally {
-        temporary.getTracks().forEach(track => track.stop());
+        temporary.getTracks().forEach((track) => track.stop());
       }
     } catch {
       inputMessage("Allow microphone access in your browser to list inputs.");
@@ -88,32 +92,42 @@ export function SoundCheck({ engine: e, calibrating }: { engine: Practice; calib
   return (
     <div className="delayTest">
       <div className="row">
-        <label htmlFor="mic-input"><strong>Microphone input</strong></label>
-        {!e.stream && !inputs.some(d => d.label) && (
+        <label htmlFor="mic-input">
+          <strong>Microphone input</strong>
+        </label>
+        {!e.stream && !inputs.some((d) => d.label) && (
           <Button variant="outline" disabled={locked} onClick={showInputs}>
             Show microphones
           </Button>
         )}
       </div>
-      <select id="mic-input" value={e.inputId} disabled={locked}
-        onChange={async event => {
+      <select
+        id="mic-input"
+        value={e.inputId}
+        disabled={locked}
+        onChange={async (event) => {
           const id = event.target.value;
           if (await e.chooseInput(id)) {
             const saved = writeSetting(preference("microphone"), id);
-            inputMessage(saved
-              ? "Microphone saved for this browser. Check the timing compensation for this input."
-              : "Microphone changed for this session only.");
+            inputMessage(
+              saved
+                ? "Microphone saved for this browser. Check the timing compensation for this input."
+                : "Microphone changed for this session only.",
+            );
           } else inputMessage(e.error || "Could not change microphone.");
-        }}>
+        }}
+      >
         <option value="">System default</option>
-        {e.inputId && !inputs.some(d => d.deviceId === e.inputId) &&
-          <option value={e.inputId}>Saved microphone (not listed)</option>}
+        {e.inputId && !inputs.some((d) => d.deviceId === e.inputId) && (
+          <option value={e.inputId}>Saved microphone (not listed)</option>
+        )}
         {inputs.map((d, i) => (
-          <option key={d.deviceId} value={d.deviceId}>{d.label || "Microphone " + (i + 1)}</option>
+          <option key={d.deviceId} value={d.deviceId}>
+            {d.label || "Microphone " + (i + 1)}
+          </option>
         ))}
       </select>
-      {e.recording ? <p>Pause recording to change microphones.</p> :
-        inputStatus && <p role="status">{inputStatus}</p>}
+      {e.recording ? <p>Pause recording to change microphones.</p> : inputStatus && <p role="status">{inputStatus}</p>}
       <div className="row">
         <strong>Audio output</strong>
         <Button variant="outline" disabled={testing} onClick={test}>
@@ -132,9 +146,7 @@ export function SoundCheck({ engine: e, calibrating }: { engine: Practice; calib
               select(id);
               report("Output updated. Test sound before calibrating.");
             } catch {
-              report(
-                "Could not switch output. Choose the device in system settings.",
-              );
+              report("Could not switch output. Choose the device in system settings.");
             }
           }}
         >

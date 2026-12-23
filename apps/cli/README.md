@@ -31,25 +31,25 @@ bar 8a · 4/4 · ending 1 · :|
 
 A bar is addressed by its printed label. Where a label is printed more than once, or is missing, the dump writes `#n`, the measure's position in the written score, and shows the label beside it. Divisi voices are listed only in the bars where they sing. The header line of each bar shows the active meter, a printed key, `length` for a pickup or short bar, and the marks: `|:`, `:|` (`:| x3` for three passes), `ending 1,2`, `segno`, `coda`, `to coda`, `fine`, `D.C.`/`D.S.` with `al fine` or `al coda`, tempo marks and `pass 2 sings v1` verse overrides.
 
-| Token | Meaning |
-| --- | --- |
-| `E4/q` | Pitch and duration. Accidentals are `#`, `b`, `##`, `bb`. The spelling is kept as written. |
-| `r/h` | Rest |
-| `[C4 E4]/q` | Aligned divisi chord. The first pitch is the main line. |
-| `G4/q~` | Tied into the next note of the voice, which must have the same pitch |
+| Token           | Meaning                                                                                                     |
+| --------------- | ----------------------------------------------------------------------------------------------------------- |
+| `E4/q`          | Pitch and duration. Accidentals are `#`, `b`, `##`, `bb`. The spelling is kept as written.                  |
+| `r/h`           | Rest                                                                                                        |
+| `[C4 E4]/q`     | Aligned divisi chord. The first pitch is the main line.                                                     |
+| `G4/q~`         | Tied into the next note of the voice, which must have the same pitch                                        |
 | `w h q e s t x` | Whole to 64th. Add `.` or `..` for dots, or give quarter-note values such as `1/3` (triplet eighth) or `3`. |
-| `words vN` | Verse N, one token per note in order |
-| `_` | A note without a syllable in this verse |
-| `Glo-` | The word continues on the next syllable |
-| `day__` | Extender: the vowel is held over the following notes |
-| `a‿e` | Two words sung on one note |
+| `words vN`      | Verse N, one token per note in order                                                                        |
+| `_`             | A note without a syllable in this verse                                                                     |
+| `Glo-`          | The word continues on the next syllable                                                                     |
+| `day__`         | Extender: the vowel is held over the following notes                                                        |
+| `a‿e`           | Two words sung on one note                                                                                  |
 
 ## Changesets
 
 ```yaml
 format: utantill-changeset/2
-song: musicxml-9327a488…      # from the dump header
-revision: 1                   # from the dump header; plan refuses another revision
+song: musicxml-9327a488… # from the dump header
+revision: 1 # from the dump header; plan refuses another revision
 changes:
   - why: "PDF p. 1, system 2: verse 2 under the tenor staff"
     voices: [Tenor 1, Tenor 2]

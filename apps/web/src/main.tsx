@@ -100,17 +100,18 @@ const router = createRouter({
       getParentRoute: () => root,
       path: "/",
       beforeLoad: ({ search }) => {
-        if (!search.song) throw redirect({ to: "/library", replace: true,
-          search: search.login === "failed" ? { login: "failed" } : {} });
+        if (!search.song)
+          throw redirect({
+            to: "/library",
+            replace: true,
+            search: search.login === "failed" ? { login: "failed" } : {},
+          });
       },
       validateSearch: (params: Record<string, unknown>) => ({
         mode: typeof params.mode === "string" ? params.mode : undefined,
         login: params.login,
         part: typeof params.part === "string" ? params.part : undefined,
-        bar:
-          typeof params.bar === "number" && Number.isInteger(params.bar) && params.bar > 0
-            ? params.bar
-            : undefined,
+        bar: typeof params.bar === "number" && Number.isInteger(params.bar) && params.bar > 0 ? params.bar : undefined,
         song: typeof params.song === "string" ? params.song : undefined,
       }),
       component: PracticePage,

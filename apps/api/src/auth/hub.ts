@@ -8,11 +8,18 @@ export function readHubConfig(env: NodeJS.ProcessEnv) {
   const issuer = UTANTILL_HUB_ISSUER ? URL.parse(UTANTILL_HUB_ISSUER) : null;
   const origin = UTANTILL_ORIGIN ? URL.parse(UTANTILL_ORIGIN) : null;
   const localOrigin = origin?.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(origin.hostname);
-  if (UTANTILL_HUB_ISSUER && (!issuer || issuer.protocol !== "https:" || issuer.username || issuer.password || issuer.search || issuer.hash))
+  if (
+    UTANTILL_HUB_ISSUER &&
+    (!issuer || issuer.protocol !== "https:" || issuer.username || issuer.password || issuer.search || issuer.hash)
+  )
     throw new Error("Invalid UTANTILL_HUB_ISSUER");
-  if (UTANTILL_ORIGIN && (!origin || (origin.protocol !== "https:" && !localOrigin) || origin.href !== origin.origin + "/"))
+  if (
+    UTANTILL_ORIGIN &&
+    (!origin || (origin.protocol !== "https:" && !localOrigin) || origin.href !== origin.origin + "/")
+  )
     throw new Error("Invalid UTANTILL_ORIGIN");
-  if (!issuer || !origin || !UTANTILL_HUB_ISSUER || !UTANTILL_HUB_CLIENT_ID || !UTANTILL_HUB_CLIENT_SECRET) return undefined;
+  if (!issuer || !origin || !UTANTILL_HUB_ISSUER || !UTANTILL_HUB_CLIENT_ID || !UTANTILL_HUB_CLIENT_SECRET)
+    return undefined;
   return {
     issuer,
     expectedIssuer: UTANTILL_HUB_ISSUER,
@@ -116,6 +123,11 @@ export function createHubSignIn(settings: HubConfig) {
 export type HubSignIn = ReturnType<typeof createHubSignIn>;
 
 export function hubStatus(env: NodeJS.ProcessEnv) {
-  const missing = ["UTANTILL_HUB_ISSUER", "UTANTILL_HUB_CLIENT_ID", "UTANTILL_HUB_CLIENT_SECRET", "UTANTILL_ORIGIN"].filter((name) => !env[name]);
+  const missing = [
+    "UTANTILL_HUB_ISSUER",
+    "UTANTILL_HUB_CLIENT_ID",
+    "UTANTILL_HUB_CLIENT_SECRET",
+    "UTANTILL_ORIGIN",
+  ].filter((name) => !env[name]);
   return missing.length ? "✗ Hub sign-in missing " + missing.join(", ") : "✓ Hub sign-in";
 }

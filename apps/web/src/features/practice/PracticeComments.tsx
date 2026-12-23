@@ -48,8 +48,22 @@ export function PracticeComments({
   const measure = song.measureIds[song.writtenBars?.[bar] ?? bar];
   const line = song.lines[part];
   const targets: CommentTarget[] = [
-    ...(picked ? [{ label: noteLabel(picked), anchor: { kind: "note", voice: picked.ref.voice, note: picked.ref.note } as const }] : []),
-    ...(line ? [{ label: `Bar ${printedBar(song, bar)} · ${line.name}`, anchor: { kind: "measure", measure, voice: line.voice } as const }] : []),
+    ...(picked
+      ? [
+          {
+            label: noteLabel(picked),
+            anchor: { kind: "note", voice: picked.ref.voice, note: picked.ref.note } as const,
+          },
+        ]
+      : []),
+    ...(line
+      ? [
+          {
+            label: `Bar ${printedBar(song, bar)} · ${line.name}`,
+            anchor: { kind: "measure", measure, voice: line.voice } as const,
+          },
+        ]
+      : []),
     { label: `Bar ${printedBar(song, bar)} · all voices`, anchor: { kind: "measure", measure } },
     { label: "Whole song", anchor: { kind: "song" } },
   ];

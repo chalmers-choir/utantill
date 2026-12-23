@@ -1,5 +1,14 @@
 import { useState } from "react";
-import { absolute, quarters, setTempo, ticks, writtenStarts, type At, type Score, type TempoMark } from "@utantill/core/score";
+import {
+  absolute,
+  quarters,
+  setTempo,
+  ticks,
+  writtenStarts,
+  type At,
+  type Score,
+  type TempoMark,
+} from "@utantill/core/score";
 import { X } from "lucide-react";
 
 // Marks are written positions: a mark inside a repeat applies on every pass.
@@ -88,7 +97,13 @@ export function TempoEditor({
           <div className="toolLine">
             <label>
               Target BPM
-              <input type="number" min={40} max={160} value={target || ""} onChange={(e) => setTarget(+e.target.value)} />
+              <input
+                type="number"
+                min={40}
+                max={160}
+                value={target || ""}
+                onChange={(e) => setTarget(+e.target.value)}
+              />
             </label>
             <label>
               Quarter beats
@@ -101,12 +116,17 @@ export function TempoEditor({
                 onChange={(e) => setLength(+e.target.value)}
               />
             </label>
-            <button disabled={!valid} onClick={() => edit((s) => setTempo(s, at, { bpm: target, ramp: ticks(length) }))}>
+            <button
+              disabled={!valid}
+              onClick={() => edit((s) => setTempo(s, at, { bpm: target, ramp: ticks(length) }))}
+            >
               {current ? "Update" : "Add"}
             </button>
           </div>
           {!valid && (
-            <p>Choose 40–160 BPM and fit the change before the next mark or the end. A ramp needs a different target.</p>
+            <p>
+              Choose 40–160 BPM and fit the change before the next mark or the end. A ramp needs a different target.
+            </p>
           )}
         </>
       )}
