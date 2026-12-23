@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createAuthenticatedApp } from "../../apps/api/src/auth/routes";
-import { canEditLibrary, displayName, hubStatus, readHubConfig } from "../../apps/api/src/auth/hub";
+import { canEditLibrary, createHubSignIn, displayName, hubStatus, readHubConfig } from "../../apps/api/src/auth/hub";
 
 const origin = "http://127.0.0.1:5173";
 const path = "/api/auth/dev/sign-in";
@@ -67,4 +67,22 @@ test("private responses cannot be cached and document policies match both hosts"
   assert.equal(response.headers.get("permissions-policy"), "microphone=(self), camera=(), geolocation=()");
   assert.match(response.headers.get("content-security-policy")!, /frame-ancestors 'none'/);
   assert.equal(response.headers.get("referrer-policy"), "same-origin");
+});
+
+test("sends the request ID along to Hub", async (t) => {
+  const settings = readHubConfig({
+    UTANTILL_HUB_ISSUER: "https://hub.example",
+    UTANTILL_HUB_CLIENT_ID: "utantill",
+    UTANTILL_HUB_CLIENT_SECRET: "hub-client-secret",
+    UTANTILL_ORIGIN: "https://utantill.example",
+  })!;
+  const sent: (string | null)[] = [];
+  t.mock.method(globalThis, "fetch", async (_url: string, init?: RequestInit) => {
+    sent.push(new Headers(init?.headers).get("x-request-id"));
+    return Response.json({ issuer: settings.expectedIssuer, authorization_endpoint: "https://hub.example/authorize" });
+  });
+  const app = createAuthenticatedApp(createHubSignIn(settings));
+  const response = await app.request("/api/auth/login", { headers: { "x-request-id": "r1" } });
+  assert.equal(response.status, 302);
+  assert.deepEqual(sent, ["r1"]);
 });
