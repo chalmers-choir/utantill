@@ -1,0 +1,16 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["eslint", "typescript", "unicorn", "oxc"],
+  "categories": { "correctness": "error" },
+  "overrides": [
+    {
+      "files": ["apps/web/**/*.{ts,tsx}"],
+      "plugins": ["react", "react-hooks"],
+      "rules": {
+        "react/immutability": "off",
+        "react/refs": "off",
+        "react/set-state-in-effect": "off"
+      }
+    }
+  ]
+}

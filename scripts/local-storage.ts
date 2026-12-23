@@ -1,7 +1,17 @@
 import { localStorageSettings as settings } from "../apps/api/src/db/local";
 
 async function garage(...args: string[]) {
-  const proc = Bun.spawn(["docker", "compose", "-f", "deploy/compose.dev.yaml", "exec", "-T", "storage", "/garage", ...args]);
+  const proc = Bun.spawn([
+    "docker",
+    "compose",
+    "-f",
+    "deploy/compose.dev.yaml",
+    "exec",
+    "-T",
+    "storage",
+    "/garage",
+    ...args,
+  ]);
   const output = await new Response(proc.stdout).text();
   if (await proc.exited) throw new Error("Garage command failed: " + args[0]);
   return output;

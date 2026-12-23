@@ -13,21 +13,30 @@ export function MixPlayer({ rows, song }: { rows: Report["recordings"]; song?: s
   const [error, setError] = useState(false);
   const [selected, select] = useState("");
   useEffect(() => {
-    void localVoiceIds(singer!).then(setIds).catch(() => setError(true));
+    void localVoiceIds(singer!)
+      .then(setIds)
+      .catch(() => setError(true));
   }, []);
-  const mixes = useMemo(() => ids ? findMixes(rows, ids, song) : [], [ids, rows, song]);
-  const mix = mixes.find(m => m.key === selected) ?? mixes[0];
+  const mixes = useMemo(() => (ids ? findMixes(rows, ids, song) : []), [ids, rows, song]);
+  const mix = mixes.find((m) => m.key === selected) ?? mixes[0];
   if (error) return <p role="alert">Could not check this browser for recordings.</p>;
   if (!ids) return null;
-  if (!mix) return <p className="chartHint">To hear all parts together, record each part in this browser from the same starting beat at the same playback speed.</p>;
+  if (!mix)
+    return (
+      <p className="chartHint">
+        To hear all parts together, record each part in this browser from the same starting beat at the same playback
+        speed.
+      </p>
+    );
   return (
     <section className="paper combined replay" aria-label="All parts mix">
       <div className="row searchLine">
         <strong>All parts</strong>
-        <select aria-label="Choose a mix" value={mix.key} onChange={e => select(e.target.value)}>
-          {mixes.map(m => (
+        <select aria-label="Choose a mix" value={mix.key} onChange={(e) => select(e.target.value)}>
+          {mixes.map((m) => (
             <option key={m.key} value={m.key}>
-              {m.title} · {m.bpm} bpm · v{m.revision}{m.beat ? " · from beat " + (m.beat + 1) : ""}
+              {m.title} · {m.bpm} bpm · v{m.revision}
+              {m.beat ? " · from beat " + (m.beat + 1) : ""}
             </option>
           ))}
         </select>
@@ -51,18 +60,22 @@ function Playback({ mix }: { mix: Mix }) {
     stop.current();
     if (at >= duration) at = 0;
     let cancelled = false;
-    stop.current = () => { cancelled = true; };
+    stop.current = () => {
+      cancelled = true;
+    };
     setError(false);
     setLoading(true);
     try {
       const ctx = output();
       await ctx.resume();
       if (cancelled) return;
-      buffers.current ??= await Promise.all(tracks.map(async track => {
-        const clip = await voice(singer!, track.id, "load");
-        if (!clip) throw Error();
-        return audioBuffer(ctx, clip);
-      }));
+      buffers.current ??= await Promise.all(
+        tracks.map(async (track) => {
+          const clip = await voice(singer!, track.id, "load");
+          if (!clip) throw Error();
+          return audioBuffer(ctx, clip);
+        }),
+      );
       if (cancelled) return;
       const playback = playMix(ctx, buffers.current, at, duration);
       let frame = 0;
@@ -92,20 +105,33 @@ function Playback({ mix }: { mix: Mix }) {
   return (
     <>
       <div className="timeline">
-        <Button size="icon" className="play" disabled={loading}
+        <Button
+          size="icon"
+          className="play"
+          disabled={loading}
           aria-label={playing ? "Pause mix" : "Play mix"}
-          onClick={() => playing ? pause() : void start(position)}>
+          onClick={() => (playing ? pause() : void start(position))}
+        >
           {playing ? <Pause /> : <Play fill="currentColor" />}
         </Button>
         {time(position)}
-        <input type="range" aria-label="Mix position" min={0} max={duration}
-          step=".001" value={position} disabled={loading}
+        <input
+          type="range"
+          aria-label="Mix position"
+          min={0}
+          max={duration}
+          step=".001"
+          value={position}
+          disabled={loading}
           style={{ backgroundSize: (100 * position) / duration + "% 100%" }}
-          onChange={e => {
+          onChange={(e) => {
             const t = +e.target.value;
             seek(t);
-            if (playing) t >= duration ? pause() : void start(t);
-          }} />
+            if (!playing) return;
+            if (t >= duration) pause();
+            else void start(t);
+          }}
+        />
         {time(duration)}
       </div>
       {loading && <p role="status">Loading recordings…</p>}
@@ -113,7 +139,7 @@ function Playback({ mix }: { mix: Mix }) {
       <details className="reviewHint">
         <summary>Recordings in this mix</summary>
         <p>Each part uses its highest-scoring compatible recording in this browser.</p>
-        {tracks.map(track => (
+        {tracks.map((track) => (
           <p key={track.id}>
             {track.part} · {track.accuracy === null ? "Unscored" : track.accuracy + "%"} ·{" "}
             {new Date(track.played).toLocaleString()}

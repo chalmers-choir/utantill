@@ -25,7 +25,9 @@ test("release history follows the running version in both languages", () => {
 
 test("a version without an announcement never shows an older one as new", () => {
   const { current, history } = selectReleases(files, {
-    version: "0.0.5", environment: "production", locale: "en",
+    version: "0.0.5",
+    environment: "production",
+    locale: "en",
   });
   expect(current).toBeUndefined();
   expect(versions(history)).toEqual(["0.0.1"]);
@@ -43,7 +45,9 @@ test("a prerelease is announced only outside production", () => {
 test("editor notes share the format and match a public announcement", () => {
   const editors = readFolder("releases-editors");
   const { history } = selectReleases(editors, {
-    version: "0.0.7", environment: "production", locale: "en",
+    version: "0.0.7",
+    environment: "production",
+    locale: "en",
   });
   expect(history.length).toBe(editors.length);
   for (const { version } of history) expect(versions(files)).toContain(version);

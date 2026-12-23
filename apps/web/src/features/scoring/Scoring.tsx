@@ -143,13 +143,7 @@ export function Scoring({ url }: { url: string }) {
             Practised songs
           </Link>
           {song ? (
-            <SongDetail
-              key={id}
-              song={song}
-              report={report}
-              url={url}
-              refreshing={query.isFetching || query.isError}
-            />
+            <SongDetail key={id} song={song} report={report} url={url} refreshing={query.isFetching || query.isError} />
           ) : (
             <p>No practice history for this song.</p>
           )}
@@ -296,12 +290,7 @@ function SongDetail({
       <section className="paper recordings">
         {!rows.length && <p>No recordings yet. Choose Record in the player to save a take.</p>}
         {rows.slice(0, count).map((r) => (
-          <button
-            key={r.id}
-            className="record"
-            disabled={!!loading || clearing}
-            onClick={() => void view(r.id)}
-          >
+          <button key={r.id} className="record" disabled={!!loading || clearing} onClick={() => void view(r.id)}>
             <AudioLines className="soundIcon" />
             <div>
               <b>{r.part}</b>

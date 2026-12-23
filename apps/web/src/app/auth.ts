@@ -33,6 +33,5 @@ export async function initializeAuth() {
   window.addEventListener("storage", (event) => {
     if (event.key === "utantill:account") void refresh();
   });
-  if (readSetting("utantill:account") !== (singer ?? "guest"))
-    writeSetting("utantill:account", singer ?? "guest");
+  if (readSetting("utantill:account") !== (singer ?? "guest")) writeSetting("utantill:account", singer ?? "guest");
 }

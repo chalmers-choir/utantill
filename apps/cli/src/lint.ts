@@ -9,7 +9,8 @@ import { unpack } from "../../api/src/features/library/import/parse";
 type Hint = { musescore: string; sibelius: string };
 const hints: Record<string, Hint> = {
   "part-role": {
-    musescore: "Delete the accompaniment in the Instruments panel if it should not play along, or name the part after its instrument.",
+    musescore:
+      "Delete the accompaniment in the Instruments panel if it should not play along, or name the part after its instrument.",
     sibelius: "Home → Instruments → Add or Remove to delete it, or name the staff after its instrument.",
   },
   divisi: {
@@ -17,20 +18,27 @@ const hints: Record<string, Hint> = {
     sibelius: "Give each sung line its own staff: select the passage, Arrange → Explode.",
   },
   voicing: {
-    musescore: "Name each part (Soprano, Alto, Tenor, Bass, or Tenor 1 …) in the Instruments panel → Staff/part properties.",
-    sibelius: "Name each staff (Soprano, Alto, Tenor, Bass, or Tenor 1 …): Home → Instruments → Add or Remove → Change name.",
+    musescore:
+      "Name each part (Soprano, Alto, Tenor, Bass, or Tenor 1 …) in the Instruments panel → Staff/part properties.",
+    sibelius:
+      "Name each staff (Soprano, Alto, Tenor, Bass, or Tenor 1 …): Home → Instruments → Add or Remove → Change name.",
   },
   "verse-line": {
-    musescore: "Enter each verse on its own lyric line under verse 1 (Ctrl+↓ moves to the next verse) and keep other text out of the lyrics.",
-    sibelius: "Enter each verse on its own lyric line (Text → Lyrics → Lyrics line 2 …); use plain text for chorus or above-staff words.",
+    musescore:
+      "Enter each verse on its own lyric line under verse 1 (Ctrl+↓ moves to the next verse) and keep other text out of the lyrics.",
+    sibelius:
+      "Enter each verse on its own lyric line (Text → Lyrics → Lyrics line 2 …); use plain text for chorus or above-staff words.",
   },
   "stacked-verses": {
     musescore: "If only a section repeats, add real repeat barlines or voltas from Palettes → Repeats & jumps.",
-    sibelius: "If only a section repeats, add repeat barlines (Notations → Barline) and voltas (Notations → Lines → Repeat endings).",
+    sibelius:
+      "If only a section repeats, add repeat barlines (Notations → Barline) and voltas (Notations → Lines → Repeat endings).",
   },
   jump: {
-    musescore: "Use the D.C., D.S., Fine, Segno, Coda and To Coda marks from Palettes → Repeats & jumps, not plain text.",
-    sibelius: "Use Text → Repeat (D.C., D.S., Fine) and Notations → Symbols (segno, coda) so the playback marks are exported.",
+    musescore:
+      "Use the D.C., D.S., Fine, Segno, Coda and To Coda marks from Palettes → Repeats & jumps, not plain text.",
+    sibelius:
+      "Use Text → Repeat (D.C., D.S., Fine) and Notations → Symbols (segno, coda) so the playback marks are exported.",
   },
   tempo: {
     musescore: "Add a metronome mark from Palettes → Tempo at the start and at every tempo change.",
@@ -41,8 +49,10 @@ const hints: Record<string, Hint> = {
     sibelius: "Switch off Home → Transposing Score before exporting.",
   },
   "measure-length": {
-    musescore: "Write a pickup as a shortened first measure (right-click → Measure properties → Actual duration) and fix corrupted measures, which MuseScore reports when opening the file.",
-    sibelius: "Write a pickup as a shortened first bar (Create → Bar → Other → Irregular) and check bars with too many or too few beats.",
+    musescore:
+      "Write a pickup as a shortened first measure (right-click → Measure properties → Actual duration) and fix corrupted measures, which MuseScore reports when opening the file.",
+    sibelius:
+      "Write a pickup as a shortened first bar (Create → Bar → Other → Irregular) and check bars with too many or too few beats.",
   },
   "snap-durations": {
     musescore: "Usually harmless. Re-export as MusicXML to get exact tuplet durations.",
@@ -57,7 +67,8 @@ const hints: Record<string, Hint> = {
     sibelius: "Enter lyrics under every staff and voice that sings them (Text → Lyrics).",
   },
   "octave-transposition": {
-    musescore: "Check the tenor octave. Open a Sibelius export in Sibelius rather than MuseScore, or override this decision.",
+    musescore:
+      "Check the tenor octave. Open a Sibelius export in Sibelius rather than MuseScore, or override this decision.",
     sibelius: "Use the Tenor instrument (octave-treble clef) rather than an octave transposition.",
   },
 };
@@ -74,7 +85,10 @@ function print(d: Decision) {
     lines.push(`         MuseScore 4: ${hint.musescore}`);
     lines.push(`         Sibelius:    ${hint.sibelius}`);
   }
-  if (d.options) lines.push(`         override ${d.key} = ${d.options.map((o) => (o.value === d.value ? `[${o.value}]` : o.value)).join(" | ")}`);
+  if (d.options)
+    lines.push(
+      `         override ${d.key} = ${d.options.map((o) => (o.value === d.value ? `[${o.value}]` : o.value)).join(" | ")}`,
+    );
   console.log(lines.join("\n"));
 }
 
@@ -96,7 +110,8 @@ export async function runLint(path: string): Promise<number> {
     console.log(`${file}: ${score.title}`);
     if (!problem) console.log(summary(score, unroll(score, { id: "", revision: 0 }), decisions).detail);
     console.log("");
-    for (const d of [...decisions].sort((a, b) => Number(b.severity === "warning") - Number(a.severity === "warning"))) print(d);
+    for (const d of [...decisions].sort((a, b) => Number(b.severity === "warning") - Number(a.severity === "warning")))
+      print(d);
     if (problem) {
       console.error(`error    ${problem}`);
       return 1;

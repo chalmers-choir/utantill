@@ -1,5 +1,5 @@
 import { singer as accountId } from "../../app/auth";
-import {time} from "../../shared/time";
+import { time } from "../../shared/time";
 import { output } from "../../shared/audio/output";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { ArrowLeft, Play, Pause, Trash2 } from "lucide-react";
@@ -27,15 +27,7 @@ export type Session = Omit<Result, "take"> & {
   played: string;
 };
 
-export function Review({
-  session,
-  take,
-  back,
-}: {
-  session: Session;
-  take: Take;
-  back: () => void;
-}) {
+export function Review({ session, take, back }: { session: Session; take: Take; back: () => void }) {
   const part = parts.findIndex((p) => p === session.part);
   const sequence = useMemo(() => passages(take), [take]);
   const last = take.segments.at(-1);
@@ -48,9 +40,7 @@ export function Review({
   const [position, seek] = useState(0);
   const [playing, play] = useState(false);
   const [clip, setClip] = useState<Clip>();
-  const [status, setStatus] = useState(
-    take.recorded ? "Loading recording…" : "Voice was not recorded.",
-  );
+  const [status, setStatus] = useState(take.recorded ? "Loading recording…" : "Voice was not recorded.");
   const [reference, setReference] = useState(true);
   const [vocal, setVocal] = useState(true);
   const cached = useRef<AudioBuffer>(undefined);
@@ -93,7 +83,7 @@ export function Review({
     for (const p of sequence) {
       if (p.end <= at) continue;
       const pitches = p.voice
-        ? [tuned(p.voice), ...(p.voice.extra ?? []).map(n => n.midi)]
+        ? [tuned(p.voice), ...(p.voice.extra ?? []).map((n) => n.midi)]
         : [notes[p.index].voices[part].midi];
       const env = ac.createGain();
       const a = zero + Math.max(at, p.at),
@@ -146,13 +136,8 @@ export function Review({
     play(false);
   }
   const current = sequence.find((p) => p.at <= position && p.end > position);
-  const roll = useMemo(
-    () => pitchRoll(sequence, take.frames, part),
-    [sequence, take.frames, part],
-  );
-  const point = roll.trace.find(
-    ({ time }) => Math.abs(time - position) < 0.045,
-  );
+  const roll = useMemo(() => pitchRoll(sequence, take.frames, part), [sequence, take.frames, part]);
+  const point = roll.trace.find(({ time }) => Math.abs(time - position) < 0.045);
   return (
     <section className="review">
       <button className="back" onClick={back}>
@@ -186,14 +171,10 @@ export function Review({
             {!current && "Rest"}
             {current && (
               <>
-                Measure{" "}
-                {1 +
-                  (current.voice?.bar ??
-                    Math.floor(notes[current.index].start / 4))}{" "}
-                ·{" "}
+                Measure {1 + (current.voice?.bar ?? Math.floor(notes[current.index].start / 4))} ·{" "}
                 {current.voice
-                ? [current.voice, ...(current.voice.extra ?? [])].map(n => n.name).join(" / ")
-                : notes[current.index].voices[part].name}
+                  ? [current.voice, ...(current.voice.extra ?? [])].map((n) => n.name).join(" / ")
+                  : notes[current.index].voices[part].name}
               </>
             )}{" "}
             {point && (
@@ -209,8 +190,7 @@ export function Review({
                   type="checkbox"
                   checked={vocal}
                   onChange={() => {
-                    if (singer.current)
-                      singer.current.gain.value = vocal ? 0 : 1;
+                    if (singer.current) singer.current.gain.value = vocal ? 0 : 1;
                     setVocal(!vocal);
                   }}
                 />{" "}
@@ -222,8 +202,7 @@ export function Review({
                 type="checkbox"
                 checked={reference}
                 onChange={() => {
-                  if (guide.current)
-                    guide.current.gain.value = reference ? 0 : 0.085;
+                  if (guide.current) guide.current.gain.value = reference ? 0 : 0.085;
                   setReference(!reference);
                 }}
               />{" "}
@@ -231,12 +210,7 @@ export function Review({
             </label>
           </div>
         </div>
-        <PitchRoll
-          roll={roll}
-          position={position}
-          duration={duration}
-          jump={jump}
-        />
+        <PitchRoll roll={roll} position={position} duration={duration} jump={jump} />
         <div className="timeline">
           <Button
             size="icon"
@@ -289,11 +263,7 @@ export function Review({
                 </button>
               </div>
             ) : (
-              <button
-                title="Delete recording"
-                aria-label="Delete recording"
-                onClick={() => setConfirm(true)}
-              >
+              <button title="Delete recording" aria-label="Delete recording" onClick={() => setConfirm(true)}>
                 <Trash2 />
               </button>
             ))}

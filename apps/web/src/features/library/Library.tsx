@@ -127,7 +127,8 @@ export function Library() {
                     <div className="songInfo">
                       <b>{s.title}</b>
                       <p>
-                        {s.composer || "Unknown composer"} · {s.lines.length > 4 ? s.lines.length + " voices" : s.lines.join(", ")}
+                        {s.composer || "Unknown composer"} ·{" "}
+                        {s.lines.length > 4 ? s.lines.length + " voices" : s.lines.join(", ")}
                       </p>
                     </div>
                   </Link>
@@ -142,7 +143,12 @@ export function Library() {
                       </Button>
                     )}
                     <Button asChild>
-                      <Link to="/rehearse/$id" params={{ id: s.id }} aria-label={`Rehearse ${s.title}`} title="Rehearse">
+                      <Link
+                        to="/rehearse/$id"
+                        params={{ id: s.id }}
+                        aria-label={`Rehearse ${s.title}`}
+                        title="Rehearse"
+                      >
                         <Play size={16} />
                         <span>Rehearse</span>
                       </Link>

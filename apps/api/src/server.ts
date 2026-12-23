@@ -6,9 +6,11 @@ import { start } from "./serve";
 // therefore connect as a role that reads and writes rows but cannot change the schema.
 start(connect(), "0.0.0.0");
 
-console.log([
-  `Utantill ${process.env.APP_VERSION ?? "dev"} — features`,
-  "✓ Database",
-  "✓ Source storage (S3)",
-  hubStatus(process.env),
-].join("\n"));
+console.log(
+  [
+    `Utantill ${process.env.APP_VERSION ?? "dev"} — features`,
+    "✓ Database",
+    "✓ Source storage (S3)",
+    hubStatus(process.env),
+  ].join("\n"),
+);

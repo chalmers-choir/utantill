@@ -13,40 +13,27 @@ const median = (values: number[]) => {
 export function recommend(delays: (number | null)[]) {
   const heard = delays.filter((v): v is number => v !== null);
   if (heard.length < 3)
-    throw Error(
-      "I couldn’t hear three separate notes. Sing four clear “da” sounds with a gap after each one.",
-    );
+    throw Error("I couldn’t hear three separate notes. Sing four clear “da” sounds with a gap after each one.");
   const center = median(heard);
   const consistent = heard.filter((d) => Math.abs(d - center) <= 65);
-  if (
-    consistent.length < 3 ||
-    Math.max(...consistent) - Math.min(...consistent) > 100
-  )
+  if (consistent.length < 3 || Math.max(...consistent) - Math.min(...consistent) > 100)
     throw Error(
       "Your attacks were too far apart from the beat pattern. Try again with four evenly spaced “da” sounds.",
     );
   const ms = Math.round(median(consistent));
-  if (ms > 600)
-    throw Error("Delay exceeded 600 ms. Try again or use a wired headset.");
+  if (ms > 600) throw Error("Delay exceeded 600 ms. Try again or use a wired headset.");
   return { ms: Math.max(0, ms), heard: consistent.length };
 }
 
 // Find the start of each syllable using short energy windows, then check
 // for sustained voicing so that headphone bleed and brief clicks are ignored.
-export function singingDelays(
-  samples: Float32Array,
-  rate: number,
-  firstBeat: number,
-) {
+export function singingDelays(samples: Float32Array, rate: number, firstBeat: number) {
   const hop = Math.round(0.005 * rate);
-  const levels = Array.from(
-    { length: Math.floor(samples.length / hop) },
-    (_, i) => {
-      let power = 0;
-      for (let j = 0; j < hop; j++) power += samples[i * hop + j] ** 2;
-      return Math.sqrt(power / hop);
-    },
-  );
+  const levels = Array.from({ length: Math.floor(samples.length / hop) }, (_, i) => {
+    let power = 0;
+    for (let j = 0; j < hop; j++) power += samples[i * hop + j] ** 2;
+    return Math.sqrt(power / hop);
+  });
   const first = Math.round(firstBeat / hop);
   const noise = median(levels.slice(Math.max(0, first - 400), first - 40));
   const detector = PitchDetector.forFloat32Array(2048);
@@ -60,17 +47,10 @@ export function singingDelays(
     const threshold = Math.max(0.002, noise * 3.5, peak * 0.12);
     let onset: number | null = null;
     for (let i = start; i < end; i++) {
-      if (
-        levels[i] < threshold ||
-        levels.slice(i - 10, i).filter((l) => l < threshold).length < 8
-      )
-        continue;
+      if (levels[i] < threshold || levels.slice(i - 10, i).filter((l) => l < threshold).length < 8) continue;
       let voiced = 0;
       for (let j = 0; j < 6; j++) {
-        const frame = samples.subarray(
-          (i + 4 * j) * hop,
-          (i + 4 * j) * hop + 2048,
-        );
+        const frame = samples.subarray((i + 4 * j) * hop, (i + 4 * j) * hop + 2048);
         if (frame.length !== 2048 || levels[i + 4 * j] < threshold) continue;
         const [hz, confidence] = detector.findPitch(frame, rate);
         if (confidence > 0.75 && hz >= 65 && hz < 1050) voiced++;
@@ -85,12 +65,7 @@ export function singingDelays(
   return delays;
 }
 
-export async function singTest(
-  ctx: AudioContext,
-  input: AudioNode,
-  signal: AbortSignal,
-  onBeat: (n: number) => void,
-) {
+export async function singTest(ctx: AudioContext, input: AudioNode, signal: AbortSignal, onBeat: (n: number) => void) {
   await prepare(ctx);
   signal.throwIfAborted();
   const rate = ctx.sampleRate;

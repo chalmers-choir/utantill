@@ -1,12 +1,21 @@
-import {tempoClock} from "@utantill/core/tempo";
-import {keyAt, notation} from "@utantill/core/keySignature";
+import { tempoClock } from "@utantill/core/tempo";
+import { keyAt, notation } from "@utantill/core/keySignature";
 import { output } from "../../../shared/audio/output";
 import { PitchFilter } from "@utantill/core/pitchFilter";
 import { LivePitch } from "./livePitch";
 import { demo, barAt, noteIndex, frequency, tuned, type VoiceNote } from "@utantill/core/music";
 import { fromLegacy, unroll, type Performance } from "@utantill/core/score";
 
-import { accuracy, closestPitch, empty, matchSplit, scoringTrack, tally, type Tally, type Take } from "@utantill/core/take";
+import {
+  accuracy,
+  closestPitch,
+  empty,
+  matchSplit,
+  scoringTrack,
+  tally,
+  type Tally,
+  type Take,
+} from "@utantill/core/take";
 import { prepare, Recording, type Clip } from "../../../shared/audio/capture";
 
 export type Result = {
@@ -51,13 +60,16 @@ export class Practice {
     return n && (this.count || n.start <= this.position) ? n : undefined;
   }
   load(song: Performance) {
-    if (this.song === song || (this.song !== demoSong && this.song.id === song.id && this.song.revision === song.revision))
+    if (
+      this.song === song ||
+      (this.song !== demoSong && this.song.id === song.id && this.song.revision === song.revision)
+    )
       return;
     this.finish();
     this.reset();
     this.song = song;
     if (this.part >= this.parts.length) this.part = 0;
-    this.levels = this.parts.map((_, i) => i === this.part ? 0.85 : 0.48);
+    this.levels = this.parts.map((_, i) => (i === this.part ? 0.85 : 0.48));
     this.bpm = song.bpm;
     this.from = 1;
     this.to = Math.min(4, this.bars);
@@ -91,7 +103,7 @@ export class Practice {
   }
   private positionAt(seconds: number) {
     return seconds < 0
-      ? this.startBeat + seconds * this.clock.bpm(this.startBeat) / 60
+      ? this.startBeat + (seconds * this.clock.bpm(this.startBeat)) / 60
       : this.clock.beat(this.clock.time(this.startBeat) + seconds);
   }
   part = 0;
@@ -128,8 +140,7 @@ export class Practice {
     const main = this.song.tracks[this.part];
     const start = this.track[i].start;
     const index = this.track === main ? i : noteIndex(main, start);
-    if (main[index]?.start <= start)
-      tally((this.scores[index] ??= empty()), frame[1]);
+    if (main[index]?.start <= start) tally((this.scores[index] ??= empty()), frame[1]);
     tally(this.total, frame[1]);
   });
   get recording() {
@@ -138,23 +149,19 @@ export class Practice {
   constructor(public save: (result: Result, clip?: Clip) => void) {}
   capture() {
     if (!this.recording || !this.context || !this.analyser) return;
-    this.recorder.begin(
-      this.context,
-      this.analyser,
-      this.origin + this.offset / 1000,
-      this.seconds,
-    );
+    this.recorder.begin(this.context, this.analyser, this.origin + this.offset / 1000, this.seconds);
   }
   private autoMic = false;
   completed = false;
-  get canSave(){
-    return this.seconds>=0.15 && this.recorder.hasAudio
+  get canSave() {
+    return this.seconds >= 0.15 && this.recorder.hasAudio;
   }
   async record() {
     if (this.preparing || this.pending) return;
     if (this.armed) return this.finish();
     this.stop();
-    const song = this.song, part = this.part;
+    const song = this.song,
+      part = this.part;
     const automatic = !this.stream;
     if (automatic) await this.mic();
     if (!this.stream) return;
@@ -187,8 +194,7 @@ export class Practice {
     return Math.max(this.startBeat, this.beat);
   }
   private get countInTiming() {
-    const [beats, denominator] =
-      this.song.meters?.[barAt(this.song, this.startBeat)] ?? this.song.meter;
+    const [beats, denominator] = this.song.meters?.[barAt(this.song, this.startBeat)] ?? this.song.meter;
     // The playback clock uses quarter notes, even for half- and eighth-note meters.
     const unit = 4 / denominator;
     const full = beats * unit;
@@ -220,8 +226,7 @@ export class Practice {
       setTimeout(() => {
         if (this.context?.state !== "running" && this.running) {
           this.stop();
-          this.error =
-            "Playback was interrupted. Check Test sound in settings and try Play again.";
+          this.error = "Playback was interrupted. Check Test sound in settings and try Play again.";
         }
       }, 1200);
     }
@@ -248,10 +253,7 @@ export class Practice {
     osc.connect(amp).connect(this.channels[channel]);
     const end = start + length;
     amp.gain.setValueAtTime(0, start);
-    amp.gain.linearRampToValueAtTime(
-      click ? 0.13 : 0.23,
-      start + Math.min(0.013, length / 4),
-    );
+    amp.gain.linearRampToValueAtTime(click ? 0.13 : 0.23, start + Math.min(0.013, length / 4));
     amp.gain.exponentialRampToValueAtTime(click ? 0.001 : 0.077, end);
     amp.gain.linearRampToValueAtTime(0, end + 0.045);
     osc.start(start);
@@ -281,7 +283,8 @@ export class Practice {
       const bar = barAt(this.song, b);
       // Anchor the metronome to the next downbeat for a partial opening bar.
       const [beats, denominator] = this.song.meters?.[bar] ?? this.song.meter;
-      const start = bar === 0 ? Math.min(0, this.song.boundaries[1] - beats * 4 / denominator) : this.song.boundaries[bar];
+      const start =
+        bar === 0 ? Math.min(0, this.song.boundaries[1] - (beats * 4) / denominator) : this.song.boundaries[bar];
       const unit = 4 / denominator;
       const offset = (b - start) / unit;
       if (this.click && Math.abs(offset - Math.round(offset)) < 1e-7)
@@ -296,13 +299,7 @@ export class Practice {
           if (b === this.startBeat || Math.abs(b - n.start) < 1e-7) {
             const length = this.clock.time(Math.min(this.last, n.start + n.duration)) - this.clock.time(b);
             this.tone(channel, frequency(tuned(n)), at, length * 0.94);
-            for (const extra of n.extra ?? [])
-              this.tone(
-                channel,
-                frequency(extra.midi),
-                at,
-                length * 0.94,
-              );
+            for (const extra of n.extra ?? []) this.tone(channel, frequency(extra.midi), at, length * 0.94);
           }
           index++;
         }
@@ -316,8 +313,7 @@ export class Practice {
   play(count = false) {
     if (this.running) return;
     const ctx = this.audio();
-    if (this.position >= this.last || this.position < this.first)
-      this.seek(this.first);
+    if (this.position >= this.last || this.position < this.first) this.seek(this.first);
     this.startBeat = this.position;
     const lead = count && this.countIn ? this.countInTiming.length : 0;
     this.beat = this.scheduled = this.startBeat - lead;
@@ -341,8 +337,7 @@ export class Practice {
     this.running = false;
     this.cents = null;
     this.recorder.stop?.();
-    const duration =
-      this.elapsed(this.position);
+    const duration = this.elapsed(this.position);
     if (duration > 0)
       this.take.segments.push({
         at: this.seconds,
@@ -354,9 +349,7 @@ export class Practice {
     this.beat = this.position;
     const old = this.channels;
     this.channels = [];
-    old.forEach((g) =>
-      g.gain.setTargetAtTime(0, this.context!.currentTime, 0.006),
-    );
+    old.forEach((g) => g.gain.setTargetAtTime(0, this.context!.currentTime, 0.006));
     setTimeout(() => old.forEach((g) => g.disconnect()), 60);
   }
   finish(keepMic = false) {
@@ -366,7 +359,7 @@ export class Practice {
       this.autoMic = false;
       this.disconnect();
     }
-    const clip = this.canSave && this.context ? this.recorder.render(this.context.sampleRate,this.seconds) : undefined
+    const clip = this.canSave && this.context ? this.recorder.render(this.context.sampleRate, this.seconds) : undefined;
     if (clip) {
       this.completed = true;
       this.take.recorded = true;
@@ -374,9 +367,9 @@ export class Practice {
         title: this.song.title,
         id: this.song.id,
         revision: this.song.revision,
-        track: this.track.map(n=>{
-          const {name,line}=notation(keyAt(this.song, n.bar)).spell(n)
-          return {...n,name,line}
+        track: this.track.map((n) => {
+          const { name, line } = notation(keyAt(this.song, n.bar)).spell(n);
+          return { ...n, name, line };
         }),
         boundaries: this.song.boundaries,
         voices: this.song.voices,
@@ -401,10 +394,7 @@ export class Practice {
     const resume = this.running;
     this.finish();
     this.reset();
-    [this.levels[i], this.levels[this.part]] = [
-      this.levels[this.part],
-      this.levels[i],
-    ];
+    [this.levels[i], this.levels[this.part]] = [this.levels[this.part], this.levels[i]];
     this.part = i;
     if (resume) this.play();
   }
@@ -418,10 +408,7 @@ export class Practice {
     const resume = this.running;
     if (!this.seconds && !resume && !this.take.frames.length) this.reset();
     this.stop();
-    this.beat = this.startBeat = Math.min(
-      this.last,
-      Math.max(this.first, beat),
-    );
+    this.beat = this.startBeat = Math.min(this.last, Math.max(this.first, beat));
     if (resume && this.position < this.last) this.play();
     else if (resume && this.armed) this.finish();
   }
@@ -494,7 +481,7 @@ export class Practice {
       this.stream = stream;
       this.analyser = analyser;
       this.inputId = id;
-      previous?.getTracks().forEach(track => track.stop());
+      previous?.getTracks().forEach((track) => track.stop());
       return true;
     } catch {
       if (request === this.micRequest)
@@ -503,7 +490,7 @@ export class Practice {
           : "Microphone unavailable. Allow microphone access or choose another input in Practice settings.";
       return false;
     } finally {
-      if (stream && this.stream !== stream) stream.getTracks().forEach(track => track.stop());
+      if (stream && this.stream !== stream) stream.getTracks().forEach((track) => track.stop());
       if (request === this.micRequest) this.pending = false;
     }
   }
@@ -511,19 +498,13 @@ export class Practice {
     const ctx = this.context;
     if (!ctx) return;
     if (this.running) {
-      this.beat = Math.min(
-        this.last,
-        Math.max(
-          this.beat,
-          this.positionAt(ctx.currentTime - this.origin),
-        ),
-      );
+      this.beat = Math.min(this.last, Math.max(this.beat, this.positionAt(ctx.currentTime - this.origin)));
       // Keep collecting the delayed last syllable before finalizing the take.
-      const tail = this.stream && (!this.loop || this.passage)
-        ? this.offset / 1000 + this.pitch.samples.length / (2 * ctx.sampleRate) + 0.035
-        : 0;
-      const endTime =
-        this.origin + this.elapsed(this.last);
+      const tail =
+        this.stream && (!this.loop || this.passage)
+          ? this.offset / 1000 + this.pitch.samples.length / (2 * ctx.sampleRate) + 0.035
+          : 0;
+      const endTime = this.origin + this.elapsed(this.last);
       if (this.beat >= this.last && ctx.currentTime >= endTime + tail) {
         const recording = this.armed;
         this.finish(this.loop);
@@ -544,22 +525,12 @@ export class Practice {
     if (!this.running) return;
     // The pitch estimate describes the centre of the analyser window.
     const elapsed =
-      ctx.currentTime -
-      this.origin -
-      this.offset / 1000 -
-      this.pitch.samples.length / (2 * ctx.sampleRate);
+      ctx.currentTime - this.origin - this.offset / 1000 - this.pitch.samples.length / (2 * ctx.sampleRate);
     const b = this.positionAt(elapsed);
     const i = noteIndex(this.track, b),
       note = this.track[i];
     this.cents = null;
-    if (
-      this.midi === null ||
-      !note ||
-      b < note.start ||
-      b < this.startBeat ||
-      b >= this.last
-    )
-      return;
+    if (this.midi === null || !note || b < note.start || b < this.startBeat || b >= this.last) return;
     const t = this.seconds + elapsed;
     const frame = matchSplit(note, [t, Math.round(100 * (this.midi - tuned(note)))]);
     this.cents = frame[1];

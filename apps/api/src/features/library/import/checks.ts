@@ -24,7 +24,9 @@ function candidates(p: Performance): Expected[] {
   p.lines.forEach((line, i) => byPart.set(line.part, [...(byPart.get(line.part) ?? []), ...p.tracks[i]]));
   return [
     { label: "All voices", notes: vocal },
-    ...(p.accompaniment.length ? [{ label: "All voices and accompaniment", notes: [...vocal, ...p.accompaniment.flat()] }] : []),
+    ...(p.accompaniment.length
+      ? [{ label: "All voices and accompaniment", notes: [...vocal, ...p.accompaniment.flat()] }]
+      : []),
     ...p.lines.filter((l) => !l.divisi).map((l) => ({ label: l.name, notes: byPart.get(l.part)! })),
   ];
 }
@@ -42,7 +44,8 @@ function midiCheck(p: Performance, file: string, data: Uint8Array): AssetCheck {
     for (const event of track) {
       ticks += event.deltaTime;
       const start = ticks / ppq;
-      if (event.type === "setTempo" && Math.abs(60000000 / event.microsecondsPerBeat - clock.bpm(start)) > 1) tempoOK = false;
+      if (event.type === "setTempo" && Math.abs(60000000 / event.microsecondsPerBeat - clock.bpm(start)) > 1)
+        tempoOK = false;
       if ((event.type !== "noteOn" && event.type !== "noteOff") || event.channel === 9) continue;
       const key = 128 * event.channel + event.noteNumber;
       const queue = open.get(key) ?? [];
@@ -71,7 +74,12 @@ function midiCheck(p: Performance, file: string, data: Uint8Array): AssetCheck {
       let hits = 0;
       for (const n of expected) {
         const list = byPitch.get(n.midi);
-        const i = list?.findIndex((e) => Math.abs(n.start - e.start) <= 0.08 && Math.abs(n.duration - e.duration) <= Math.max(0.1, n.duration * 0.25)) ?? -1;
+        const i =
+          list?.findIndex(
+            (e) =>
+              Math.abs(n.start - e.start) <= 0.08 &&
+              Math.abs(n.duration - e.duration) <= Math.max(0.1, n.duration * 0.25),
+          ) ?? -1;
         if (list && i >= 0) {
           hits++;
           list.splice(i, 1);

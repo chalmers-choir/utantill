@@ -48,7 +48,13 @@ export function Measures({
   const meter = (t: TimeSignature) => t.beats + "/" + t.unit;
   let passes: number[] = [];
   try {
-    passes = [...new Set(playOrder(score).filter((p) => p.m === m).map((p) => p.pass))];
+    passes = [
+      ...new Set(
+        playOrder(score)
+          .filter((p) => p.m === m)
+          .map((p) => p.pass),
+      ),
+    ];
   } catch {
     // An unplayable form is reported when the edit is made.
   }
@@ -65,7 +71,9 @@ export function Measures({
             key={m + ":" + measure.label}
             defaultValue={measure.label}
             maxLength={16}
-            onBlur={(e) => e.target.value.trim() && e.target.value !== measure.label && marks({ label: e.target.value.trim() })}
+            onBlur={(e) =>
+              e.target.value.trim() && e.target.value !== measure.label && marks({ label: e.target.value.trim() })
+            }
             onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
           />
         </label>
@@ -90,7 +98,15 @@ export function Measures({
         <select
           aria-label="Key change"
           value={measure.key ? keyName(key) : ""}
-          onChange={(e) => edit((s) => setKey(s, m, keys.find((k) => keyName(k) === e.target.value)))}
+          onChange={(e) =>
+            edit((s) =>
+              setKey(
+                s,
+                m,
+                keys.find((k) => keyName(k) === e.target.value),
+              ),
+            )
+          }
         >
           {before && <option value="">Continue in {keyName(before.key)}</option>}
           {keys.map((k) => (
@@ -100,7 +116,11 @@ export function Measures({
       </label>
       <div className="toolLine">
         <label className="flag">
-          <input type="checkbox" checked={!!measure.repeatStart} onChange={(e) => marks({ repeatStart: e.target.checked })} />
+          <input
+            type="checkbox"
+            checked={!!measure.repeatStart}
+            onChange={(e) => marks({ repeatStart: e.target.checked })}
+          />
           𝄆 Repeat from here
         </label>
         <label>
@@ -164,12 +184,14 @@ export function Measures({
                 value={verseFor(score, { m, pass })}
                 onChange={(e) => edit((s) => setVerseOverride(s, m, pass, +e.target.value))}
               >
-                {[...new Set([...verses, pass])].sort((a, b) => a - b).map((v) => (
-                  <option key={v} value={v}>
-                    Verse {v}
-                    {v === pass ? "" : " (override)"}
-                  </option>
-                ))}
+                {[...new Set([...verses, pass])]
+                  .sort((a, b) => a - b)
+                  .map((v) => (
+                    <option key={v} value={v}>
+                      Verse {v}
+                      {v === pass ? "" : " (override)"}
+                    </option>
+                  ))}
               </select>
             </label>
           ))}

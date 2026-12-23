@@ -14,9 +14,7 @@ export const tempoList = z
   )
   .max(5000)
   .refine((items) =>
-    items.every(
-      (m, i) => m.end >= m.start && (!i || (m.start > items[i - 1].start && m.start >= items[i - 1].end)),
-    ),
+    items.every((m, i) => m.end >= m.start && (!i || (m.start > items[i - 1].start && m.start >= items[i - 1].end))),
   );
 export const voiceSchema = z.object({
   extra: z.array(z.object({ name: z.string(), midi: z.number(), line: z.number() })).optional(),

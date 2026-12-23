@@ -20,7 +20,7 @@ export function phrases(track: VoiceNote[]) {
         (hasText &&
           last &&
           (/[.!?;:…]$/.test(last.text) ||
-            (line.words.length >= 4 && /,$/.test(last.text)) ||
+            (line.words.length >= 4 && last.text.endsWith(",")) ||
             line.words.length >= 9)) ||
         (note.bar - line.bar >= 4 && (hasText || !last))
       )

@@ -21,10 +21,7 @@ test("ZIP imports independent tracks without MIDI, also from MXL", async () => {
     ),
     "music.xml": score,
   });
-  for (const contents of [{ "a.xml": score }, { "a.mxl": mxl }] as Record<
-    string,
-    Uint8Array
-  >[]) {
+  for (const contents of [{ "a.xml": score }, { "a.mxl": mxl }] as Record<string, Uint8Array>[]) {
     const song = await inspectZip(zipSync(contents));
     assert.equal(song.title, "Evening Bells");
     assert.deepEqual(song.meter, [3, 4]);
@@ -32,10 +29,7 @@ test("ZIP imports independent tracks without MIDI, also from MXL", async () => {
     assert.equal(song.tracks[0][0].duration, 1);
     assert.equal(song.tracks[1][0].duration, 2);
   }
-  await assert.rejects(
-    inspectZip(zipSync({ "test.mid": files["Evening Bells.mid"] })),
-    /exactly one/,
-  );
+  await assert.rejects(inspectZip(zipSync({ "test.mid": files["Evening Bells.mid"] })), /exactly one/);
 });
 test("MIDI matching checks pitches and beat positions and detects wrong tempo", async () => {
   assert.equal((await inspectZip(archive)).assets[1].status, "matched");
@@ -43,9 +37,7 @@ test("MIDI matching checks pitches and beat positions and detects wrong tempo", 
     strFromU8(score).replaceAll("<step>E</step>", "<step>F</step>"),
     strFromU8(score).replaceAll('tempo="90"', 'tempo="110"'),
   ]) {
-    const song = await inspectZip(
-      zipSync({ ...files, "Evening Bells.musicxml": strToU8(xml) }),
-    );
+    const song = await inspectZip(zipSync({ ...files, "Evening Bells.musicxml": strToU8(xml) }));
     assert.equal(song.assets[1].status, "mismatch");
   }
 });
@@ -55,10 +47,7 @@ test("two-staff tenor and bass scores expand repeat with alternate ending, picku
   const bars =
     measure("C", "", 1) +
     measure("D") +
-    measure(
-      "E",
-      '<barline><ending number="1" type="start"/><repeat direction="backward"/></barline>',
-    ) +
+    measure("E", '<barline><ending number="1" type="start"/><repeat direction="backward"/></barline>') +
     measure("F");
   const xml = `<score-partwise><part-list><score-part id="1"><part-name>Tenor</part-name></score-part><score-part id="2"><part-name>Bass</part-name></score-part></part-list><part id="1">${bars}</part><part id="2">${bars}</part></score-partwise>`;
   const song = await inspectZip(zipSync({ "test.xml": strToU8(xml) }));
@@ -86,8 +75,7 @@ test("a tuned third changes the cue, backing, scoring, and saved piano roll", as
   e.context = { currentTime: 0.32, sampleRate: 48000 } as AudioContext;
   e.analyser = {
     getFloatTimeDomainData(buf: Float32Array) {
-      for (let i = 0; i < buf.length; i++)
-        buf[i] = 0.18 * Math.sin((i * 2 * Math.PI * hz) / 48000);
+      for (let i = 0; i < buf.length; i++) buf[i] = 0.18 * Math.sin((i * 2 * Math.PI * hz) / 48000);
     },
   } as AnalyserNode;
   e.running = true;

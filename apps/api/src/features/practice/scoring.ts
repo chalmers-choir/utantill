@@ -3,10 +3,9 @@ import type { Report } from "@utantill/core/report";
 import { demo, parts } from "@utantill/core/music";
 import { cleanSession } from "@utantill/core/pitchFilter";
 import { empty, accuracy, passages, tally, type Take, type Tally } from "@utantill/core/take";
-type Recording = Pick<
-  Report["recordings"][number],
-  "id" | "played" | "seconds" | "part" | "accuracy"
-> & { take: Take | null };
+type Recording = Pick<Report["recordings"][number], "id" | "played" | "seconds" | "part" | "accuracy"> & {
+  take: Take | null;
+};
 export const ranges = ["all", "7d", "24h"] as const;
 export function since(range: (typeof ranges)[number], now = Date.now()) {
   if (range === "all") return;
@@ -32,17 +31,24 @@ function mixTiming(take: Take) {
       segment.bpm !== bpm ||
       Math.abs(segment.at - duration) > 0.001 ||
       Math.abs(clock.time(segment.beat) - clock.time(beat) - duration) > 0.001
-    ) return null;
+    )
+      return null;
     duration += segment.duration;
   }
-  return { ...(take.score?.voices && { voices: take.score.voices }), revision: take.score?.revision ?? demo.revision, bpm, beat, duration };
+  return {
+    ...(take.score?.voices && { voices: take.score.voices }),
+    revision: take.score?.revision ?? demo.revision,
+    bpm,
+    beat,
+    duration,
+  };
 }
 
 // Rows arrive newest first. Use the most recent spelling for display. Each
 // measured error is already relative to the tuning in its own recording.
 export function scoringReport() {
   const result: Report = { groups: [], recordings: [] };
-  const positions = new Map<string, Map<number,number>>();
+  const positions = new Map<string, Map<number, number>>();
   const groups = new Map<string, Report["groups"][number]>();
   function add(row: Recording) {
     if (!row.take?.recorded) return;
@@ -65,7 +71,7 @@ export function scoringReport() {
         notes: track.map((note) => ({ note, score: blank(), attempts: 0, misses: 0 })),
       };
       groups.set(key, group);
-      positions.set(key, new Map(track.map((n,i)=>[n.start,i])));
+      positions.set(key, new Map(track.map((n, i) => [n.start, i])));
       result.groups.push(group);
     }
     const total = empty();

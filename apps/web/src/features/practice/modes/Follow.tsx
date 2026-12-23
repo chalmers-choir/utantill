@@ -20,8 +20,7 @@ export function Follow({ selectPart }: { selectPart: (part: number) => void }) {
   const [ignoreUntil, ignore] = useState(0);
   const note = track[index];
   const active = listening && !!e.stream;
-  const cents =
-    active && e.midi !== null && note && e.lastSample >= ignoreUntil ? distance(note, e.midi) : null;
+  const cents = active && e.midi !== null && note && e.lastSample >= ignoreUntil ? distance(note, e.midi) : null;
   const close = cents !== null && Math.abs(cents) <= tolerance;
 
   useLayoutEffect(() => {

@@ -16,6 +16,9 @@ export const visibleSongs = (user: Session | undefined): SQL => inArray(songs.vi
 export const visibleOrMissing = (user: Session | undefined) => or(isNull(songs.id), visibleSongs(user))!;
 
 export async function findVisible(db: Database, id: string, user: Session | undefined) {
-  const [row] = await db.select().from(songs).where(and(eq(songs.id, id), visibleSongs(user)));
+  const [row] = await db
+    .select()
+    .from(songs)
+    .where(and(eq(songs.id, id), visibleSongs(user)));
   return row;
 }

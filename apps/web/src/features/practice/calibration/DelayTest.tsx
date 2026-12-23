@@ -6,7 +6,11 @@ import { calibrate } from "./calibration";
 import { Button } from "../../../shared/ui/button";
 import { countInBeats, recommend, singTest } from "./singingTest";
 
-export function DelayTest({ engine: e, busy, setBusy }: {
+export function DelayTest({
+  engine: e,
+  busy,
+  setBusy,
+}: {
   engine: Practice;
   busy: boolean;
   setBusy: (busy: boolean) => void;
@@ -37,12 +41,7 @@ export function DelayTest({ engine: e, busy, setBusy }: {
       abort.signal.throwIfAborted();
       if (!e.analyser) throw Error("Allow microphone access to test delay.");
       if (live) {
-        const heard = await singTest(
-          e.audio(),
-          e.analyser,
-          abort.signal,
-          setBeat,
-        );
+        const heard = await singTest(e.audio(), e.analyser, abort.signal, setBeat);
         setDelays(heard);
         const { ms, heard: matched } = recommend(heard);
         setResult(ms);
@@ -60,10 +59,7 @@ export function DelayTest({ engine: e, busy, setBusy }: {
         setMessage("Measured round-trip delay of " + ms + " ms.");
       }
     } catch (err) {
-      if (!abort.signal.aborted)
-        setMessage(
-          err instanceof Error ? err.message : "Could not test delay.",
-        );
+      if (!abort.signal.aborted) setMessage(err instanceof Error ? err.message : "Could not test delay.");
     } finally {
       abort.signal.onabort = null;
       if (temporary && !abort.signal.aborted) e.disconnect();
@@ -90,13 +86,10 @@ export function DelayTest({ engine: e, busy, setBusy }: {
       {live ? (
         <>
           <p>
-            Wear your headphones. Listen to four clicks at 75 BPM. Sing a short
-            “da” on each of the next four clicks at any comfortable pitch. Leave
-            gaps between notes.
+            Wear your headphones. Listen to four clicks at 75 BPM. Sing a short “da” on each of the next four clicks at
+            any comfortable pitch. Leave gaps between notes.
           </p>
-          <div
-            className={"countGuide " + (busy && beat >= countInBeats ? "singNow" : "")}
-          >
+          <div className={"countGuide " + (busy && beat >= countInBeats ? "singNow" : "")}>
             <strong>
               {busy
                 ? beat < 0
@@ -125,8 +118,8 @@ export function DelayTest({ engine: e, busy, setBusy }: {
         </>
       ) : (
         <p>
-          Take off your headphones and hold one earpiece near the active mic.
-          Three short tones measure playback and mic delay together.
+          Take off your headphones and hold one earpiece near the active mic. Three short tones measure playback and mic
+          delay together.
         </p>
       )}
       <div className="row">
@@ -141,11 +134,7 @@ export function DelayTest({ engine: e, busy, setBusy }: {
             Cancel test
           </Button>
         ) : (
-          <Button
-            variant="outline"
-            disabled={e.running || e.pending}
-            onClick={test}
-          >
+          <Button variant="outline" disabled={e.running || e.pending} onClick={test}>
             {live ? "Start singing test" : "Test delay"}
           </Button>
         )}
@@ -162,9 +151,7 @@ export function DelayTest({ engine: e, busy, setBusy }: {
           </Button>
         )}
       </div>
-      <p role="status">
-        {e.running ? "Pause playback before testing." : message}
-      </p>
+      <p role="status">{e.running ? "Pause playback before testing." : message}</p>
     </div>
   );
 }

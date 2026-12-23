@@ -3,8 +3,7 @@ export type Clip = { rate: number; samples: Int16Array };
 
 const modules = new WeakMap<AudioContext, Promise<void>>();
 export async function prepare(ctx: AudioContext) {
-  if (!modules.has(ctx))
-    modules.set(ctx, ctx.audioWorklet.addModule("/capture.js"));
+  if (!modules.has(ctx)) modules.set(ctx, ctx.audioWorklet.addModule("/capture.js"));
   try {
     await modules.get(ctx);
   } catch (err) {
@@ -13,11 +12,7 @@ export async function prepare(ctx: AudioContext) {
   }
 }
 
-export function listen(
-  ctx: AudioContext,
-  input: AudioNode,
-  onData: (block: Block) => void,
-) {
+export function listen(ctx: AudioContext, input: AudioNode, onData: (block: Block) => void) {
   const tap = new AudioWorkletNode(ctx, "capture", {
     numberOfOutputs: 0,
     channelCount: 1,
@@ -57,17 +52,16 @@ export class Recording {
       if (b.start + b.data.length > origin * ctx.sampleRate) blocks.push(b);
     });
   }
-  get hasAudio(){return this.sections.some(s=>s.blocks.length>0)}
+  get hasAudio() {
+    return this.sections.some((s) => s.blocks.length > 0);
+  }
   render(rate: number, seconds: number): Clip | undefined {
     if (!this.hasAudio) return;
     const mono = new Float32Array(Math.ceil(rate * seconds));
-    for (const { origin, at, blocks } of this.sections)
-      for (const b of blocks) copyBlock(b, origin - at, mono);
+    for (const { origin, at, blocks } of this.sections) for (const b of blocks) copyBlock(b, origin - at, mono);
     return {
       rate,
-      samples: Int16Array.from(mono, (x) =>
-        Math.round(Math.min(1, Math.max(-1, x)) * 32767),
-      ),
+      samples: Int16Array.from(mono, (x) => Math.round(Math.min(1, Math.max(-1, x)) * 32767)),
     };
   }
 }
@@ -87,35 +81,28 @@ export async function withVoices<T>(singer: string, run: (db: IDBDatabase) => Pr
 }
 
 export function localVoiceIds(singer: string) {
-  return withVoices(singer, (db) => new Promise<Set<IDBValidKey>>((resolve, reject) => {
-    const request = db.transaction("voices").objectStore("voices").getAllKeys();
-    request.onsuccess = () => resolve(new Set(request.result));
-    request.onerror = () => reject(request.error);
-  }));
+  return withVoices(
+    singer,
+    (db) =>
+      new Promise<Set<IDBValidKey>>((resolve, reject) => {
+        const request = db.transaction("voices").objectStore("voices").getAllKeys();
+        request.onsuccess = () => resolve(new Set(request.result));
+        request.onerror = () => reject(request.error);
+      }),
+  );
 }
 
-export function voice(
-  singer: string,
-  id: number,
-  action: "load" | "delete" | "save",
-  clip?: Clip,
-) {
-  return withVoices(singer, (db) =>
-    new Promise<Clip | undefined>((resolve, reject) => {
-      const tx = db.transaction(
-        "voices",
-        action === "load" ? "readonly" : "readwrite",
-      );
-      const store = tx.objectStore("voices");
-      const req =
-        action === "save"
-          ? store.put(clip, id)
-          : action === "delete"
-            ? store.delete(id)
-            : store.get(id);
-      tx.oncomplete = () => resolve(action === "load" ? req.result : undefined);
-      tx.onabort = () => reject(tx.error);
-    }),
+export function voice(singer: string, id: number, action: "load" | "delete" | "save", clip?: Clip) {
+  return withVoices(
+    singer,
+    (db) =>
+      new Promise<Clip | undefined>((resolve, reject) => {
+        const tx = db.transaction("voices", action === "load" ? "readonly" : "readwrite");
+        const store = tx.objectStore("voices");
+        const req = action === "save" ? store.put(clip, id) : action === "delete" ? store.delete(id) : store.get(id);
+        tx.oncomplete = () => resolve(action === "load" ? req.result : undefined);
+        tx.onabort = () => reject(tx.error);
+      }),
   );
 }
 

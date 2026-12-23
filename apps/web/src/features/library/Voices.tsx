@@ -35,7 +35,10 @@ export function Voices({
   return (
     <section>
       <h2>
-        Voice lines <small>{lines} / {MAX_VOCAL_LINES}</small>
+        Voice lines{" "}
+        <small>
+          {lines} / {MAX_VOCAL_LINES}
+        </small>
       </h2>
       <div className="toolLine">
         <input
@@ -44,7 +47,11 @@ export function Voices({
           value={voice.name}
           onChange={(e) => edit((s) => renameVoice(s, voiceId, e.target.value))}
         />
-        <select aria-label="Clef" value={part.clef} onChange={(e) => edit((s) => setClef(s, part.id, e.target.value as Clef))}>
+        <select
+          aria-label="Clef"
+          value={part.clef}
+          onChange={(e) => edit((s) => setClef(s, part.id, e.target.value as Clef))}
+        >
           <option value="treble">Treble</option>
           <option value="treble8">Tenor 8vb</option>
           <option value="bass">Bass</option>
@@ -63,11 +70,19 @@ export function Voices({
         {divisi && <small>Divisi of {part.name}</small>}
       </div>
       <div className="toolLine">
-        <button disabled={full} title="Copy this line to a new part" onClick={() => create((s) => duplicateVoice(s, voiceId))}>
+        <button
+          disabled={full}
+          title="Copy this line to a new part"
+          onClick={() => create((s) => duplicateVoice(s, voiceId))}
+        >
           <Plus />
           Duplicate
         </button>
-        <button disabled={full} title="Add an empty divisi line to this part" onClick={() => create((s) => addVoice(s, part.id))}>
+        <button
+          disabled={full}
+          title="Add an empty divisi line to this part"
+          onClick={() => create((s) => addVoice(s, part.id))}
+        >
           <Plus />
           Divisi
         </button>

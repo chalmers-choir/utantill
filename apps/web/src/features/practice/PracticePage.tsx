@@ -37,28 +37,10 @@ export function PracticePage() {
       </main>
     );
   if (!data) return <Loading>Loading score…</Loading>;
-  return (
-    <Rehearsal
-      key={JSON.stringify([data.id, mode, bar])}
-      initial={data}
-      mode={mode}
-      part={part}
-      bar={bar}
-    />
-  );
+  return <Rehearsal key={JSON.stringify([data.id, mode, bar])} initial={data} mode={mode} part={part} bar={bar} />;
 }
 
-function Rehearsal({
-  initial,
-  mode,
-  part,
-  bar,
-}: {
-  initial: Performance;
-  mode: Mode;
-  part?: string;
-  bar?: number;
-}) {
+function Rehearsal({ initial, mode, part, bar }: { initial: Performance; mode: Mode; part?: string; bar?: number }) {
   useContext(Version);
   // Pin the score revision for this rehearsal, including any recording.
   const [song] = useState(initial);
@@ -116,6 +98,7 @@ function Rehearsal({
       }
       practice.seek(0);
     };
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- predates the linter
   }, [song, mode, bar, voices]);
 
   useLayoutEffect(() => {
@@ -138,11 +121,13 @@ function Rehearsal({
         resetScroll: false,
       });
     }
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- predates the linter
   }, [song, index, part, mode, bar, navigate, standard, voices]);
 
   const playing = selected === index && practice.running && !practice.count;
   useEffect(() => {
     if (playing) rememberPractice(song.id, song.title, voices[index]);
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- predates the linter
   }, [playing, song, index, voices]);
 
   function selectPart(i: number) {
@@ -161,12 +146,7 @@ function Rehearsal({
     };
     const keys = (ev: KeyboardEvent) => {
       if (ev.key === "Escape") setFocus(false);
-      if (
-        timed &&
-        (track.length || mode === "score") &&
-        ev.code === "Space" &&
-        ev.target === document.body
-      ) {
+      if (timed && (track.length || mode === "score") && ev.code === "Space" && ev.target === document.body) {
         ev.preventDefault();
         if (!ev.repeat) practice.toggle();
       }
@@ -183,8 +163,7 @@ function Rehearsal({
   function content() {
     if (!singer && (mode === "test" || mode === "follow"))
       return <p className="stage">Sign in to rehearse with your microphone.</p>;
-    if (!track.length && mode !== "score")
-      return <p className="stage">Choose a voice with notes to rehearse.</p>;
+    if (!track.length && mode !== "score") return <p className="stage">Choose a voice with notes to rehearse.</p>;
     switch (mode) {
       case "follow":
         return <Follow key={index} selectPart={selectPart} />;

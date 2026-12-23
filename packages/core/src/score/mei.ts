@@ -9,7 +9,8 @@ import type { Clef, Measure, Note, Score, Syllable } from "./types";
 // tied notes. Element ids carry the score's ids: `m-<measure>`,
 // `n-<note>` and `l-<voice>-<measure index>` for layers.
 
-const escape = (text: string) => text.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+const escape = (text: string) =>
+  text.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 export const meiId = (prefix: string, id: string) => prefix + "-" + id.replace(/[^\w.-]/g, "_");
 const attrs = (values: Record<string, string | number | undefined | false>) =>
   Object.entries(values)
@@ -25,7 +26,14 @@ function plain(ticks: number): Value | undefined {
     for (const [dots, factor] of [1, 1.5, 1.75].entries()) if (ticks === base * factor) return { dur, dots };
   }
 }
-const ratios = [[3, 2], [5, 4], [6, 4], [7, 4], [7, 8], [9, 8]] as const;
+const ratios = [
+  [3, 2],
+  [5, 4],
+  [6, 4],
+  [7, 4],
+  [7, 8],
+  [9, 8],
+] as const;
 function tuplet(ticks: number) {
   for (const [num, numbase] of ratios) {
     const written = (ticks * num) / numbase;
@@ -82,7 +90,8 @@ export function toMei(score: Score): string {
     return `<staffDef${attrs({ n: i + 1, lines: 5 })}><label>${escape(part.name)}</label><clef${attrs(clefs[part.clef])}/></staffDef>`;
   };
   const groups = [
-    vocal && `<staffGrp${attrs({ symbol: "bracket", "bar.thru": "false" })}>${score.parts.map((p, i) => (p.role === "voice" ? staffDef(i) : "")).join("")}</staffGrp>`,
+    vocal &&
+      `<staffGrp${attrs({ symbol: "bracket", "bar.thru": "false" })}>${score.parts.map((p, i) => (p.role === "voice" ? staffDef(i) : "")).join("")}</staffGrp>`,
     vocal < score.parts.length &&
       `<staffGrp${attrs({ symbol: "brace", "bar.thru": "true" })}>${score.parts.map((p, i) => (p.role === "voice" ? "" : staffDef(i))).join("")}</staffGrp>`,
   ];
@@ -91,8 +100,10 @@ export function toMei(score: Score): string {
     const x = score.measures[m];
     const key = x.key ?? (m ? undefined : keys[0]);
     const time = x.time ?? (m ? undefined : times[0]);
-    return (key ? `<keySig${attrs({ sig: keySig(key.fifths), mode: key.mode })}/>` : "") +
-      (time ? `<meterSig${attrs({ count: time.beats, unit: time.unit })}/>` : "");
+    return (
+      (key ? `<keySig${attrs({ sig: keySig(key.fifths), mode: key.mode })}/>` : "") +
+      (time ? `<meterSig${attrs({ count: time.beats, unit: time.unit })}/>` : "")
+    );
   };
   const scoreDef = `<scoreDef>${signature(0)}<staffGrp>${groups.filter(Boolean).join("")}</staffGrp></scoreDef>`;
 
@@ -135,14 +146,17 @@ export function toMei(score: Score): string {
     const out: string[] = [];
     let group: { num: number; numbase: number; first: number; sum: number; items: string[] } | undefined;
     const close = () => {
-      if (group) out.push(`<tuplet${attrs({ num: group.num, numbase: group.numbase })}>${group.items.join("")}</tuplet>`);
+      if (group)
+        out.push(`<tuplet${attrs({ num: group.num, numbase: group.numbase })}>${group.items.join("")}</tuplet>`);
       group = undefined;
     };
     for (const e of events) {
       const t = plain(e.ticks) ? undefined : tuplet(e.ticks);
       const values = plain(e.ticks) ? [plain(e.ticks)!] : t ? [{ dur: t.dur, dots: t.dots }] : pieces(e.ticks);
       if (!t || (group && (group.num !== t.num || group.numbase !== t.numbase))) close();
-      const target = t ? (group ??= { num: t.num, numbase: t.numbase, first: t.written, sum: 0, items: [] }).items : out;
+      const target = t
+        ? (group ??= { num: t.num, numbase: t.numbase, first: t.written, sum: 0, items: [] }).items
+        : out;
       values.forEach((value, j) => {
         if (!e.note) return target.push(`<rest${attrs({ dur: value.dur, dots: value.dots })}/>`);
         const n = e.note;
@@ -153,7 +167,9 @@ export function toMei(score: Score): string {
         const noteId = meiId("n", n.id) + (j ? "-" + j : "");
         const base = { dur: value.dur, dots: value.dots };
         if (n.pitches.length === 1)
-          target.push(`<note${attrs({ "xml:id": noteId, ...base, ...pitchAttrs(n.pitches[0], tiedIn), tie })}>${words}</note>`);
+          target.push(
+            `<note${attrs({ "xml:id": noteId, ...base, ...pitchAttrs(n.pitches[0], tiedIn), tie })}>${words}</note>`,
+          );
         else
           target.push(
             `<chord${attrs({ "xml:id": noteId, ...base, tie })}>${n.pitches.map((p) => `<note${attrs(pitchAttrs(p, tiedIn))}/>`).join("")}${words}</chord>`,
@@ -179,7 +195,9 @@ export function toMei(score: Score): string {
     const out: string[] = [];
     for (const t of tempos.filter((t) => t.m === m)) {
       const ramp = t.ramp ? (t.bpm < bpm ? "rit. " : t.bpm > bpm ? "accel. " : "") : "";
-      out.push(`<tempo${attrs({ staff: 1, tstamp: t.offset / beat + 1, place: "above", mm: t.bpm, "mm.unit": 4 })}>${ramp}♩ = ${t.bpm}</tempo>`);
+      out.push(
+        `<tempo${attrs({ staff: 1, tstamp: t.offset / beat + 1, place: "above", mm: t.bpm, "mm.unit": 4 })}>${ramp}♩ = ${t.bpm}</tempo>`,
+      );
       bpm = t.bpm;
     }
     const mark = (func: string, text: string, tstamp: number) =>
@@ -198,24 +216,45 @@ export function toMei(score: Score): string {
   score.measures.forEach((x, m) => {
     const time = times[m];
     const full = (time.beats * 4 * TPQ) / time.unit;
-    const right = x.repeatEnd ? "rptend" : m === score.measures.length - 1 ? "end" : x.jump || x.fine ? "dbl" : undefined;
+    const right = x.repeatEnd
+      ? "rptend"
+      : m === score.measures.length - 1
+        ? "end"
+        : x.jump || x.fine
+          ? "dbl"
+          : undefined;
     const staves = score.parts
-      .map((_, s) => `<staff${attrs({ n: s + 1 })}>${voices.filter((v) => v.staff === s).map((v) => layerXml(v, m)).join("")}</staff>`)
+      .map(
+        (_, s) =>
+          `<staff${attrs({ n: s + 1 })}>${voices
+            .filter((v) => v.staff === s)
+            .map((v) => layerXml(v, m))
+            .join("")}</staff>`,
+      )
       .join("");
     const xml =
       (m && (x.time || x.key) ? `<scoreDef>${signature(m)}</scoreDef>` : "") +
       `<measure${attrs({ "xml:id": meiId("m", x.id), n: x.label || m + 1, left: x.repeatStart ? "rptstart" : undefined, right, metcon: x.length !== full ? "false" : undefined })}>${staves}${controls(m)}</measure>`;
     const key = x.ending?.join(",");
     if (ending && ending.key !== key) {
-      body.push(`<ending${attrs({ n: ending.key.replace(/,/g, "-"), label: ending.key.replace(/,/g, ", ") + "." })}>${ending.items.join("")}</ending>`);
+      body.push(
+        `<ending${attrs({ n: ending.key.replace(/,/g, "-"), label: ending.key.replace(/,/g, ", ") + "." })}>${ending.items.join("")}</ending>`,
+      );
       ending = undefined;
     }
     if (key) (ending ??= { key, items: [] }).items.push(xml);
     else body.push(xml);
   });
-  if (ending) body.push(`<ending${attrs({ n: ending.key.replace(/,/g, "-"), label: ending.key.replace(/,/g, ", ") + "." })}>${ending.items.join("")}</ending>`);
+  if (ending)
+    body.push(
+      `<ending${attrs({ n: ending.key.replace(/,/g, "-"), label: ending.key.replace(/,/g, ", ") + "." })}>${ending.items.join("")}</ending>`,
+    );
 
-  const people = [score.composer && `<composer>${escape(score.composer)}</composer>`, score.lyricist && `<lyricist>${escape(score.lyricist)}</lyricist>`, score.arranger && `<arranger>${escape(score.arranger)}</arranger>`];
+  const people = [
+    score.composer && `<composer>${escape(score.composer)}</composer>`,
+    score.lyricist && `<lyricist>${escape(score.lyricist)}</lyricist>`,
+    score.arranger && `<arranger>${escape(score.arranger)}</arranger>`,
+  ];
   return `<?xml version="1.0" encoding="UTF-8"?>
 <mei xmlns="http://www.music-encoding.org/ns/mei" meiversion="5.0">
 <meiHead><fileDesc><titleStmt><title>${escape(score.title)}</title>${people.filter(Boolean).join("")}</titleStmt><pubStmt/></fileDesc></meiHead>

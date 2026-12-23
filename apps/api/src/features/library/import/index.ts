@@ -60,7 +60,11 @@ export async function importBundle(zip: Uint8Array, overrides: ImportOverrides =
     try {
       assets.push(await inspect(performance, ...entry));
     } catch {
-      assets.push({ file: entry[0], status: "mismatch", detail: "Cannot read this file. Check its format or remove it." });
+      assets.push({
+        file: entry[0],
+        status: "mismatch",
+        detail: "Cannot read this file. Check its format or remove it.",
+      });
     }
   }
   return { score, assets, decisions };

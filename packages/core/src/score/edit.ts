@@ -102,7 +102,9 @@ function mapVoice(score: Score, voiceId: string, fn: (voice: Voice, part: Part) 
   return {
     ...score,
     parts: score.parts.map((p) =>
-      p.voices.some((v) => v.id === voiceId) ? { ...p, voices: p.voices.map((v) => (v.id === voiceId ? fn(v, p) : v)) } : p,
+      p.voices.some((v) => v.id === voiceId)
+        ? { ...p, voices: p.voices.map((v) => (v.id === voiceId ? fn(v, p) : v)) }
+        : p,
     ),
   };
 }
@@ -115,7 +117,10 @@ function tidy(score: Score, notes: Note[], starts = writtenStarts(score)) {
   const sorted = notes.slice().sort((a, b) => a.m - b.m || a.offset - b.offset);
   return sorted.map((n, i) => {
     const next = sorted[i + 1];
-    const joins = next && starts[n.m] + n.offset + n.duration === starts[next.m] + next.offset && midiOf(next.pitches[0]) === midiOf(n.pitches[0]);
+    const joins =
+      next &&
+      starts[n.m] + n.offset + n.duration === starts[next.m] + next.offset &&
+      midiOf(next.pitches[0]) === midiOf(n.pitches[0]);
     if (!n.tie || joins) return n;
     const { tie: _, ...rest } = n;
     return rest;
@@ -136,7 +141,7 @@ function indexOf(voice: Voice, noteId: string) {
 function pieces(template: Note, from: number, to: number, starts: number[], id: () => string): Note[] {
   const out: Note[] = [];
   const { lyrics, tie: _, ...rest } = template;
-  for (let t = from; t < to; ) {
+  for (let t = from; t < to;) {
     let m = 0;
     while (starts[m + 1] <= t) m++;
     const stop = Math.min(to, starts[m + 1]);
@@ -217,7 +222,12 @@ export function transpose(score: Score, voiceId: string, noteId: string, semiton
   if (midi < 12 || midi > 119) return score;
   return setPitch(score, voiceId, noteId, spell(midi, activeKeys(score)[n.m]));
 }
-export function patchNote(score: Score, voiceId: string, noteId: string, patch: Partial<Pick<Note, "cents" | "explicit">>): Score {
+export function patchNote(
+  score: Score,
+  voiceId: string,
+  noteId: string,
+  patch: Partial<Pick<Note, "cents" | "explicit">>,
+): Score {
   return setNotes(score, voiceId, (notes) => notes.map((n) => (n.id === noteId ? strip({ ...n, ...patch }) : n)));
 }
 // Drops keys set to undefined, zero cents and false flags.
@@ -241,7 +251,12 @@ export function setDuration(score: Score, voiceId: string, noteId: string, durat
   return setNotes(score, voiceId, (notes, starts) => {
     const [from] = span(notes[i], starts);
     const to = Math.min(from + duration, starts.at(-1)!);
-    const rest = clear(notes.filter((n) => !removed.has(n.id)), from, to, starts);
+    const rest = clear(
+      notes.filter((n) => !removed.has(n.id)),
+      from,
+      to,
+      starts,
+    );
     return [...rest, ...pieces(notes[i], from, to, starts, () => id("n"))];
   });
 }
@@ -267,7 +282,13 @@ export function splitNote(score: Score, voiceId: string, noteId: string): Score 
   const { lyrics: _, tie, ...rest } = n;
   const first: Note = { ...n, duration: half };
   delete first.tie;
-  const second: Note = { ...rest, id: idMaker(score)("n"), offset: n.offset + half, duration: n.duration - half, ...(tie ? { tie } : {}) };
+  const second: Note = {
+    ...rest,
+    id: idMaker(score)("n"),
+    offset: n.offset + half,
+    duration: n.duration - half,
+    ...(tie ? { tie } : {}),
+  };
   return setNotes(score, voiceId, (notes) => notes.flatMap((x) => (x.id === noteId ? [first, second] : [x])));
 }
 // Removes a note and its tied continuation, leaving a rest.
@@ -282,7 +303,8 @@ export function removeNote(score: Score, voiceId: string, noteId: string): Score
 // Verse numbers in use, at least verse 1.
 export function verses(score: Score) {
   const found = new Set([1]);
-  for (const { voice } of allVoices(score)) for (const n of voice.notes) for (const v of Object.keys(n.lyrics ?? {})) found.add(+v);
+  for (const { voice } of allVoices(score))
+    for (const n of voice.notes) for (const v of Object.keys(n.lyrics ?? {})) found.add(+v);
   for (const v of score.verseMap ?? []) found.add(v.verse);
   return [...found].sort((a, b) => a - b);
 }
@@ -293,9 +315,9 @@ export const syllableText = (s?: Syllable) => (s ? s.text + (continues(s) ? "-" 
 
 function parseSyllable(word: string): Syllable | undefined {
   let text = word.trim();
-  const extend = /_$/.test(text);
+  const extend = text.endsWith("_");
   text = text.replace(/_+$/, "");
-  const hyphen = /-$/.test(text);
+  const hyphen = text.endsWith("-");
   text = text.replace(/-+$/, "").trim();
   if (!text) return undefined;
   return { text, syllabic: hyphen ? "begin" : "single", ...(extend ? { extend: true } : {}) };
@@ -322,13 +344,20 @@ function hyphenate(notes: Note[], verse: number) {
   });
 }
 // Rewrites the syllables of one verse on the attacks of a voice.
-function relyric(score: Score, voiceId: string, verse: number, fn: (syllables: (Syllable | undefined)[], attackIds: string[]) => (Syllable | undefined)[]) {
+function relyric(
+  score: Score,
+  voiceId: string,
+  verse: number,
+  fn: (syllables: (Syllable | undefined)[], attackIds: string[]) => (Syllable | undefined)[],
+) {
   return setNotes(score, voiceId, (notes) => {
     const ids = notes.filter((_, i) => isAttack(notes, i)).map((n) => n.id);
     const before = ids.map((id) => notes.find((n) => n.id === id)!.lyrics?.[verse]);
     const after = new Map(fn(before, ids).map((s, i) => [ids[i], s]));
     return hyphenate(
-      notes.map((n) => (after.has(n.id) && after.get(n.id) !== n.lyrics?.[verse] ? withSyllable(n, verse, after.get(n.id)) : n)),
+      notes.map((n) =>
+        after.has(n.id) && after.get(n.id) !== n.lyrics?.[verse] ? withSyllable(n, verse, after.get(n.id)) : n,
+      ),
       verse,
     );
   });
@@ -372,14 +401,17 @@ export function pasteLyrics(score: Score, voiceId: string, noteId: string, verse
   const words = underlay(text);
   const k = attackIndex(score, voiceId, noteId);
   const { voice } = findVoice(score, voiceId);
-  if (k + words.length > attacks(voice).length) throw new EditError("The pasted lyrics run past the end of this voice.");
+  if (k + words.length > attacks(voice).length)
+    throw new EditError("The pasted lyrics run past the end of this voice.");
   return relyric(score, voiceId, verse, (s) => place(s, k, words));
 }
 // Moves the syllables from this attack on one attack earlier (-1) or later (1).
 // Earlier drops this attack's syllable; later drops the last one.
 export function shiftLyrics(score: Score, voiceId: string, noteId: string, verse: number, direction: -1 | 1): Score {
   const k = attackIndex(score, voiceId, noteId);
-  return relyric(score, voiceId, verse, (s) => s.map((x, i) => (i < k ? x : i === k && direction > 0 ? undefined : s[i - direction])));
+  return relyric(score, voiceId, verse, (s) =>
+    s.map((x, i) => (i < k ? x : i === k && direction > 0 ? undefined : s[i - direction])),
+  );
 }
 // Copies syllables of a verse to blank attacks that start together with an
 // attack of the source voice.
@@ -446,14 +478,30 @@ export function setRole(score: Score, partId: string, role: Part["role"]): Score
 // part, with the same rhythm and lyrics.
 export function extractDivisi(score: Score, voiceId: string): { score: Score; id: string } {
   const { part, voice } = findVoice(score, voiceId);
-  if (!voice.notes.some((n) => n.pitches.length > 1)) throw new EditError(voice.name + " has no chord tones to extract.");
+  if (!voice.notes.some((n) => n.pitches.length > 1))
+    throw new EditError(voice.name + " has no chord tones to extract.");
   const make = idMaker(score);
   const id = make(part.id + "V");
   const name = uniqueName(score, voice.name.slice(0, 40) + " div.");
   const starts = writtenStarts(score);
-  const split = voice.notes.flatMap((n) => (n.pitches.length > 1 ? [{ ...n, id: make("n"), pitches: [n.pitches[1]] }] : []));
-  const divisi: Voice = { id, name, notes: tidy(score, split.map((n) => strip({ ...n, explicit: undefined, cents: undefined })), starts) };
-  const main: Voice = { ...voice, notes: voice.notes.map((n) => (n.pitches.length > 1 ? { ...n, pitches: [n.pitches[0], ...n.pitches.slice(2)] } : n)) };
+  const split = voice.notes.flatMap((n) =>
+    n.pitches.length > 1 ? [{ ...n, id: make("n"), pitches: [n.pitches[1]] }] : [],
+  );
+  const divisi: Voice = {
+    id,
+    name,
+    notes: tidy(
+      score,
+      split.map((n) => strip({ ...n, explicit: undefined, cents: undefined })),
+      starts,
+    ),
+  };
+  const main: Voice = {
+    ...voice,
+    notes: voice.notes.map((n) =>
+      n.pitches.length > 1 ? { ...n, pitches: [n.pitches[0], ...n.pitches.slice(2)] } : n,
+    ),
+  };
   return {
     id,
     score: mapPart(score, part.id, (p) => {
@@ -488,21 +536,28 @@ export function setTime(score: Score, m: number, time?: TimeSignature): Score {
   return {
     ...next,
     measures: next.measures.map((x, i) =>
-      x.length === measureTicks(before[i]) && measureTicks(after[i]) !== x.length ? { ...x, length: measureTicks(after[i]) } : x,
+      x.length === measureTicks(before[i]) && measureTicks(after[i]) !== x.length
+        ? { ...x, length: measureTicks(after[i]) }
+        : x,
     ),
   };
 }
 
 // Repeats, endings, jumps and labels. Undefined or false removes a mark.
-export type Marks = Partial<Pick<Measure, "label" | "repeatStart" | "repeatEnd" | "ending" | "segno" | "coda" | "toCoda" | "fine" | "jump">>;
+export type Marks = Partial<
+  Pick<Measure, "label" | "repeatStart" | "repeatEnd" | "ending" | "segno" | "coda" | "toCoda" | "fine" | "jump">
+>;
 export function setMarks(score: Score, m: number, marks: Marks): Score {
-  return mapMeasure(score, m, (x) => strip({ ...x, ...marks, ...(marks.ending?.length === 0 ? { ending: undefined } : {}) }));
+  return mapMeasure(score, m, (x) =>
+    strip({ ...x, ...marks, ...(marks.ending?.length === 0 ? { ending: undefined } : {}) }),
+  );
 }
 
 // Sing `verse` on the `pass`th time measure m is played, or remove the override.
 export function setVerseOverride(score: Score, m: number, pass: number, verse?: number): Score {
   const rest = (score.verseMap ?? []).filter((v) => v.m !== m || v.pass !== pass);
-  const verseMap = verse && verse !== pass ? [...rest, { m, pass, verse }].sort((a, b) => a.m - b.m || a.pass - b.pass) : rest;
+  const verseMap =
+    verse && verse !== pass ? [...rest, { m, pass, verse }].sort((a, b) => a.m - b.m || a.pass - b.pass) : rest;
   const { verseMap: _, ...out } = score;
   return verseMap.length ? { ...out, verseMap } : out;
 }
@@ -522,8 +577,18 @@ export function setMeta(score: Score, meta: Meta): Score {
 }
 
 const voicings = {
-  SATB: [["Soprano", "treble"], ["Alto", "treble"], ["Tenor", "treble8"], ["Bass", "bass"]],
-  TTBB: [["Tenor 1", "treble8"], ["Tenor 2", "treble8"], ["Bass 1", "bass"], ["Bass 2", "bass"]],
+  SATB: [
+    ["Soprano", "treble"],
+    ["Alto", "treble"],
+    ["Tenor", "treble8"],
+    ["Bass", "bass"],
+  ],
+  TTBB: [
+    ["Tenor 1", "treble8"],
+    ["Tenor 2", "treble8"],
+    ["Bass 1", "bass"],
+    ["Bass 2", "bass"],
+  ],
 } as const;
 export function blankScore(measures: number, time: TimeSignature, voicing: "SATB" | "TTBB"): Score {
   const length = measureTicks(time);

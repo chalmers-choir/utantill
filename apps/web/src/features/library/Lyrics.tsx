@@ -79,15 +79,16 @@ export function Lyrics({
             e.preventDefault();
             const next = line[index + (e.shiftKey ? -1 : 1)];
             if (e.key === "-")
-              edit((s) => setLyric(s, voiceId, note.id, verse, syllableText(note.lyrics?.[verse]).replace(/[-_]+$/, "") + "-"), next);
+              edit(
+                (s) =>
+                  setLyric(s, voiceId, note.id, verse, syllableText(note.lyrics?.[verse]).replace(/[-_]+$/, "") + "-"),
+                next,
+              );
             else if (next) go(next);
             requestAnimationFrame(() => lyric.current?.select());
           }}
         />
-        <button
-          disabled={!blank.length}
-          onClick={() => go(blank.find((n) => line.indexOf(n) > index) ?? blank[0])}
-        >
+        <button disabled={!blank.length} onClick={() => go(blank.find((n) => line.indexOf(n) > index) ?? blank[0])}>
           Next blank
         </button>
       </div>

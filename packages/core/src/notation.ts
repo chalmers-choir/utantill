@@ -115,7 +115,10 @@ export function measureTokens(measure: Measure, notes: Note[]): MeasureTokens {
   }
   if (measure.length > cursor) out.push("r/" + formatDuration(measure.length - cursor));
   const verses = [...new Set(notes.flatMap((n) => Object.keys(n.lyrics ?? {})))].sort();
-  return { notes: out, words: Object.fromEntries(verses.map((v) => [v, notes.map((n) => syllableToken(n.lyrics?.[v]))])) };
+  return {
+    notes: out,
+    words: Object.fromEntries(verses.map((v) => [v, notes.map((n) => syllableToken(n.lyrics?.[v]))])),
+  };
 }
 
 export const tokenLines = (t: MeasureTokens) => [
@@ -145,7 +148,10 @@ function measureHeader(score: Score, m: number, time: { beats: number; unit: num
   const x = score.measures[m];
   const tempos = score.tempos
     .filter((t) => t.m === m)
-    .map((t) => `tempo ${t.bpm}${t.offset ? " at " + formatDuration(t.offset) : ""}${t.ramp ? " over " + formatDuration(t.ramp) : ""}`);
+    .map(
+      (t) =>
+        `tempo ${t.bpm}${t.offset ? " at " + formatDuration(t.offset) : ""}${t.ramp ? " over " + formatDuration(t.ramp) : ""}`,
+    );
   const sing = (score.verseMap ?? []).filter((v) => v.m === m).map((v) => `pass ${v.pass} sings v${v.verse}`);
   const ref = measureRef(score, m);
   return [
@@ -179,9 +185,21 @@ export function dumpScore(score: Score, meta: { id: string; revision: number }, 
   const [from, to] = range ?? [0, count - 1];
   const width = Math.max(...lines.map((l) => lineName(l).length), 5) + 2;
   const by = lines.map((l) => notesByMeasure(score, l.voice));
-  const people = [score.composer, score.lyricist && "words " + score.lyricist, score.arranger && "arr. " + score.arranger];
+  const people = [
+    score.composer,
+    score.lyricist && "words " + score.lyricist,
+    score.arranger && "arr. " + score.arranger,
+  ];
   const out = [
-    `# ${score.title}${people.some(Boolean) ? " — " + people.filter(Boolean).join(" / ").replace(/\s*\n\s*/g, " / ") : ""}`,
+    `# ${score.title}${
+      people.some(Boolean)
+        ? " — " +
+          people
+            .filter(Boolean)
+            .join(" / ")
+            .replace(/\s*\n\s*/g, " / ")
+        : ""
+    }`,
     `# song: ${meta.id}  revision: ${meta.revision}  key: ${keyName(activeKeys(score)[0])}  bpm: ${score.bpm}  bars: ${count} written, ${playOrder(score).length} played`,
     `# form: ${formSummary(score)}${score.throughs > 1 ? `  (the whole form ${score.throughs} times)` : ""}`,
     `# voices: ${lines.map(lineName).join(" | ")}`,

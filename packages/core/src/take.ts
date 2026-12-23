@@ -32,22 +32,27 @@ export function matchSplit(note: VoiceNote | undefined, frame: Frame): Frame {
 export function scoringTrack(song: Pick<Performance, "tracks" | "lines" | "boundaries">, part: number) {
   const main = song.tracks[part];
   const line = song.lines?.[part];
-  const splits = !line || line.divisi ? [] :
-    song.lines.flatMap((l, i) => l.divisi && l.part === line.part ? [song.tracks[i]] : []).filter(t => t.length);
+  const splits =
+    !line || line.divisi
+      ? []
+      : song.lines
+          .flatMap((l, i) => (l.divisi && l.part === line.part ? [song.tracks[i]] : []))
+          .filter((t) => t.length);
   if (!splits.length) return main;
   const lines = [main, ...splits];
   const edges = new Set<number>();
-  for (const line of lines) for (const n of line) {
-    edges.add(n.start);
-    edges.add(n.start + n.duration);
-  }
+  for (const line of lines)
+    for (const n of line) {
+      edges.add(n.start);
+      edges.add(n.start + n.duration);
+    }
   const times = [...edges].sort((a, b) => a - b);
   const result: VoiceNote[] = [];
   for (let i = 0; i + 1 < times.length; i++) {
-    const start = times[i], duration = times[i + 1] - start;
+    const start = times[i],
+      duration = times[i + 1] - start;
     if (duration < 0.00001) continue;
-    const active = lines.map(line => line[noteIndex(line, start)])
-      .filter(n => n && n.start <= start + 1e-7);
+    const active = lines.map((line) => line[noteIndex(line, start)]).filter((n) => n && n.start <= start + 1e-7);
     const [first, ...others] = active;
     if (!first) continue;
     const extra = [...(first.extra ?? [])];
@@ -98,16 +103,11 @@ export function tally(t: Tally, cents: number) {
   t.signed += cents;
   t.absolute += Math.abs(cents);
 }
-export const accuracy = (t: Tally) =>
-  t.heard ? Math.round(t.points / t.heard) : null;
-export const bias = (t: Tally) =>
-  t.heard ? Math.round(t.signed / t.heard) : 0;
-export const deviation = (t: Tally) =>
-  t.heard ? Math.round(t.absolute / t.heard) : 0;
-export const signed = (n: number) =>
-  n > 0 ? "+" + n : n < 0 ? "−" + Math.abs(n) : "0";
-export const tuning = (n: number) =>
-  Math.abs(n) <= 15 ? "In tune" : n > 0 ? "Sharp" : "Flat";
+export const accuracy = (t: Tally) => (t.heard ? Math.round(t.points / t.heard) : null);
+export const bias = (t: Tally) => (t.heard ? Math.round(t.signed / t.heard) : 0);
+export const deviation = (t: Tally) => (t.heard ? Math.round(t.absolute / t.heard) : 0);
+export const signed = (n: number) => (n > 0 ? "+" + n : n < 0 ? "−" + Math.abs(n) : "0");
+export const tuning = (n: number) => (Math.abs(n) <= 15 ? "In tune" : n > 0 ? "Sharp" : "Flat");
 export function passages(take: Take) {
   const track = take.score?.track ?? notes;
   const result: {
@@ -150,11 +150,7 @@ export function passages(take: Take) {
 
 // Recover continuous pitch from the target that was sounding at each timestamp.
 // A semitone is one MIDI step. Keep the fractional step for vibrato and slides.
-export function pitchRoll(
-  sequence: ReturnType<typeof passages>,
-  frames: Frame[],
-  part: number,
-) {
+export function pitchRoll(sequence: ReturnType<typeof passages>, frames: Frame[], part: number) {
   const targets = sequence.map((p) => ({
     ...p,
     midi: p.voice ? tuned(p.voice) : notes[p.index].voices[part].midi,
@@ -182,7 +178,8 @@ export function pitchRoll(
     const smooth =
       prev &&
       next &&
-      prev[2] === offset && next[2] === offset &&
+      prev[2] === offset &&
+      next[2] === offset &&
       prev[0] >= target.at &&
       next[0] < target.end &&
       time - prev[0] < 0.065 &&

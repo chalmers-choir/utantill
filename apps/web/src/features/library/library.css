@@ -297,7 +297,7 @@
   .metaFields {
     grid-template-columns: 1fr 112px;
   }
-  .metaFields label:nth-child(-n+2) {
+  .metaFields label:nth-child(-n + 2) {
     grid-column: 1/-1;
   }
   .catalog .heading h1 {
@@ -380,14 +380,41 @@
   }
 }
 
-.book svg {width:17px}
-.catalogRow .songInfo {min-width:0}
-.catalogRow .songInfo p {font-size:12px;margin-top:1px}
-@media(max-width:600px){.catalogRow .songInfo p {display:none}}
-.blankScore { display:flex; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:12px }
-.blankScore h2 {margin-right:auto;font:600 18px var(--font-serif)}
-.blankScore label {display:flex; align-items:center; gap:6px; font-size:13px}
-.blankScore input {width:80px}
+.book svg {
+  width: 17px;
+}
+.catalogRow .songInfo {
+  min-width: 0;
+}
+.catalogRow .songInfo p {
+  font-size: 12px;
+  margin-top: 1px;
+}
+@media (max-width: 600px) {
+  .catalogRow .songInfo p {
+    display: none;
+  }
+}
+.blankScore {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.blankScore h2 {
+  margin-right: auto;
+  font: 600 18px var(--font-serif);
+}
+.blankScore label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+.blankScore input {
+  width: 80px;
+}
 
 .catalog .draftList {
   margin-bottom: 18px;

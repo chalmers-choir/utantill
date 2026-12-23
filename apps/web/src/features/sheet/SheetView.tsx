@@ -75,13 +75,25 @@ export function SheetView({ score, voice }: { score: Score; voice?: string }) {
           <div className="sheetPage" dangerouslySetInnerHTML={{ __html: pages[page] ?? "" }} />
           {count > 1 && (
             <nav className="sheetPager" aria-label="Pages">
-              <Button variant="outline" size="icon" aria-label="Previous page" disabled={page === 0} onClick={() => setPage(page - 1)}>
+              <Button
+                variant="outline"
+                size="icon"
+                aria-label="Previous page"
+                disabled={page === 0}
+                onClick={() => setPage(page - 1)}
+              >
                 <ChevronLeft size={18} />
               </Button>
               <span>
                 Page {page + 1} of {count}
               </span>
-              <Button variant="outline" size="icon" aria-label="Next page" disabled={page === count - 1} onClick={() => setPage(page + 1)}>
+              <Button
+                variant="outline"
+                size="icon"
+                aria-label="Next page"
+                disabled={page === count - 1}
+                onClick={() => setPage(page + 1)}
+              >
                 <ChevronRight size={18} />
               </Button>
             </nav>

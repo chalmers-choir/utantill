@@ -33,7 +33,10 @@ export function createAuthenticatedApp(hub?: SignIn) {
     c.header("X-Content-Type-Options", "nosniff");
     c.header("Referrer-Policy", "same-origin");
     c.header("Permissions-Policy", "microphone=(self), camera=(), geolocation=()");
-    c.header("Content-Security-Policy", "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'");
+    c.header(
+      "Content-Security-Policy",
+      "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'",
+    );
     await next();
   });
   const local = !!hub && "local" in hub;
@@ -62,15 +65,12 @@ export function createAuthenticatedApp(hub?: SignIn) {
     // Public reads filter by visibility themselves.
     if (
       method === "GET" &&
-      (/^\/api\/songs(?:\/[^/]+)?$/.test(path) ||
-        path === "/api/health" ||
-        path === "/api/openapi.json")
+      (/^\/api\/songs(?:\/[^/]+)?$/.test(path) || path === "/api/health" || path === "/api/openapi.json")
     )
       return next();
 
     const origin = c.req.header("Origin");
-    const vite =
-      local && (origin === "http://127.0.0.1:5173" || origin === "http://localhost:5173");
+    const vite = local && (origin === "http://127.0.0.1:5173" || origin === "http://localhost:5173");
     if (method !== "GET" && hub && origin !== hub.origin && !vite)
       return c.json({ message: "Invalid request origin." }, 403);
     if (path.startsWith("/api/auth/")) return next();

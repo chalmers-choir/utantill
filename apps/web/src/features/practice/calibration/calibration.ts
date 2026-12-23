@@ -4,11 +4,7 @@ export function chirp(rate: number) {
   const len = Math.round(0.045 * rate);
   return Float32Array.from({ length: len }, (_, i) => {
     const t = i / rate;
-    return (
-      0.13 *
-      Math.sin((Math.PI * i) / len) ** 2 *
-      Math.sin(2 * Math.PI * t * (700 + 14500 * t))
-    );
+    return 0.13 * Math.sin((Math.PI * i) / len) ** 2 * Math.sin(2 * Math.PI * t * (700 + 14500 * t));
   });
 }
 
@@ -38,22 +34,14 @@ export function estimate(input: Float32Array, rate: number, starts: number[]) {
           quality = peak / Math.sqrt(energy * power);
         }
       }
-      return quality > 0.36 && peak > power * 0.0005
-        ? Math.round((lag * 1000) / rate)
-        : NaN;
+      return quality > 0.36 && peak > power * 0.0005 ? Math.round((lag * 1000) / rate) : NaN;
     })
     .sort((a, b) => a - b);
   if (!delays.every(Number.isFinite) || delays[2] - delays[0] > 15)
-    throw Error(
-      "No consistent echo. Hold the earpiece closer to the active microphone and retry in a quiet room.",
-    );
+    throw Error("No consistent echo. Hold the earpiece closer to the active microphone and retry in a quiet room.");
   return delays[1];
 }
-export async function calibrate(
-  ctx: AudioContext,
-  input: AudioNode,
-  signal: AbortSignal,
-) {
+export async function calibrate(ctx: AudioContext, input: AudioNode, signal: AbortSignal) {
   await prepare(ctx);
   signal.throwIfAborted();
   const rate = ctx.sampleRate;

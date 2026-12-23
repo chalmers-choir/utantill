@@ -15,10 +15,13 @@ const option = args.find((a) => a.startsWith("--visibility="));
 const visibility = z.enum(["public", "members", "editors"]).parse(option?.split("=")[1] ?? "members");
 const [folder, manifest, flag, ...extra] = args.filter((a) => a !== option);
 if (!folder || !manifest || (flag !== undefined && flag !== "--apply") || extra.length) {
-  throw new Error("Usage: bun apps/api/src/db/import-musicxml.ts FOLDER MANIFEST.json [--apply] [--visibility=public|members|editors]");
+  throw new Error(
+    "Usage: bun apps/api/src/db/import-musicxml.ts FOLDER MANIFEST.json [--apply] [--visibility=public|members|editors]",
+  );
 }
 
-const files = z.record(z.string(), z.string().regex(/^[a-f0-9]{64}$/))
+const files = z
+  .record(z.string(), z.string().regex(/^[a-f0-9]{64}$/))
   .parse(JSON.parse(await readFile(manifest, "utf8")));
 const hashes = Object.values(files);
 if (!hashes.length || new Set(hashes).size !== hashes.length) {
@@ -70,9 +73,15 @@ try {
       let count = 0;
       for (let i = 0; i < pending.length; i += 10) {
         const batch = pending.slice(i, i + 10);
-        await tx.insert(sources).values(batch.map((row) => row.source)).onConflictDoNothing();
-        const added = await tx.insert(songs).values(batch.map((row) => row.song))
-          .onConflictDoNothing({ target: songs.id }).returning({ id: songs.id });
+        await tx
+          .insert(sources)
+          .values(batch.map((row) => row.source))
+          .onConflictDoNothing();
+        const added = await tx
+          .insert(songs)
+          .values(batch.map((row) => row.song))
+          .onConflictDoNothing({ target: songs.id })
+          .returning({ id: songs.id });
         count += added.length;
       }
       const saved = await tx.select({ id: songs.id }).from(songs).where(inArray(songs.id, ids));

@@ -125,7 +125,13 @@ export const scoreSchema = z.object({
   throughs: z.number().int().min(1).max(8).default(1),
   // Sing `verse` on the `pass`th time `m` is played, instead of verse = pass.
   verseMap: z
-    .array(z.object({ m: z.number().int().nonnegative(), pass: z.number().int().min(1), verse: z.number().int().min(1).max(9) }))
+    .array(
+      z.object({
+        m: z.number().int().nonnegative(),
+        pass: z.number().int().min(1),
+        verse: z.number().int().min(1).max(9),
+      }),
+    )
     .max(4000)
     .optional(),
 });

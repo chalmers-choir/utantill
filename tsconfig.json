@@ -1,12 +1,7 @@
 {
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
-    "types": [
-      "node", "bun"
-    ]
+    "types": ["node", "bun"]
   },
-  "include": [
-    "cli.ts",
-    "tests"
-  ]
+  "include": ["cli.ts", "tests"]
 }
