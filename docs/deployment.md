@@ -4,7 +4,7 @@ CSK runs Utantill from [csk-infra](https://github.com/chalmers-choir/csk-infra/t
 
 ## The image
 
-`deploy/Dockerfile` builds one image with two commands:
+`deploy/Dockerfile` builds one image with these commands:
 
 - `bun run db:migrate` applies migrations, adds an example song to an empty library and exits. It needs a role that can change the schema.
 - `bun run db:seed:demo` does the same. Shared dev uses that name for every app's demo data.
