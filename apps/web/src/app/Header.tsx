@@ -41,10 +41,10 @@ export function Header() {
             </summary>
             <form action="/api/auth/dev/sign-in" method="post">
               <button name="singer" value="alice">
-                Local Alice
+                Local Alice (editor)
               </button>
               <button name="singer" value="bob">
-                Local Bob
+                Local Bob (singer)
               </button>
             </form>
           </details>
