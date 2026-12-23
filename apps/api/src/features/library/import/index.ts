@@ -1,6 +1,7 @@
 import type { Decision, ImportOverrides, ImportResult } from "@utantill/core/api";
 import type { AssetCheck } from "@utantill/core/music";
 import { scoreProblem, unroll, type Performance, type Score } from "@utantill/core/score";
+import { log } from "../../../log";
 import { inspect } from "./checks";
 import { interpret } from "./interpret";
 import { check, parse, unpack } from "./parse";
@@ -59,7 +60,8 @@ export async function importBundle(zip: Uint8Array, overrides: ImportOverrides =
     if (entry === source) continue;
     try {
       assets.push(await inspect(performance, ...entry));
-    } catch {
+    } catch (error) {
+      log.warn("song.import_file_unreadable", { err: error });
       assets.push({
         file: entry[0],
         status: "mismatch",

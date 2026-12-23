@@ -2,7 +2,6 @@ import { fileURLToPath } from "node:url";
 import { localUrl, localStorageSettings } from "./db/local";
 import { connect } from "./db/connection";
 import { setUp } from "./db/setup";
-import { readEnv } from "./env";
 import { start } from "./serve";
 
 // Keep local imports away from deployment buckets, even with a deployment .env.
@@ -16,6 +15,6 @@ await setUp(db, fileURLToPath(new URL("../drizzle", import.meta.url)));
 start(db, "127.0.0.1", web, {
   local: true,
   issuer: "local",
-  origin: "http://127.0.0.1:" + (readEnv().PORT || 4174),
+  origin: "http://127.0.0.1:" + (process.env.PORT || 4174),
   cookieSecret: crypto.randomUUID(),
 });

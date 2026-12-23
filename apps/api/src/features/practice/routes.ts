@@ -10,6 +10,7 @@ import { bodyLimit } from "hono/body-limit";
 import { tempoList, voiceList, voiceSchema, reportSchema } from "@utantill/core/report";
 import { recordingProblem } from "./validation";
 import type { Database } from "../../db/connection";
+import { log } from "../../log";
 
 // Rows in the shape of the practice API. A take keeps the score it was sung
 // against; takes of songs the singer can no longer see are hidden.
@@ -197,7 +198,10 @@ export function registerPractice(api: Api, db: Database) {
         })
         .onConflictDoNothing()
         .returning({ id: takes.id });
-      if (saved) return c.json(saved, 201);
+      if (saved) {
+        log.info("recording.saved", { recordingId: saved.id, actorId: singer, seconds: entry.seconds });
+        return c.json(saved, 201);
+      }
       // The first response may have been lost after the insert committed.
       const [prior] = await db
         .select({ id: takes.id })
