@@ -1,0 +1,79 @@
+# Deployment
+
+CSK runs Utantill from [csk-infra](https://github.com/chalmers-choir/csk-infra/tree/main/base/utantill). Read its [deployment policy](https://github.com/chalmers-choir/csk-infra/blob/main/docs/deployment-policy.md) for rollouts and its [shared dev guide](https://github.com/chalmers-choir/csk-infra/blob/main/docs/dev.md) for trying a pull request with `/deploy`. This page covers what is specific to Utantill.
+
+## The image
+
+`deploy/Dockerfile` builds one image with two commands:
+
+- `bun run db:migrate` applies migrations, adds an example song to an empty library and exits. It needs a role that can change the schema.
+- `bun server.mjs` (the default) serves the web app and API on port 4174. Its role only needs to read and write rows. Start it after the migration succeeds.
+
+`GET /api/health` returns the version, and 503 when the database doesn't answer. The startup log lists which features are configured.
+
+## Configuration
+
+| Variable | Value |
+| --- | --- |
+| `DATABASE_URL` | PostgreSQL 17 |
+| `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | A private bucket for source archives. Required. |
+| `S3_REGION` | Defaults to `garage` |
+| `UTANTILL_ORIGIN` | Public origin, for example `https://utantill.chalmerssangkor.se` |
+| `UTANTILL_HUB_ISSUER` | `https://portal.chalmerssangkor.se/api/auth` |
+| `UTANTILL_HUB_CLIENT_ID`, `UTANTILL_HUB_CLIENT_SECRET` | From the Hub client |
+
+If `UTANTILL_ORIGIN` or a Hub setting is missing, the app runs with guest playback only.
+
+## Sign-in and permissions
+
+Register a Hub Login Client with the scopes `openid` and `profile`, client secret basic authentication, and the callback `<UTANTILL_ORIGIN>/api/auth/callback`.
+
+| Who | Can |
+| --- | --- |
+| Guest | Play public songs |
+| Singer (any Hub user) | Also open members' songs, download source archives, comment, record, and see their own takes |
+| Editor | Also import, edit and delete songs, change visibility and arrange setlists |
+
+Editors have the exact role `utantill-admin` in the UserInfo claim `https://chalmerssangkor.se/claims/utantill-roles`. Roles are read at sign-in, so sign out and in again after a change. Sessions last 12 hours. Changing the client secret signs everyone out.
+
+New songs are visible to members until an editor chooses otherwise. Check that the choir may share a work before making it public.
+
+## Stored data
+
+| Data | Where | Who can read it | Removed when |
+| --- | --- | --- | --- |
+| Voice audio | The singer's browser | The singer, in that browser | They remove it or clear browser data |
+| Takes: pitch trace, timing and sung line | PostgreSQL | The singer | Never |
+| Songs, comments and setlists | PostgreSQL | By song visibility. Setlists and comments need sign-in. | An editor deletes the song or setlist. Authors and editors can delete comments. |
+| Source archives | S3, `sources/<sha256>.zip` | Signed-in users who can see the song | Never |
+
+- Takes belong to a hash of the singer's Hub identity. The API refuses requests for anyone else's, editors included. Takes of a song the singer can no longer see are hidden, and takes of a deleted song remain.
+- A take waits in the browser until the server confirms it. Resending one never creates a duplicate.
+- Identical uploads share one archive, so deleting a song keeps its archive. An import writes the archive before its database rows. If it fails in between, a harmless unlisted object remains, and importing the file again adopts it.
+
+Retention periods, account deletion and deleting takes on the server are undecided ([#42](https://github.com/chalmers-choir/utantill/issues/42)). Don't delete rows or objects by hand until they are.
+
+Back up PostgreSQL and the bucket. csk-infra owns [database](https://github.com/chalmers-choir/csk-infra/blob/main/docs/postgres.md) and [storage](https://github.com/chalmers-choir/csk-infra/blob/main/docs/storage.md) backups.
+
+## Maintenance
+
+In Portainer, open a console in `app` and run `bun cli.ts` for a read-only menu, or `bun cli.ts --simple` if it redraws badly. Check the target in the banner first.
+
+| Command | Reports |
+| --- | --- |
+| `bun cli.ts health` | Whether the API answers |
+| `bun cli.ts db check` | Whether tables are readable. It doesn't prove every migration ran. |
+| `bun cli.ts db migration-help` | How to run migrations |
+| `bun cli.ts storage check` | Space used by archives and takes, and archives missing from the bucket or the database |
+
+Checks exit with 1 on failure. `storage check` fails only if an archive listed in the database is missing from the bucket. Restore that object from a backup.
+
+## Running it yourself
+
+`compose.yaml` runs Utantill with its own PostgreSQL. Copy `.env.example` to `.env`, set `POSTGRES_PASSWORD` with `openssl rand -hex 32` (hex keeps the connection URL valid) and fill in the S3 bucket. Then run
+
+```sh
+docker compose up --build -d --wait
+```
+
+The app listens on 127.0.0.1:4174, or `APP_PORT`. Browsers allow microphones only over HTTPS or on localhost, so put an HTTPS proxy in front. `docker compose down -v` deletes the database.
