@@ -1,4 +1,4 @@
-import { maintenance, targetLabel } from "@chalmers-choir/maintenance";
+import { type Command, maintenance, targetLabel } from "@chalmers-choir/maintenance";
 import { SQL } from "bun";
 import { readS3Settings } from "./apps/api/src/blob";
 import { listKeys, storageUsage } from "./apps/api/src/blob/usage";
@@ -59,29 +59,33 @@ function migrations() {
   );
 }
 
-const commands = [
+const commands: Command[] = [
   {
     group: "Diagnostics",
     id: "health",
     label: "Check API health",
+    effect: "read",
     run: health,
   },
   {
     group: "Database",
     id: "db check",
     label: "Check table access",
+    effect: "read",
     run: database,
   },
   {
     group: "Database",
     id: "db migration-help",
     label: "Show migration instructions",
+    effect: "read",
     run: migrations,
   },
   {
     group: "Storage",
     id: "storage check",
     label: "Report storage use and lost archives",
+    effect: "read",
     run: storage,
   },
 ];
