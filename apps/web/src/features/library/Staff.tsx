@@ -155,7 +155,7 @@ export function Staff({
     const y = center(activeRow);
     if (y - 50 < el.scrollTop || y + 77 > el.scrollTop + el.clientHeight)
       el.scrollTop = Math.max(0, y - el.clientHeight / 2);
-  // oxlint-disable-next-line react-hooks/exhaustive-deps -- predates the linter
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- predates the linter
   }, [cursor, activeRow, editing, row]);
   useLayoutEffect(() => {
     if (editing) {

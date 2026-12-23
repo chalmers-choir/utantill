@@ -72,7 +72,7 @@ export function Score({
   useEffect(() => {
     const node = ref.current!;
     node.scrollTop = Math.max(0, center(e.part) * scale - h / 2);
-  // oxlint-disable-next-line react-hooks/exhaustive-deps -- predates the linter
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- predates the linter
   }, [e.part, h, scale, count]);
   const seek = (beat: number) => {
     if (!locked) e.seek(beat);
