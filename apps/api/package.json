@@ -8,6 +8,7 @@
     "dev": "bun --watch src/local.ts"
   },
   "dependencies": {
+    "@chalmers-choir/logging": "0.1.0",
     "@hono/node-server": "^2.1.11",
     "@hono/zod-openapi": "^1.6.4",
     "@utantill/core": "workspace:*",
