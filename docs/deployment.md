@@ -7,6 +7,7 @@ CSK runs Utantill from [csk-infra](https://github.com/chalmers-choir/csk-infra/t
 `deploy/Dockerfile` builds one image with two commands:
 
 - `bun run db:migrate` applies migrations, adds an example song to an empty library and exits. It needs a role that can change the schema.
+- `bun run db:seed:demo` does the same. Shared dev uses that name for every app's demo data.
 - `bun server.mjs` (the default) serves the web app and API on port 4174. Its role only needs to read and write rows. Start it after the migration succeeds.
 
 `GET /api/health` returns the version and environment, and 503 when the database doesn't answer. The `api.started` log entry lists which features are configured.
