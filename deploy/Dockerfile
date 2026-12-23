@@ -29,7 +29,6 @@ JSON
 COPY --from=build /app/apps/api/dist/server.mjs /app/apps/api/dist/migrate.mjs ./
 COPY --from=build /app/apps/web/dist ./apps/web/dist
 COPY --from=build /app/apps/api/drizzle ./drizzle
-RUN mkdir -p /app/.data/blobs && chown -R bun /app/.data
 COPY --from=build /app/cli.mjs ./cli.ts
 # Bind runtime reporting to this image even if Compose overrides APP_VERSION.
 RUN printf '%s\n' "$APP_VERSION" > /app/build-version.txt

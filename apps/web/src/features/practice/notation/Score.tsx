@@ -1,0 +1,301 @@
+import { barAt } from "@utantill/core/music";
+import { keyAt, writtenStaff, signatureSteps } from "@utantill/core/keySignature";
+import { layoutScore, visible } from "./engraving";
+import { useMemo, useEffect, useRef, useState } from "react";
+import { useTransportScroll } from "../../../shared/ui/useTransportScroll";
+
+import type { Practice } from "../audio/engine";
+import { accuracy, bias } from "@utantill/core/take";
+
+import { bottom, clefs, lineY, glyphs, Signature, Note, Rest, TimeSignature } from "./Symbols";
+import type { PlayedNote } from "@utantill/core/score";
+import { tempoLabel } from "@utantill/core/tempo";
+
+// Comment markers: played bars, and notes as "voice:note" written ids.
+export type Marks = { bars: Set<number>; notes: Set<string> };
+export const noteKey = (n: PlayedNote) => n.ref.voice + ":" + n.ref.note;
+
+export function Score({
+  engine: e,
+  selectPart,
+  hidden,
+  locked,
+  marks,
+  picked,
+  onPick,
+}: {
+  engine: Practice;
+  hidden?: number;
+  locked?: boolean;
+  selectPart: (index: number) => void;
+  marks?: Marks;
+  // The selected note, as "voice:note" and played start.
+  picked?: { key: string; start: number };
+  onPick?: (part: number, note: PlayedNote) => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState([1100, 480]);
+  useEffect(() => {
+    const observer = new ResizeObserver(([r]) => setSize([r.contentRect.width, r.contentRect.height]));
+    observer.observe(ref.current!);
+    return () => observer.disconnect();
+  }, []);
+  const [w, h] = size;
+  const count = e.parts.length;
+  const scale = Math.min(Math.max(0.72, h / (count * 118 + 32)), w < 600 ? 0.88 : 1.15);
+  const width = w / scale,
+    height = Math.max(h / scale, count * 118 + 32);
+  const compact = w < 720;
+  const label = compact ? 43 : 106;
+  const key = keyAt(e.song, e.measure);
+  const written = useMemo(() => e.song.tracks.map(track => writtenStaff(e.song, track)), [e.song]);
+  const keyWidth = Math.abs(key.fifths) * 10 + (key.fifths ? 4 : 0);
+  const baseWidth = label + keyWidth + (compact ? 96 : 116);
+  const spacing = compact ? 76 : Math.max(75, Math.min(100, (width - baseWidth) / 12));
+  const pos = e.position;
+  const { at, rests, signatures, meterChanges, notes, inset } = useMemo(
+    () => layoutScore(e.song, spacing),
+    [e.song, spacing],
+  );
+  // On portrait phones, start scrolling just past the fixed staff markings.
+  const portrait = window.matchMedia("(max-width: 720px) and (orientation: portrait)").matches;
+  const initial = baseWidth + (inset.get(0) ?? 0);
+  const cursor =
+    initial +
+    Math.min(at(pos), spacing * (portrait ? 0.25 : 1.95), Math.max(0, width - initial - 1.65 * spacing));
+  const origin = cursor - at(pos);
+  const x = (beat: number) => origin + at(beat);
+  const row = Math.min(155, (height - 32) / count);
+  const center = (i: number) => (height - row * count) / 2 + row * (i + 0.5);
+  const left = label + keyWidth + 62;
+  const { beats, bars, parts } = e;
+  const staff = (i: number) => e.song.clefs?.[i] ?? 0;
+  useEffect(() => {
+    const node = ref.current!;
+    node.scrollTop = Math.max(0, center(e.part) * scale - h / 2);
+  }, [e.part, h, scale, count]);
+  const seek = (beat: number) => { if (!locked) e.seek(beat); };
+  const scroll = useTransportScroll(ref, pos, locked ? 0 : spacing * scale, beats, seek);
+  const masked = (start: number) => hidden !== undefined && barAt(e.song, start) % 2 === hidden;
+  const end = Math.min(width, x(beats));
+  return (
+    <div ref={ref} className="score">
+      <svg
+        {...scroll}
+        style={{ height: height * scale }}
+        viewBox={`0 0 ${width} ${height}`}
+        role="img"
+        aria-label={`Rolling score. ${parts[e.part]}, measure ${e.measure + 1}`}
+      >
+        <defs>
+          <clipPath id="rolling">
+            <rect x={left} width={width - left} height={height} />
+          </clipPath>
+          <linearGradient id="fade">
+            <stop stopColor="white" stopOpacity="0" />
+            <stop offset="1" stopColor="white" />
+          </linearGradient>
+        </defs>
+        <rect
+          x={compact ? 4 : 12}
+          y={center(e.part) - row / 2 + 10}
+          rx="9"
+          width={width - 6}
+          height={row - 2}
+          fill="#fff2e7"
+        />
+        {parts.map((p, i) => {
+          const active = e.part === i;
+          const ink = active ? "#cc4b1c" : "#292825";
+          return (
+            <g key={p} transform={`translate(0 ${center(i)})`} fill={ink}>
+              <text
+                x={compact ? 16 : 29}
+                y="5"
+                fontSize={compact ? 16 : 14}
+                fontWeight={active ? 700 : 550}
+                onClick={() => selectPart(i)}
+                style={{ cursor: "pointer" }}
+              >
+                {compact ? p[0] + (p.match(/\d+$/)?.[0] ?? "") : p.slice(0, 10)}
+              </text>
+              {[0, 1, 2, 3, 4].map((j) => (
+                <line
+                  key={j}
+                  x1={label}
+                  x2={end}
+                  y1={lineY(2 * j)}
+                  y2={lineY(2 * j)}
+                  stroke={active ? "#cb9174" : "#98958f"}
+                  strokeWidth=".85"
+                />
+              ))}
+              <g fontFamily="Bravura" fontSize="36">
+                <text x={label + 6} y={staff(i) === 3 ? -9 : 9}>
+                  {clefs[staff(i)]}
+                </text>
+                {signatureSteps(key.fifths, staff(i) === 3).map((step, j) => (
+                  <text key={j} x={label + 37 + j * 10} y={lineY(step)}>
+                    {glyphs[key.fifths < 0 ? "♭" : "♯"]}
+                  </text>
+                ))}
+                <TimeSignature meter={e.song.meters?.[e.measure] ?? e.song.meter} x={label + keyWidth + 45} />
+              </g>
+            </g>
+          );
+        })}
+        <path d={`M${label} ${center(0) - 18}V${center(count - 1) + 18}`} stroke="#58544d" />
+        <g clipPath="url(#rolling)">
+          {e.song.tempos?.map(
+            (m, i) =>
+              x(m.end) >= left &&
+              x(m.start) <= width && (
+                <g key={m.start} transform={`translate(${Math.max(left, x(m.start))} 13)`} fill="#943a19">
+                  <text fontSize="12" fontStyle="italic">
+                    {tempoLabel(e.song, i)}
+                  </text>
+                  {m.end > m.start && (
+                    <path
+                      d={`M0 5H${x(m.end) - Math.max(left, x(m.start))}`}
+                      stroke="currentColor"
+                      strokeDasharray="3 3"
+                    />
+                  )}
+                </g>
+              ),
+          )}
+          {Array.from({ length: bars + 1 }, (_, i) => {
+            const signature = signatures.get(e.song.boundaries[i]);
+            const change = meterChanges.has(e.song.boundaries[i]) && e.song.meters?.[i];
+            const dx =
+              x(e.song.boundaries[i]) -
+              (signature?.width ?? 0) -
+              (change ? 34 : 0) -
+              (inset.get(e.song.boundaries[i]) ?? 0) -
+              (i === bars ? 0 : Math.min(24, spacing * 0.32));
+            if (dx < left - 140 || dx > width + 40) return null;
+            return (
+              <g key={i} transform={`translate(${dx} 0)`}>
+                {(change || signature) &&
+                  parts.map((part, row) => (
+                    <g key={part} transform={`translate(0 ${center(row)})`} fill="#292825">
+                      {signature && <Signature {...signature} bass={staff(row) === 3} x={7} />}
+                      {change && <TimeSignature meter={change} x={17 + (signature?.width ?? 0)} />}
+                    </g>
+                  ))}
+                {i < bars && hidden === i % 2 && (
+                  <g fill="#456f68" pointerEvents="none">
+                    <rect x={dx} y="35" height={height - 40}
+                      width={Math.max(0, x(e.song.boundaries[i+1]) - dx - 22)} opacity=".1" />
+                    {parts.map((part,j) => <text key={part} x={dx+18} y={center(j)+5} fontSize="22">?</text>)}
+                  </g>
+                )}
+                {i < bars && (
+                  <text y="33" x="1" textAnchor="middle" fontSize="12" fill="#847f78">
+                    {i + 1}
+                  </text>
+                )}
+                {i < bars && marks?.bars.has(i) && (
+                  <circle cx="12" cy="29" r="3.5" fill="#2f6fb0" pointerEvents="none">
+                    <title>Bar has comments</title>
+                  </circle>
+                )}
+                {i > 0 && (
+                  <path
+                    d={`M0 ${center(0) - 18}V${center(count - 1) + 18}`}
+                    stroke="#696761"
+                    strokeWidth={i === bars ? 4 : 1}
+                  />
+                )}
+                {i === bars && (
+                  <path d={`M-6 ${center(0) - 18}V${center(count - 1) + 18}`} stroke="#292825" />
+                )}
+              </g>
+            );
+          })}
+          {parts.map((p, i) => (
+            <g key={p} transform={`translate(0 ${center(i)})`}>
+              {visible(rests[i], x, left, width).map(({ start, duration, whole }) => {
+                if (masked(start)) return null;
+                const dx = x(whole ? start + duration / 2 : start);
+                if (dx < left - 30 || dx > width + 30) return null;
+                return (
+                  <g
+                    key={"rest" + start}
+                    transform={`translate(${dx} 0)`}
+                    fill={i === e.part ? "#c84a19" : "#252421"}
+                    onClick={() => seek(start)}
+                  >
+                    <Rest whole={whole} duration={duration} />
+                  </g>
+                );
+              })}
+              {visible(notes[i], x, left, width).map((n) => {
+                if (hidden === n.bar % 2) return null;
+                const index = n.index;
+                const symbol = written[i][index];
+                const active = e.part === i;
+                const scored = active && e.scores[index] ? accuracy(e.scores[index]) : null;
+                const hit = scored === null ? undefined : scored >= 85;
+                const cents = scored === null ? undefined : bias(e.scores[index]);
+                const played = e.song.tracks[i][index];
+                const id = played?.ref && noteKey(played);
+                const step = symbol.line - bottom[staff(i)];
+                return (
+                  <g key={n.start}>
+                  {id && marks?.notes.has(id) && !n.continuation && (
+                    <circle cx={x(n.start) + 4} cy={-34} r="3.5" fill="#2f6fb0" pointerEvents="none" />
+                  )}
+                  {id && picked?.key === id && picked.start === played.start && !n.continuation && (
+                    <rect x={x(n.start) - 6} y={lineY(step) - 9} width="20" height="18" rx="5"
+                      fill="none" stroke="#2f6fb0" strokeWidth="1.6" pointerEvents="none" />
+                  )}
+                  <Note
+                    tie={n.tie}
+                    continuation={n.continuation}
+                    extra={symbol.extra.map((v) => ({
+                      step: v.line - bottom[staff(i)],
+                      accidental: v.accidental,
+                    }))}
+                    accidental={symbol.accidental}
+                    step={step}
+                    duration={n.duration}
+                    word={n.word}
+                    x={x(n.start)}
+                    spacing={(at(n.start + n.duration) - at(n.start)) / n.duration}
+                    selected={active}
+                    hit={hit}
+                    cents={cents}
+                    ink={
+                      hit === undefined
+                        ? active
+                          ? "#c84a19"
+                          : "#252421"
+                        : hit
+                          ? "#158264"
+                          : (cents ?? 0) < 0
+                            ? "#365eb1"
+                            : "#b82c3d"
+                    }
+                    onSeek={() => {
+                      seek(n.start);
+                      if (played?.ref) onPick?.(i, played);
+                    }}
+                  />
+                  </g>
+                );
+              })}
+            </g>
+          ))}
+        </g>
+        <rect x={width - 40} width="40" height={height} fill="url(#fade)" pointerEvents="none" />
+        <g transform={`translate(${cursor} 0)`} pointerEvents="none" fill="#ec602b">
+          <rect width="12" x="-6" y="32" height={height - 38} opacity=".09" />
+          <path d={`M0 32V${height - 6}`} stroke="#ed602a" strokeWidth="2" />
+          <path d="M-7 25Q-8 25 -7 27L0 36L7 27Q8 25 7 25Z" />
+          <circle cy={height - 6} r="3" />
+        </g>
+      </svg>
+    </div>
+  );
+}

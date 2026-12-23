@@ -7,7 +7,7 @@ import { Voices } from "./Voices";
 import { Measures } from "./Measures";
 import { rowsOf, Staff } from "./Staff";
 import { TempoEditor } from "./TempoEditor";
-import { Practice } from "../practice/engine";
+import { Practice } from "../practice/audio/engine";
 import "./editor.css";
 
 import { Checks, Decisions } from "./Checks";

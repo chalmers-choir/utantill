@@ -20,7 +20,7 @@ import { Loading } from "./shared/ui/Loading";
 import { reportQuery } from "./features/scoring/reportQuery";
 import { Layout } from "./app/Layout";
 import { PracticePage } from "./features/practice/PracticePage";
-import { practice, resumeUploads } from "./features/practice/session";
+import { practice, resumeUploads } from "./features/practice/session/session";
 import { canEdit, initializeAuth, preference, singer } from "./app/auth";
 
 function requireEditor() {
@@ -94,7 +94,7 @@ const router = createRouter({
       getParentRoute: () => root,
       path: "/rehearse/$id",
       validateSearch: (params) => ({ part: typeof params.part === "string" ? params.part : undefined }),
-      component: lazyRouteComponent(() => import("./features/practice/Rehearse"), "Rehearse"),
+      component: lazyRouteComponent(() => import("./features/practice/modes/Rehearse"), "Rehearse"),
     }),
     createRoute({
       getParentRoute: () => root,

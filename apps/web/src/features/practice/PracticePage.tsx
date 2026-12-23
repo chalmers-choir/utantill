@@ -13,15 +13,15 @@ import { Loading } from "../../shared/ui/Loading";
 import { Title } from "./Title";
 import { Feedback } from "./Feedback";
 import { Transport } from "./Transport";
-import { Score } from "./Score";
-import { rememberPractice } from "./history";
-import { practice } from "./session";
-import { modeFor, type Mode } from "./modes";
-import { phrases } from "./phrases";
-import { Follow } from "./Follow";
-import { Concert, Flashcards } from "./LyricsModes";
-import { Passage, Memory } from "./Passage";
-import { Rhythm } from "./Rhythm";
+import { Score } from "./notation/Score";
+import { rememberPractice } from "./session/history";
+import { practice } from "./session/session";
+import { modeFor, type Mode } from "./modes/modes";
+import { phrases } from "./modes/phrases";
+import { Follow } from "./modes/Follow";
+import { Concert, Flashcards } from "./modes/LyricsModes";
+import { Passage, Memory } from "./modes/Passage";
+import { Rhythm } from "./modes/Rhythm";
 
 export const Version = createContext(0);
 

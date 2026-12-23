@@ -87,6 +87,9 @@ export const planSchema = z.object({
 });
 export type Plan = z.infer<typeof planSchema>;
 
+// Bun, Node and browsers all provide it. The core compiles without DOM types.
+declare function structuredClone<T>(value: T): T;
+
 export class ChangesetError extends Error {}
 
 export function readChangeset(input: unknown): Changeset {

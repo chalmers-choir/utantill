@@ -11,6 +11,7 @@ import { fromLegacy, unroll, type Score } from "@utantill/core/score";
 import { createApp } from "../src/app";
 import { sha256, sourceKey } from "../src/blob";
 import { filesystemStore } from "../src/blob/filesystem";
+import { storageUsage } from "../src/blob/usage";
 import { localUrl } from "../src/db/local";
 import { setUp } from "../src/db/setup";
 
@@ -281,6 +282,15 @@ try {
   assert.equal((await call(alice, "DELETE", "/api/songs/" + song.id)).status, 204);
   assert.equal((await sql`SELECT count(*)::int AS n FROM comments`)[0].n, 0);
   assert.equal((await (await call(bob, "GET", bob.path)).json()).length, 1);
+
+  // The storage report finds archives and rows that have lost each other.
+  const [stored] = await sql`SELECT hash FROM sources ORDER BY hash LIMIT 1`;
+  const usage = await storageUsage(db, ["sources/stray.zip"]);
+  assert.deepEqual(usage.untracked, ["sources/stray.zip"]);
+  assert.ok(usage.missing.includes(sourceKey(stored.hash)));
+  assert.equal(usage.missing.length, usage.sources.count);
+  assert.equal(usage.takes.count, 2);
+  assert.ok(usage.takes.bytes > 0);
 
   // The example is seeded into an empty library only.
   await sql`DELETE FROM songs WHERE id = 'ode-to-joy'`;

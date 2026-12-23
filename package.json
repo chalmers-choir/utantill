@@ -13,6 +13,9 @@
     "start": "bun run db:up && bun apps/api/src/local.ts",
     "test:integration": "bun run db:up && bun apps/api/test/integration.ts",
     "test": "bun test tests",
+    "test:music": "bun test tests/music",
+    "test:app": "bun test tests/app",
+    "test:cli": "bun test tests/cli",
     "cli": "bun apps/cli/src/main.ts",
     "corpus": "bun scripts/corpus.ts"
   },

@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { auth, singer } from "./auth";
 import { Headphones, LogOut, LogIn } from "lucide-react";
-import { SettingsModal } from "../features/practice/SettingsModal";
+import { SettingsModal } from "../features/practice/calibration/SettingsModal";
 
 export function Header() {
   return (

@@ -15,8 +15,8 @@ import { averageRoll, suggestions, type Group } from "./pitchSummary";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { cache, score } from "../../app/queries";
 import { Loading } from "../../shared/ui/Loading";
-import { clearSongAudio, retryUploads } from "../practice/session";
-import { visits, type Visit } from "../practice/history";
+import { clearSongAudio, retryUploads } from "../practice/session/session";
+import { visits, type Visit } from "../practice/session/history";
 import "./scoring.css";
 
 function NextBars({ groups }: { groups: Group[] }) {
