@@ -1,3 +1,4 @@
+import { logCrashes } from "@chalmers-choir/logging";
 import { reportChecks } from "@chalmers-choir/maintenance/checks";
 import { hubStatus, readHubConfig } from "./auth/hub";
 import { readS3Settings } from "./blob";
@@ -5,6 +6,8 @@ import { connect } from "./db/connection";
 import { createFeatureChecks } from "./feature-checks";
 import { log } from "./log";
 import { start } from "./serve";
+
+logCrashes(log);
 
 // The Docker image serves an already migrated database: run `bun run db:migrate` first. The app can
 // therefore connect as a role that reads and writes rows but cannot change the schema.
