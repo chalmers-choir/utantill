@@ -3,9 +3,8 @@ import { SQL } from "bun";
 import { readS3Settings } from "./apps/api/src/blob";
 import { listKeys, storageUsage } from "./apps/api/src/blob/usage";
 import { connect } from "./apps/api/src/db/connection";
-import { readEnv } from "./apps/api/src/env";
 
-const env = readEnv();
+const { env } = process;
 
 async function health() {
   const port = Number(env.PORT || 4174);

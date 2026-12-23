@@ -2,7 +2,6 @@ import { createHubSignIn, readHubConfig } from "./auth/hub";
 import { createAuthenticatedApp, type SignIn } from "./auth/routes";
 import { createBlobStore, type BlobStore } from "./blob";
 import type { Database } from "./db/connection";
-import { readEnv } from "./env";
 import { registerComments } from "./features/library/comments";
 import { registerSongs } from "./features/library/routes";
 import { registerPractice } from "./features/practice/routes";
@@ -10,7 +9,7 @@ import { registerSetlists } from "./features/setlists/routes";
 import { log } from "./log";
 
 function configuredHub() {
-  const settings = readHubConfig(readEnv());
+  const settings = readHubConfig(process.env);
   return settings && createHubSignIn(settings);
 }
 
