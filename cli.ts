@@ -1,4 +1,4 @@
-import { maintenance, targetLabel } from "@chalmers-choir/maintenance";
+import { type Command, maintenance, targetLabel } from "@chalmers-choir/maintenance";
 import { SQL } from "bun";
 
 async function health() {
@@ -34,23 +34,26 @@ function migrations() {
   );
 }
 
-const commands = [
+const commands: Command[] = [
   {
     group: "Diagnostics",
     id: "health",
     label: "Check API health",
+    effect: "read",
     run: health,
   },
   {
     group: "Database",
     id: "db check",
     label: "Check table access",
+    effect: "read",
     run: database,
   },
   {
     group: "Database",
     id: "db migration-help",
     label: "Show migration instructions",
+    effect: "read",
     run: migrations,
   },
 ];
