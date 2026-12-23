@@ -1,3 +1,4 @@
+import { createRoute, z } from "@hono/zod-openapi";
 import { createHubSignIn, readHubConfig } from "./auth/hub";
 import { createAuthenticatedApp, type SignIn } from "./auth/routes";
 import { createBlobStore, type BlobStore } from "./blob";
@@ -7,6 +8,23 @@ import { registerSongs } from "./features/library/routes";
 import { registerPractice } from "./features/practice/routes";
 import { registerSetlists } from "./features/setlists/routes";
 import { log } from "./log";
+
+const health = <Status extends string>(status: Status, description: string) => ({
+  description,
+  content: {
+    "application/json": {
+      schema: z.object({ status: z.literal(status), version: z.string(), environment: z.string().optional() }),
+    },
+  },
+});
+const healthRoute = createRoute({
+  method: "get",
+  path: "/api/health",
+  responses: {
+    200: health("ok", "The API and its database answer"),
+    503: health("unavailable", "The database does not answer"),
+  },
+});
 
 function configuredHub() {
   const settings = readHubConfig(process.env);
@@ -36,14 +54,14 @@ export function createApp(
   registerComments(app, db);
   registerSetlists(app, db);
   registerPractice(app, db);
-  app.doc("/api/openapi.json", {
+  app.doc31("/api/openapi.json", {
     openapi: "3.1.0",
     info: { title: "Utantill", version: "1" },
   });
   // The health check every CSK app serves. version is the release the image was built from, so
   // csk-infra's post-deploy check can wait for a new one. The web app reads environment to decide
   // whether to announce prereleases.
-  app.get("/api/health", async (c) => {
+  app.openapi(healthRoute, async (c) => {
     const version = process.env.APP_VERSION ?? "dev";
     const environment = process.env.ENVIRONMENT;
     c.header("Cache-Control", "no-store");
@@ -51,9 +69,9 @@ export function createApp(
       await withTimeout(db.execute("SELECT 1 FROM songs LIMIT 1"));
     } catch (error) {
       log.error("health.failed", { err: error });
-      return c.json({ status: "unavailable", version, environment }, 503);
+      return c.json({ status: "unavailable" as const, version, environment }, 503);
     }
-    return c.json({ status: "ok", version, environment });
+    return c.json({ status: "ok" as const, version, environment }, 200);
   });
   app.all("/api/*", (c) => c.json({ message: "Not found" }, 404));
   return app;
