@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { requestLogger } from "@chalmers-choir/logging/hono";
-import { OpenAPIHono } from "@hono/zod-openapi";
+import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import type { Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { deleteCookie, getSignedCookie, setSignedCookie } from "hono/cookie";
@@ -22,6 +22,56 @@ export type SignIn =
       origin: string;
       cookieSecret: string;
     };
+
+const sessionRoute = createRoute({
+  method: "get",
+  path: "/api/auth/session",
+  responses: {
+    200: {
+      description: "Whether sign-in is available, and who is signed in",
+      content: {
+        "application/json": {
+          schema: z.object({
+            enabled: z.boolean(),
+            local: z.boolean(),
+            user: z
+              .object({
+                singer: z.string(),
+                expires: z.number(),
+                canEdit: z.boolean().optional(),
+                name: z.string().optional(),
+              })
+              .nullable(),
+          }),
+        },
+      },
+    },
+  },
+});
+const loginRoute = createRoute({
+  method: "get",
+  path: "/api/auth/login",
+  responses: {
+    302: { description: "To CSK Hub, or to /?login=failed when Hub can't be reached" },
+    503: { description: "Sign-in with CSK Hub is not configured" },
+  },
+});
+const callbackRoute = createRoute({
+  method: "get",
+  path: hubCallbackPath,
+  responses: { 302: { description: "Signed in, or to /?login=failed" } },
+});
+const logoutRoute = createRoute({
+  method: "post",
+  path: "/api/auth/logout",
+  responses: {
+    303: { description: "Signed out" },
+    403: {
+      description: "The request came from another origin",
+      content: { "application/json": { schema: z.object({ message: z.string() }) } },
+    },
+  },
+});
 
 export function createAuthenticatedApp(hub?: SignIn) {
   const app: Api = new OpenAPIHono<AppEnv>({
@@ -98,7 +148,7 @@ export function createAuthenticatedApp(hub?: SignIn) {
     return next();
   });
 
-  app.get("/api/auth/session", async (c) => {
+  app.openapi(sessionRoute, async (c) => {
     const user = await read<Session>(c, session);
     return c.json({ enabled: !!hub, local, user: user ?? null });
   });
@@ -115,6 +165,7 @@ export function createAuthenticatedApp(hub?: SignIn) {
     return c.redirect("/");
   }
 
+  // Only exists in local development, so the OpenAPI document leaves it out.
   if (local) {
     app.post("/api/auth/dev/sign-in", async (c) => {
       const { singer } = await c.req.parseBody();
@@ -123,7 +174,7 @@ export function createAuthenticatedApp(hub?: SignIn) {
     });
   }
 
-  app.get("/api/auth/login", async (c) => {
+  app.openapi(loginRoute, async (c) => {
     if (!hub || local) return c.text("CSK Hub login is not configured.", 503);
     try {
       const { authorization, transaction } = await hub.begin();
@@ -143,7 +194,7 @@ export function createAuthenticatedApp(hub?: SignIn) {
     }
   });
 
-  app.get(hubCallbackPath, async (c) => {
+  app.openapi(callbackRoute, async (c) => {
     const transaction = await read<SignInTransaction & { expires: number }>(c, login);
     deleteCookie(c, login, options);
     if (!hub || local || !transaction) return c.redirect("/?login=failed");
@@ -155,7 +206,7 @@ export function createAuthenticatedApp(hub?: SignIn) {
     }
   });
 
-  app.post("/api/auth/logout", (c) => {
+  app.openapi(logoutRoute, (c) => {
     deleteCookie(c, session, options);
     deleteCookie(c, login, options);
     return c.redirect("/", 303);
