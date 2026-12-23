@@ -2,14 +2,13 @@ import { reportChecks } from "@chalmers-choir/maintenance/checks";
 import { hubStatus, readHubConfig } from "./auth/hub";
 import { readS3Settings } from "./blob";
 import { connect } from "./db/connection";
-import { readEnv } from "./env";
 import { createFeatureChecks } from "./feature-checks";
 import { log } from "./log";
 import { start } from "./serve";
 
 // The Docker image serves an already migrated database: run `bun run db:migrate` first. The app can
 // therefore connect as a role that reads and writes rows but cannot change the schema.
-const env = readEnv();
+const { env } = process;
 const db = connect();
 start(db, "0.0.0.0");
 

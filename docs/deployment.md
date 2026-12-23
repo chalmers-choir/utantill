@@ -17,7 +17,7 @@ Logs are one JSON object per line in the [format all CSK apps share](https://git
 
 ## Configuration
 
-The names follow the [application contract](https://github.com/chalmers-choir/.github/blob/main/docs/application-contract.md#configuration). The former ones, such as `UTANTILL_ORIGIN`, still work until every deployed stack is updated.
+The names follow the [application contract](https://github.com/chalmers-choir/.github/blob/main/docs/application-contract.md#configuration).
 
 | Variable                                                               | Value                                                                                                 |
 | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
