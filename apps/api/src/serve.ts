@@ -8,5 +8,5 @@ export function start(db: Database, hostname: string, root = "./apps/web/dist", 
   app.use("/*", serveStatic({ root }));
   // Every other GET is a client route: serve the app shell.
   app.get("*", serveStatic({ path: root + "/index.html" }));
-  Bun.serve({ fetch: app.fetch, hostname, port: Number(process.env.PORT || 4174) });
+  return Bun.serve({ fetch: app.fetch, hostname, port: Number(process.env.PORT || 4174) });
 }

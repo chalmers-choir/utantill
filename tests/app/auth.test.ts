@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createAuthenticatedApp } from "../../apps/api/src/auth/routes";
+import { log } from "../../apps/api/src/log";
 import { canEditLibrary, createHubSignIn, displayName, hubStatus, readHubConfig } from "../../apps/api/src/auth/hub";
 
 const origin = "http://127.0.0.1:5173";
@@ -85,4 +86,46 @@ test("sends the request ID along to Hub", async (t) => {
   const response = await app.request("/api/auth/login", { headers: { "x-request-id": "r1" } });
   assert.equal(response.status, 302);
   assert.deepEqual(sent, ["r1"]);
+});
+
+test("a failed Hub sign-in is logged with its reason", async (t) => {
+  const failure = new Error("Hub sent an error");
+  const app = createAuthenticatedApp({
+    issuer: "https://hub.example",
+    origin: "https://utantill.example",
+    cookieSecret: crypto.randomUUID(),
+    begin: async () => ({
+      authorization: new URL("https://hub.example/login"),
+      transaction: { verifier: "verifier", state: "state", nonce: "nonce" },
+    }),
+    finish: async () => {
+      throw failure;
+    },
+  });
+  const warn = t.mock.method(log, "warn", () => {});
+  const error = t.mock.method(log, "error", () => {});
+  const start = await app.request("/api/auth/login");
+  const cookie = start.headers.get("set-cookie")!.split(";")[0];
+  const finish = (query: string, headers: Record<string, string> = { cookie }) =>
+    app.request("/api/auth/callback?" + query, { headers });
+
+  await finish("code=1&state=state", {});
+  await finish("code=1&state=other");
+  await finish("error=access_denied&state=state");
+  assert.deepEqual(
+    warn.mock.calls.map((call) => call.arguments),
+    [
+      ["auth.sign_in_failed", { method: "hub", reason: "expired" }],
+      ["auth.sign_in_failed", { method: "hub", reason: "state_mismatch", err: failure }],
+      ["auth.sign_in_failed", { method: "hub", reason: "refused_by_hub", err: failure }],
+    ],
+  );
+  assert.equal(error.mock.callCount(), 0);
+
+  const response = await finish("code=1&state=state");
+  assert.equal(response.headers.get("location"), "/?login=failed");
+  assert.deepEqual(error.mock.calls[0].arguments, [
+    "auth.sign_in_failed",
+    { method: "hub", reason: "exchange_failed", err: failure },
+  ]);
 });
