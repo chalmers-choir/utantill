@@ -80,6 +80,121 @@ export function Score({
   const scroll = useTransportScroll(ref, pos, locked ? 0 : spacing * scale, beats, seek);
   const masked = (start: number) => hidden !== undefined && barAt(e.song, start) % 2 === hidden;
   const end = Math.min(width, x(beats));
+  const lines = (i: number) =>
+    [0, 1, 2, 3, 4].map((j) => (
+      <line
+        key={j}
+        x1={label}
+        x2={end}
+        y1={lineY(2 * j)}
+        y2={lineY(2 * j)}
+        stroke={e.part === i ? "#cb9174" : "#98958f"}
+        strokeWidth=".85"
+      />
+    ));
+  const highlight = (
+    <rect
+      x={compact ? 4 : 12}
+      y={center(e.part) - row / 2 + 10}
+      rx="9"
+      width={width - 6}
+      height={row - 2}
+      fill="#fff2e7"
+    />
+  );
+  // What stands before the first note of a bar: a new key, a new meter and room for accidentals.
+  const barStart = (i: number) => {
+    const beat = e.song.boundaries[i];
+    const signature = signatures.get(beat);
+    const change = meterChanges.has(beat) && e.song.meters?.[i];
+    const heading = (signature?.width ?? 0) + (change ? 34 : 0);
+    const line = x(beat) - heading - (inset.get(beat) ?? 0) - (i === bars ? 0 : Math.min(24, spacing * 0.32));
+    return { signature, change, heading, line };
+  };
+  const symbols = (inHidden: boolean) =>
+    parts.map((p, i) => (
+      <g key={p} transform={`translate(0 ${center(i)})`}>
+        {visible(rests[i], x, left, width).map(({ start, duration, whole }) => {
+          if (masked(start) !== inHidden) return null;
+          const dx = x(whole ? start + duration / 2 : start);
+          if (dx < left - 30 || dx > width + 30) return null;
+          return (
+            <g
+              key={"rest" + start}
+              transform={`translate(${dx} 0)`}
+              fill={i === e.part ? "#c84a19" : "#252421"}
+              onClick={() => seek(start)}
+            >
+              <Rest whole={whole} duration={duration} />
+            </g>
+          );
+        })}
+        {visible(notes[i], x, left, width).map((n) => {
+          if ((hidden === n.bar % 2) !== inHidden) return null;
+          const index = n.index;
+          const symbol = written[i][index];
+          const active = e.part === i;
+          const scored = active && e.scores[index] ? accuracy(e.scores[index]) : null;
+          const hit = scored === null ? undefined : scored >= 85;
+          const cents = scored === null ? undefined : bias(e.scores[index]);
+          const played = e.song.tracks[i][index];
+          const id = played?.ref && noteKey(played);
+          const step = symbol.line - bottom[staff(i)];
+          return (
+            <g key={n.start}>
+              {id && marks?.notes.has(id) && !n.continuation && (
+                <circle cx={x(n.start) + 4} cy={-34} r="3.5" fill="#2f6fb0" pointerEvents="none" />
+              )}
+              {id && picked?.key === id && picked.start === played.start && !n.continuation && (
+                <rect
+                  x={x(n.start) - 6}
+                  y={lineY(step) - 9}
+                  width="20"
+                  height="18"
+                  rx="5"
+                  fill="none"
+                  stroke="#2f6fb0"
+                  strokeWidth="1.6"
+                  pointerEvents="none"
+                />
+              )}
+              <Note
+                tie={n.tie}
+                continuation={n.continuation}
+                extra={symbol.extra.map((v) => ({
+                  step: v.line - bottom[staff(i)],
+                  accidental: v.accidental,
+                }))}
+                accidental={symbol.accidental}
+                step={step}
+                duration={n.duration}
+                word={n.word}
+                x={x(n.start)}
+                spacing={(at(n.start + n.duration) - at(n.start)) / n.duration}
+                selected={active}
+                hit={hit}
+                cents={cents}
+                ink={
+                  hit === undefined
+                    ? active
+                      ? "#c84a19"
+                      : "#252421"
+                    : hit
+                      ? "#158264"
+                      : (cents ?? 0) < 0
+                        ? "#365eb1"
+                        : "#b82c3d"
+                }
+                onSeek={() => {
+                  seek(n.start);
+                  if (played?.ref) onPick?.(i, played);
+                }}
+              />
+            </g>
+          );
+        })}
+      </g>
+    ));
   return (
     <div ref={ref} className="score">
       <svg
@@ -93,19 +208,36 @@ export function Score({
           <clipPath id="rolling">
             <rect x={left} width={width - left} height={height} />
           </clipPath>
+          {hidden !== undefined && (
+            <>
+              <clipPath id="hidden">
+                {Array.from({ length: bars }, (_, i) => {
+                  if (i % 2 !== hidden) return null;
+                  const { line, heading } = barStart(i);
+                  const next = barStart(i + 1).line;
+                  if (next < left || line > width) return null;
+                  const from = line + heading + 1;
+                  return <rect key={i} x={from} y="38" width={Math.max(0, next - from - 1)} height={height - 38} />;
+                })}
+              </clipPath>
+              <filter
+                id="blur"
+                filterUnits="userSpaceOnUse"
+                x={left - 40}
+                y="0"
+                width={width - left + 80}
+                height={height}
+              >
+                <feGaussianBlur stdDeviation="7" />
+              </filter>
+            </>
+          )}
           <linearGradient id="fade">
             <stop stopColor="white" stopOpacity="0" />
             <stop offset="1" stopColor="white" />
           </linearGradient>
         </defs>
-        <rect
-          x={compact ? 4 : 12}
-          y={center(e.part) - row / 2 + 10}
-          rx="9"
-          width={width - 6}
-          height={row - 2}
-          fill="#fff2e7"
-        />
+        {highlight}
         {parts.map((p, i) => {
           const active = e.part === i;
           const ink = active ? "#cc4b1c" : "#292825";
@@ -121,17 +253,7 @@ export function Score({
               >
                 {compact ? p[0] + (p.match(/\d+$/)?.[0] ?? "") : p.slice(0, 10)}
               </text>
-              {[0, 1, 2, 3, 4].map((j) => (
-                <line
-                  key={j}
-                  x1={label}
-                  x2={end}
-                  y1={lineY(2 * j)}
-                  y2={lineY(2 * j)}
-                  stroke={active ? "#cb9174" : "#98958f"}
-                  strokeWidth=".85"
-                />
-              ))}
+              {lines(i)}
               <g fontFamily="Bravura" fontSize="36">
                 <text x={label + 6} y={staff(i) === 3 ? -9 : 9}>
                   {clefs[staff(i)]}
@@ -167,14 +289,7 @@ export function Score({
               ),
           )}
           {Array.from({ length: bars + 1 }, (_, i) => {
-            const signature = signatures.get(e.song.boundaries[i]);
-            const change = meterChanges.has(e.song.boundaries[i]) && e.song.meters?.[i];
-            const dx =
-              x(e.song.boundaries[i]) -
-              (signature?.width ?? 0) -
-              (change ? 34 : 0) -
-              (inset.get(e.song.boundaries[i]) ?? 0) -
-              (i === bars ? 0 : Math.min(24, spacing * 0.32));
+            const { signature, change, line: dx } = barStart(i);
             if (dx < left - 140 || dx > width + 40) return null;
             return (
               <g key={i} transform={`translate(${dx} 0)`}>
@@ -185,22 +300,6 @@ export function Score({
                       {change && <TimeSignature meter={change} x={17 + (signature?.width ?? 0)} />}
                     </g>
                   ))}
-                {i < bars && hidden === i % 2 && (
-                  <g fill="#456f68" pointerEvents="none">
-                    <rect
-                      x={dx}
-                      y="35"
-                      height={height - 40}
-                      width={Math.max(0, x(e.song.boundaries[i + 1]) - dx - 22)}
-                      opacity=".1"
-                    />
-                    {parts.map((part, j) => (
-                      <text key={part} x={dx + 18} y={center(j) + 5} fontSize="22">
-                        ?
-                      </text>
-                    ))}
-                  </g>
-                )}
                 {i < bars && (
                   <text y="33" x="1" textAnchor="middle" fontSize="12" fill="#847f78">
                     {i + 1}
@@ -222,89 +321,22 @@ export function Score({
               </g>
             );
           })}
-          {parts.map((p, i) => (
-            <g key={p} transform={`translate(0 ${center(i)})`}>
-              {visible(rests[i], x, left, width).map(({ start, duration, whole }) => {
-                if (masked(start)) return null;
-                const dx = x(whole ? start + duration / 2 : start);
-                if (dx < left - 30 || dx > width + 30) return null;
-                return (
-                  <g
-                    key={"rest" + start}
-                    transform={`translate(${dx} 0)`}
-                    fill={i === e.part ? "#c84a19" : "#252421"}
-                    onClick={() => seek(start)}
-                  >
-                    <Rest whole={whole} duration={duration} />
+          {symbols(false)}
+          {hidden !== undefined && (
+            // Repaint the hidden bars over the sharp page, so that their blur moves with the music.
+            <g clipPath="url(#hidden)" pointerEvents="none" aria-hidden="true">
+              <g filter="url(#blur)">
+                <rect x={left - 40} width={width - left + 80} height={height} fill="white" />
+                {highlight}
+                {parts.map((p, i) => (
+                  <g key={p} transform={`translate(0 ${center(i)})`}>
+                    {lines(i)}
                   </g>
-                );
-              })}
-              {visible(notes[i], x, left, width).map((n) => {
-                if (hidden === n.bar % 2) return null;
-                const index = n.index;
-                const symbol = written[i][index];
-                const active = e.part === i;
-                const scored = active && e.scores[index] ? accuracy(e.scores[index]) : null;
-                const hit = scored === null ? undefined : scored >= 85;
-                const cents = scored === null ? undefined : bias(e.scores[index]);
-                const played = e.song.tracks[i][index];
-                const id = played?.ref && noteKey(played);
-                const step = symbol.line - bottom[staff(i)];
-                return (
-                  <g key={n.start}>
-                    {id && marks?.notes.has(id) && !n.continuation && (
-                      <circle cx={x(n.start) + 4} cy={-34} r="3.5" fill="#2f6fb0" pointerEvents="none" />
-                    )}
-                    {id && picked?.key === id && picked.start === played.start && !n.continuation && (
-                      <rect
-                        x={x(n.start) - 6}
-                        y={lineY(step) - 9}
-                        width="20"
-                        height="18"
-                        rx="5"
-                        fill="none"
-                        stroke="#2f6fb0"
-                        strokeWidth="1.6"
-                        pointerEvents="none"
-                      />
-                    )}
-                    <Note
-                      tie={n.tie}
-                      continuation={n.continuation}
-                      extra={symbol.extra.map((v) => ({
-                        step: v.line - bottom[staff(i)],
-                        accidental: v.accidental,
-                      }))}
-                      accidental={symbol.accidental}
-                      step={step}
-                      duration={n.duration}
-                      word={n.word}
-                      x={x(n.start)}
-                      spacing={(at(n.start + n.duration) - at(n.start)) / n.duration}
-                      selected={active}
-                      hit={hit}
-                      cents={cents}
-                      ink={
-                        hit === undefined
-                          ? active
-                            ? "#c84a19"
-                            : "#252421"
-                          : hit
-                            ? "#158264"
-                            : (cents ?? 0) < 0
-                              ? "#365eb1"
-                              : "#b82c3d"
-                      }
-                      onSeek={() => {
-                        seek(n.start);
-                        if (played?.ref) onPick?.(i, played);
-                      }}
-                    />
-                  </g>
-                );
-              })}
+                ))}
+                {symbols(true)}
+              </g>
             </g>
-          ))}
+          )}
         </g>
         <rect x={width - 40} width="40" height={height} fill="url(#fade)" pointerEvents="none" />
         <g transform={`translate(${cursor} 0)`} pointerEvents="none" fill="#ec602b">
