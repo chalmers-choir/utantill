@@ -271,7 +271,8 @@ export function Score({
         <path d={`M${label} ${center(0) - 18}V${center(count - 1) + 18}`} stroke="#58544d" />
         <g clipPath="url(#rolling)">
           {e.song.tempos?.map(
-            (m, i) =>
+            (m, i, all) =>
+              all[i + 1]?.start !== m.start &&
               x(m.end) >= left &&
               x(m.start) <= width && (
                 <g key={m.start} transform={`translate(${Math.max(left, x(m.start))} 13)`} fill="#943a19">

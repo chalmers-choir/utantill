@@ -118,6 +118,57 @@ export function verseFor(score: Score, played: Played) {
   return score.verseMap?.find((v) => v.m === played.m && v.pass === played.pass)?.verse ?? played.pass;
 }
 
+// The tempo changes as heard. Forward the tempo carries on, also past endings
+// that are skipped and into the coda. When the music jumps back, it takes the
+// tempo the target measure had the first time, so a rit. never slows the next
+// verse. `boundaries` are the ticks where the played measures start.
+function playedTempos(score: Score, order: Played[], boundaries: number[]): TempoChange[] {
+  const changes: TempoChange[] = [];
+  let before = score.bpm;
+  const push = (change: TempoChange) => {
+    before = changes.at(-1)?.bpm ?? score.bpm;
+    changes.push(change);
+  };
+  const bpmAt = (tick: number) => {
+    const last = changes.at(-1);
+    if (!last) return score.bpm;
+    if (tick >= last.end) return last.bpm;
+    return Math.round(before + ((last.bpm - before) * (tick - last.start)) / (last.end - last.start));
+  };
+  // The tempo each measure had when first reached, with the rest of a ramp that was under way.
+  const first = new Map<number, { bpm: number; ramp?: { length: number; bpm: number } }>();
+  order.forEach(({ m }, bar) => {
+    const origin = boundaries[bar];
+    const marks = score.tempos.filter((t) => t.m === m).sort((a, b) => a.offset - b.offset);
+    const last = changes.at(-1);
+    const running = last && last.end > origin ? last : undefined;
+    const target = first.get(m);
+    if (!target) {
+      first.set(m, {
+        bpm: bpmAt(origin),
+        ...(running ? { ramp: { length: running.end - origin, bpm: running.bpm } } : {}),
+      });
+    } else if (m <= order[bar - 1].m) {
+      if (running) {
+        running.bpm = bpmAt(origin);
+        running.end = origin;
+      }
+      const marked = marks.some((t) => t.offset === 0 && !t.ramp);
+      if (!marked && bpmAt(origin) !== target.bpm) push({ start: origin, end: origin, bpm: target.bpm });
+      if (target.ramp) push({ start: origin, end: origin + target.ramp.length, bpm: target.ramp.bpm });
+    }
+    for (const t of marks) {
+      const start = origin + t.offset;
+      const last = changes.at(-1);
+      // Only a ramp may start where another change does: from the tempo just set.
+      if (last && (start < last.end || (start === last.start && !t.ramp))) continue;
+      push({ start, end: start + (t.ramp ?? 0), bpm: t.bpm });
+    }
+  });
+  const end = boundaries.at(-1)!;
+  return changes.map((c) => ({ start: quarters(c.start), end: quarters(Math.min(c.end, end)), bpm: c.bpm }));
+}
+
 export function unroll(score: Score, meta: { id: string; revision: number; assets?: AssetCheck[] }): Performance {
   const order = playOrder(score);
   const times = activeTimes(score);
@@ -201,19 +252,7 @@ export function unroll(score: Score, meta: { id: string; revision: number; asset
       .flatMap((p) => p.voices.map((v) => ({ part: p.id, voice: v.id, notes: v.notes }))),
   );
 
-  const tempos: TempoChange[] = [];
-  order.forEach(({ m }, bar) => {
-    for (const t of score.tempos.filter((t) => t.m === m).sort((a, b) => a.offset - b.offset)) {
-      const start = quarters(boundaries[bar] + t.offset);
-      const last = tempos.at(-1);
-      if (last && (start <= last.start || start < last.end)) continue;
-      tempos.push({
-        start,
-        end: quarters(Math.min(boundaries[bar] + t.offset + (t.ramp ?? 0), boundaries.at(-1)!)),
-        bpm: t.bpm,
-      });
-    }
-  });
+  const tempos = playedTempos(score, order, boundaries);
   const meters = order.map(({ m }) => [times[m].beats, times[m].unit] as [number, number]);
   const playedKeys = order.map(({ m }) => keys[m]);
   const keyChanges = playedKeys.flatMap((key, bar) => {

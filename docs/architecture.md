@@ -45,7 +45,7 @@ A score is stored as printed:
 - Pass _n_ through a measure sings verse _n_ unless `verseMap` says otherwise. A voice without that verse sings its lowest one.
 - A tie extends the note, unless the current verse has a syllable on the next one.
 
-`tempoClock` in `tempo.ts` is the only conversion between beats and seconds. Changing the practice tempo scales every mark. Marks currently carry over when the music jumps back ([#41](https://github.com/chalmers-choir/utantill/issues/41)).
+`tempoClock` in `tempo.ts` is the only conversion between beats and seconds. Changing the practice tempo scales every mark. When the music jumps back, for a repeat, D.C., D.S. or the next of the `throughs`, `unroll` restores the tempo the target measure had the first time. A rit. at the end of a verse therefore never slows the next one. Going forward the tempo carries on, also past a skipped ending and into the coda.
 
 `tests/music/invariants.test.ts` checks that the engraving, played timeline and scoring targets describe the same written notes.
 

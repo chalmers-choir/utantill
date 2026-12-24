@@ -827,12 +827,17 @@ export function interpret(raw: RawScore, overrides: ImportOverrides = {}): { sco
       detail: "Add a metronome mark to the first measure.",
     });
   const tempos: TempoMark[] = [];
-  let current = bpm;
+  let current = bpm,
+    since = 0;
+  // A repeated mark is redundant, unless the music can skip here past the one
+  // before it: from an ending into the next, or to the coda.
+  const skipped = (m: number) => measures.slice(since + 1, m + 1).some((x) => x.ending || x.coda);
   for (const [m, local] of [...marks].sort(([a], [b]) => a - b))
     for (const [offset, value] of [...local].sort(([a], [b]) => a - b)) {
-      if (value === current) continue;
+      if (value === current && !skipped(m)) continue;
       tempos.push({ m, offset, bpm: value });
       current = value;
+      since = m;
     }
 
   // Assemble with stable ids.

@@ -350,6 +350,23 @@ describe("form", () => {
     expect(order(performance)).toEqual([1, 2, 3, 4, 2, 3, 5, 6]);
   });
 
+  test("a repeated tempo mark is kept only where an ending or coda can skip the one before", () => {
+    const tempo = (bpm: number) => `<direction><sound tempo="${bpm}"/></direction>`;
+    const ending = (n: number) => `<ending number="${n}" type="start"/><ending number="${n}" type="stop"/>`;
+    const { score } = load(
+      () =>
+        bar("", tempo(90)) +
+        bar("", tempo(90)) +
+        bar(ending(1) + '<repeat direction="backward"/>', tempo(60)) +
+        bar(ending(2), tempo(60)) +
+        bar("", tempo(60)),
+    );
+    expect(score.tempos).toEqual([
+      { m: 2, offset: 0, bpm: 60 },
+      { m: 3, offset: 0, bpm: 60 },
+    ]);
+  });
+
   test("tempo marks; a missing opening mark is assumed", () => {
     const metronome = (bpm: number) =>
       `<direction><direction-type><metronome><beat-unit>half</beat-unit><per-minute>${bpm}</per-minute></metronome></direction-type></direction>`;
