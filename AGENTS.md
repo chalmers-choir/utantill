@@ -1,10 +1,22 @@
-# Working in Utantill
+# Agent instructions
 
-The human documentation is canonical. Read it instead of guessing, update it when behavior changes, and don't copy it here.
+## Shared instructions
 
-- [Architecture](docs/architecture.md) before touching scores, import, playback or scoring. Interpret repeats, verses and ties only in `unroll`.
-- [Development](docs/development.md) for commands and where tests belong. Run `bun run format`, `bun run lint`, `bun run typecheck` and `bun run test:unit` before finishing.
-- [Deployment](docs/deployment.md) for configuration, permissions and stored data.
-- [Releasing](https://github.com/chalmers-choir/.github/blob/main/docs/releasing.md): ordinary PRs need no release edits. A release changes `VERSION` and adds [release notes](docs/development.md#releases).
+Before you start, read the instructions that all CSK repositories share. They aren't in this repository, so
+fetch them:
 
-Track outstanding work in GitHub issues. Don't add review reports, backlogs or changelogs to the repository.
+```sh
+curl -fsSL https://raw.githubusercontent.com/chalmers-choir/.github/main/AGENTS.md
+```
+
+If the network is blocked, ask for permission to run it. If you still can't read them, say so and continue
+with this file.
+
+## This repository
+
+- Read [architecture](docs/architecture.md) before touching scores, import, playback or scoring. It also
+  explains the terms. Interpret repeats, verses and ties only in `unroll`.
+- [Development](docs/development.md) has the commands and says where tests belong. Run `bun run format`,
+  `bun run lint`, `bun run typecheck` and `bun run test:unit` before finishing.
+- [Deployment](docs/deployment.md) covers configuration, permissions and stored data.
+- A release changes `VERSION` and adds [release notes](docs/development.md#releases).
