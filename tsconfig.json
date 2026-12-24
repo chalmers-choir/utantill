@@ -3,5 +3,5 @@
   "compilerOptions": {
     "types": ["node", "bun"]
   },
-  "include": ["cli.ts", "tests"]
+  "include": ["cli.ts", "scripts", "tests"]
 }
