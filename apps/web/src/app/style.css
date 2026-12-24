@@ -72,6 +72,16 @@ header .wrap {
   letter-spacing: -1.35px;
   gap: 10px;
 }
+.environment {
+  flex: none;
+  height: 20px;
+  margin-left: 8px;
+  padding: 0 8px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 20px;
+}
 nav {
   margin-left: 56px;
   gap: 32px;

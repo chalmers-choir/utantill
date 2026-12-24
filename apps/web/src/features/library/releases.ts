@@ -1,5 +1,6 @@
 import { getCurrentRelease, getReleaseHistory, validate, type Options } from "@chalmers-choir/release-notes";
 import { useQuery } from "@tanstack/react-query";
+import { environmentQuery } from "../../app/queries";
 
 // Embedded by vite.config.ts.
 declare const UTANTILL_VERSION: string;
@@ -19,15 +20,8 @@ export function selectReleases(files: unknown[], options: Omit<Options, "default
 
 export function useReleases(locale: string) {
   // Prereleases stay hidden until the API says this deployment may show them.
-  const { data: environment = "production" } = useQuery({
-    queryKey: ["environment"],
-    queryFn: async ({ signal }): Promise<Options["environment"]> => {
-      const response = await fetch("/api/health", { cache: "no-store", signal });
-      if (!response.ok) throw Error("Utantill is unavailable");
-      return (await response.json()).environment ?? "production";
-    },
-    staleTime: Infinity,
-  });
+  const { data } = useQuery(environmentQuery);
+  const environment = data ?? "production";
   const options = { version: UTANTILL_VERSION, environment, locale };
   return {
     ...selectReleases(UTANTILL_RELEASES, options),

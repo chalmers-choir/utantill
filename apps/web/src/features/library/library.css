@@ -349,6 +349,9 @@
   header .brand img {
     display: none;
   }
+  .environment {
+    margin-left: 0;
+  }
   header nav {
     gap: 8px;
   }
