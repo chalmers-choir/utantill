@@ -1,0 +1,11 @@
+/* The symbols from the Bravura font that the app draws. Bravura is 313 KB, which kept the notes blank for
+   seconds on a phone. This part is small enough to be in the stylesheet, so notes appear with the staff.
+   To draw another symbol, add it to unicode-range and run scripts/music-font.py. */
+@font-face {
+  font-family: Music;
+  font-display: block;
+  src: url("./music.woff2?inline") format("woff2");
+  unicode-range:
+    U+E047-E048, U+E050, U+E052, U+E062, U+E080-E089, U+E0A2-E0A4, U+E1D2-E1D3, U+E1D5, U+E1D7, U+E1D9, U+E240-E245,
+    U+E260-E264, U+E4E3-E4E8;
+}

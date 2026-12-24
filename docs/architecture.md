@@ -84,6 +84,8 @@ A take stores its own copy of the sung line, bar boundaries and tempo, plus segm
 | `notation`    | The scrolling score, also used by the editor                                     |
 | `modes`       | The rehearsal modes, their picker and the lyric phrases they use                 |
 
+Clefs, noteheads and other symbols come from a small cut of the Bravura font in `shared/music`. Its `music.css` says how to add one.
+
 Modes use the shared engine and never each other. The engine knows nothing about modes or React.
 
 ## Investigating a wrong score

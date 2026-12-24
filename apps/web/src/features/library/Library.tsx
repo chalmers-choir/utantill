@@ -114,12 +114,7 @@ export function Library() {
               )
             ) : (
               filtered.map((s, i) => (
-                <div
-                  key={s.id}
-                  className="catalogRow"
-                  onPointerEnter={() => void cache.prefetchQuery(score(s.id))}
-                  onFocus={() => void cache.prefetchQuery(score(s.id))}
-                >
+                <div key={s.id} className="catalogRow">
                   <div className={"book book" + (i % 4)}>
                     <Music2 />
                   </div>

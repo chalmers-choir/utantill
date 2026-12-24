@@ -1,12 +1,26 @@
 import { serveStatic } from "@hono/node-server/serve-static";
+import type { Hono } from "hono";
 import type { SignIn } from "./auth/routes";
 import { createApp } from "./app";
 import type { Database } from "./db/connection";
 
+/** Serves the built web app for every path the API doesn't answer. */
+export function serveWeb(app: Hono<any>, root: string) {
+  app.use(
+    "/*",
+    serveStatic({
+      root,
+      // Vite puts a hash of the content in the name of everything in assets, so browsers can keep it.
+      onFound: (path, c) =>
+        c.header("Cache-Control", path.includes("/assets/") ? "public, max-age=31536000, immutable" : "no-cache"),
+    }),
+  );
+  // Every other GET is a client route: serve the app shell.
+  app.get("*", serveStatic({ path: root + "/index.html", onFound: (_, c) => c.header("Cache-Control", "no-cache") }));
+}
+
 export function start(db: Database, hostname: string, root = "./apps/web/dist", auth?: SignIn) {
   const app = createApp(db, auth);
-  app.use("/*", serveStatic({ root }));
-  // Every other GET is a client route: serve the app shell.
-  app.get("*", serveStatic({ path: root + "/index.html" }));
+  serveWeb(app, root);
   return Bun.serve({ fetch: app.fetch, hostname, port: Number(process.env.PORT || 4174) });
 }

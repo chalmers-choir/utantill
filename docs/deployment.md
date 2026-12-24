@@ -10,6 +10,8 @@ CSK runs Utantill from [csk-infra](https://github.com/chalmers-choir/csk-infra/t
 - `bun run db:seed:demo` does the same. Shared dev uses that name for every app's demo data.
 - `bun server.mjs` (the default) serves the web app and API on port 4174. Its role only needs to read and write rows. Start it after the migration succeeds.
 
+The server compresses its responses. Browsers keep the files in `/assets` for good, because their names change with their content, and check every other page file again on each visit.
+
 `GET /api/health` returns the version and environment, and 503 when the database doesn't answer. The `app.started` log entry lists which features are configured.
 
 Every 5 minutes, a deployed Utantill also checks its public address, the storage and Hub sign-in and logs each result as `feature.checked`, with a `reason` when it failed. The [health page in Grafana](https://github.com/chalmers-choir/csk-infra/blob/main/docs/observability.md#dashboards) shows them for every app. These checks never affect `/api/health`.

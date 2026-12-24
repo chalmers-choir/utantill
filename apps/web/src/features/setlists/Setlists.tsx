@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { ArrowDown, ArrowLeft, ArrowUp, ChevronRight, ListMusic, Pencil, Play, Plus, Trash2, X } from "lucide-react";
 import type { Setlist } from "@utantill/core/api";
-import { cache, library } from "../../app/queries";
+import { cache, library, score } from "../../app/queries";
 import { canEdit } from "../../app/auth";
 import { Button } from "../../shared/ui/button";
 import { Loading } from "../../shared/ui/Loading";
@@ -98,6 +98,10 @@ export function SetlistPage() {
 }
 
 function SetlistView({ list, edit }: { list: Setlist; edit: () => void }) {
+  // A setlist is rehearsed from top to bottom, so have the next song ready.
+  useEffect(() => {
+    for (const { songId } of list.songs) void cache.prefetchQuery(score(songId));
+  }, [list.songs]);
   return (
     <>
       <div className="row heading">

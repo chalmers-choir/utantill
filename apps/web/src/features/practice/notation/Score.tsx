@@ -254,7 +254,7 @@ export function Score({
                 {compact ? p[0] + (p.match(/\d+$/)?.[0] ?? "") : p.slice(0, 10)}
               </text>
               {lines(i)}
-              <g fontFamily="Bravura" fontSize="36">
+              <g fontFamily="Music" fontSize="36">
                 <text x={label + 6} y={staff(i) === 3 ? -9 : 9}>
                   {clefs[staff(i)]}
                 </text>

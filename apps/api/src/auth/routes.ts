@@ -3,6 +3,7 @@ import { requestLogger } from "@chalmers-choir/logging/hono";
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import type { Context } from "hono";
 import { HTTPException } from "hono/http-exception";
+import { compress } from "hono/compress";
 import { deleteCookie, getSignedCookie, setSignedCookie } from "hono/cookie";
 import { log } from "../log";
 import { hubCallbackPath, type HubSignIn, type SignInTransaction } from "./hub";
@@ -88,6 +89,7 @@ export function createAuthenticatedApp(hub?: SignIn) {
     log.error("request.failed", { err: error });
     return c.text("Internal Server Error", 500);
   });
+  app.use(compress());
   app.use("*", async (c, next) => {
     c.header("X-Content-Type-Options", "nosniff");
     c.header("Referrer-Policy", "same-origin");

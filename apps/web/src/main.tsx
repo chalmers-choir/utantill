@@ -1,7 +1,7 @@
 import { readSetting, storedDelay } from "./app/storage";
 import "@fontsource-variable/dm-sans";
 import "@fontsource-variable/source-serif-4";
-import "@fontsource/bravura";
+import "./shared/music/music.css";
 import "./app/style.css";
 import "./features/library/library.css";
 import "./features/practice/rehearsal.css";
@@ -15,7 +15,7 @@ import {
   RouterProvider,
 } from "@tanstack/react-router";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { cache, library } from "./app/queries";
+import { cache, library, score } from "./app/queries";
 import { Loading } from "./shared/ui/Loading";
 import { reportQuery } from "./features/scoring/reportQuery";
 import { Layout } from "./app/Layout";
@@ -93,6 +93,8 @@ const router = createRouter({
     createRoute({
       getParentRoute: () => root,
       path: "/rehearse/$id",
+      // Links preload their route when touched, so the song is on its way before the page opens.
+      loader: ({ params }) => void cache.prefetchQuery(score(params.id)),
       validateSearch: (params) => ({ part: typeof params.part === "string" ? params.part : undefined }),
       component: lazyRouteComponent(() => import("./features/practice/modes/Rehearse"), "Rehearse"),
     }),
@@ -137,12 +139,12 @@ const router = createRouter({
   ]),
 });
 const app = createRoot(document.getElementById("root")!);
+void cache.prefetchQuery(library);
 app.render(<Loading />);
 void initializeAuth().then(() => {
   resumeUploads();
   practice.inputId = readSetting(preference("microphone")) ?? "";
   practice.offset = storedDelay(readSetting(preference("delay")));
-  void cache.prefetchQuery(library);
   app.render(
     <QueryClientProvider client={cache}>
       <RouterProvider router={router} />
