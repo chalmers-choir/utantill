@@ -20,15 +20,15 @@ Logs are one JSON object per line in the [format all CSK apps share](https://git
 
 The names follow the [application contract](https://github.com/chalmers-choir/.github/blob/main/docs/application-contract.md#configuration).
 
-| Variable                                                               | Value                                                                                                 |
-| ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`                                                         | PostgreSQL 17                                                                                         |
-| `ENVIRONMENT`                                                          | `staging`, `production` and so on. Prerelease notes stay hidden in production and when it is missing. |
-| `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | A private bucket for source archives. Required.                                                       |
-| `S3_REGION`                                                            | Defaults to `garage`                                                                                  |
-| `APP_ORIGIN`                                                           | Public origin, for example `https://utantill.chalmerssangkor.se`                                      |
-| `OIDC_ISSUER`                                                          | `https://portal.chalmerssangkor.se/api/auth`                                                          |
-| `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`                                 | From the Hub client                                                                                   |
+| Variable                                                               | Value                                                                                                                          |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `DATABASE_URL`                                                         | PostgreSQL 17                                                                                                                  |
+| `ENVIRONMENT`                                                          | `staging`, `production` and so on. Prerelease notes and the STG or DEV badge stay hidden in production and when it is missing. |
+| `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | A private bucket for source archives. Required.                                                                                |
+| `S3_REGION`                                                            | Defaults to `garage`                                                                                                           |
+| `APP_ORIGIN`                                                           | Public origin, for example `https://utantill.chalmerssangkor.se`                                                               |
+| `OIDC_ISSUER`                                                          | `https://portal.chalmerssangkor.se/api/auth`                                                                                   |
+| `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`                                 | From the Hub client                                                                                                            |
 
 If `APP_ORIGIN` or a Hub setting is missing, the app runs with guest playback only.
 

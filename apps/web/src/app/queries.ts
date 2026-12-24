@@ -1,6 +1,7 @@
 import { QueryClient, queryOptions } from "@tanstack/react-query";
 import type { SongRecord, SongSummary } from "@utantill/core/api";
 import { unroll, type Performance } from "@utantill/core/score";
+import type { Options } from "@chalmers-choir/release-notes";
 import { request } from "../features/library/client";
 
 export const cache = new QueryClient({
@@ -11,6 +12,16 @@ export const cache = new QueryClient({
       retry: false,
     },
   },
+});
+// Which deployment this is. The same image runs everywhere, so only the API knows.
+export const environmentQuery = queryOptions({
+  queryKey: ["environment"],
+  queryFn: async ({ signal }): Promise<Options["environment"] | null> => {
+    const response = await fetch("/api/health", { cache: "no-store", signal });
+    if (!response.ok) throw Error("Utantill is unavailable");
+    return (await response.json()).environment ?? null;
+  },
+  staleTime: Infinity,
 });
 export const library = queryOptions({
   queryKey: ["library"],

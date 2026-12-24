@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { auth, singer } from "./auth";
+import { EnvironmentBadge } from "./EnvironmentBadge";
 import { Headphones, LogOut, LogIn } from "lucide-react";
 import { SettingsModal } from "../features/practice/calibration/SettingsModal";
 
@@ -11,6 +12,7 @@ export function Header() {
           <img src="/mark.svg" width="37" alt="" />
           Utantill
         </Link>
+        <EnvironmentBadge />
         <nav>
           <Link to="/library">Library</Link>
           {singer && <Link to="/setlists">Setlists</Link>}
