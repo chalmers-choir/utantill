@@ -1,0 +1,24 @@
+{
+  "version": "0.0.11",
+  "date": "2026-12-24",
+  "locales": {
+    "en": {
+      "summary": "Missing bars now blurs the music you should remember.",
+      "changes": [
+        {
+          "title": "Blurred bars",
+          "description": "In Missing bars, the hidden bars are blurred and follow the rest of the score. Choose Reveal to check yourself."
+        }
+      ]
+    },
+    "sv": {
+      "summary": "Missing bars suddar nu ut de takter du ska minnas.",
+      "changes": [
+        {
+          "title": "Suddiga takter",
+          "description": "I Missing bars är de dolda takterna suddiga och följer med resten av noterna. Välj Reveal för att kontrollera dig själv."
+        }
+      ]
+    }
+  }
+}
