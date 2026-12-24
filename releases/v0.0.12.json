@@ -1,0 +1,24 @@
+{
+  "version": "0.0.12",
+  "date": "2026-12-24",
+  "locales": {
+    "en": {
+      "summary": "Songs open faster, especially on a slow connection.",
+      "changes": [
+        {
+          "title": "Notes show right away",
+          "description": "The notes now appear together with the staff, and the app downloads much less."
+        }
+      ]
+    },
+    "sv": {
+      "summary": "Sånger öppnas snabbare, särskilt med långsam uppkoppling.",
+      "changes": [
+        {
+          "title": "Noterna syns direkt",
+          "description": "Noterna visas nu samtidigt som notsystemet, och appen laddar ner mycket mindre."
+        }
+      ]
+    }
+  }
+}
