@@ -1,0 +1,24 @@
+{
+  "version": "0.0.13",
+  "date": "2026-12-24",
+  "locales": {
+    "en": {
+      "summary": "The tempo is right again when the music jumps back.",
+      "changes": [
+        {
+          "title": "Tempo after repeats",
+          "description": "When a song jumps back to an earlier place, it plays in the tempo that belongs there."
+        }
+      ]
+    },
+    "sv": {
+      "summary": "Tempot blir rätt igen när musiken hoppar tillbaka.",
+      "changes": [
+        {
+          "title": "Tempo efter repriser",
+          "description": "När en sång hoppar tillbaka till ett tidigare ställe spelas den i det tempo som gäller där."
+        }
+      ]
+    }
+  }
+}
