@@ -15,7 +15,7 @@ export const glyphs: Record<string, string> = {
 
 export function TimeSignature({ meter, x }: { meter: [number, number]; x: number }) {
   return (
-    <g fontFamily="Bravura" fontSize="36" textAnchor="middle">
+    <g fontFamily="Music" fontSize="36" textAnchor="middle">
       {meter.map((value, i) => (
         <text key={i} x={x} y={i ? 9 : -9}>
           {Array.from(String(value), (digit) => String.fromCodePoint(0xe080 + Number(digit))).join("")}
@@ -77,7 +77,7 @@ export function Note({
       {extra.map((n, i) => (
         <text
           key={i}
-          fontFamily="Bravura"
+          fontFamily="Music"
           fontSize="36"
           x={Math.abs(n.step - step) === 1 ? (down ? -16 : 5) : -5.5}
           y={lineY(n.step)}
@@ -93,19 +93,19 @@ export function Note({
               key={i}
               x={-10 - 14 * i - (down && extra.some((e) => Math.abs(e.step - step) === 1) ? 11 : 0)}
               y={lineY(n.step)}
-              fontFamily="Bravura"
+              fontFamily="Music"
               fontSize="36"
               textAnchor="end"
             >
               {glyphs[n.accidental]}
             </text>
           ))}
-      <text fontFamily="Bravura" fontSize="36" x="-5.5" y={y}>
+      <text fontFamily="Music" fontSize="36" x="-5.5" y={y}>
         {head}
       </text>
       {duration < 4 && <path d={`M${stem} ${lineY(down ? high : low)}V${tip}`} stroke={ink} strokeWidth="1.25" />}
       {duration < 1 && (
-        <text fontFamily="Bravura" fontSize="36" x={stem - 0.6} y={tip}>
+        <text fontFamily="Music" fontSize="36" x={stem - 0.6} y={tip}>
           {duration < 0.25
             ? down
               ? "\ue245"
@@ -149,7 +149,7 @@ export function Note({
 
 export function Rest({ duration, whole }: { duration: number; whole: boolean }) {
   return (
-    <g fontSize="36" fontFamily="Bravura" textAnchor="middle">
+    <g fontSize="36" fontFamily="Music" textAnchor="middle">
       <text y={whole || duration >= 4 ? -9 : 0}>
         {whole || duration >= 4
           ? "\ue4e3"
@@ -181,7 +181,7 @@ export function Signature({
   x: number;
 }) {
   return (
-    <g fontFamily="Bravura" fontSize="36">
+    <g fontFamily="Music" fontSize="36">
       {signatureSteps(fifths || cancel, bass).map((step, i) => (
         <text key={step} x={x + i * 11} y={lineY(step)}>
           {glyphs[cancel ? "♮" : fifths < 0 ? "♭" : "♯"]}

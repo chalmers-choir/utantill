@@ -57,7 +57,6 @@
         "@chalmers-choir/release-notes": "0.2.0",
         "@fontsource-variable/dm-sans": "^5.3.1",
         "@fontsource-variable/source-serif-4": "^5.3.2",
-        "@fontsource/bravura": "^5.3.1",
         "@tanstack/react-query": "^5.108.7",
         "@tanstack/react-router": "^1.171.0",
         "@utantill/core": "workspace:*",
@@ -71,6 +70,7 @@
         "verovio": "^6.4.1",
       },
       "devDependencies": {
+        "@fontsource/bravura": "^5.3.1",
         "@tailwindcss/vite": "^4.3.5",
         "@types/react": "^19.3.3",
         "@types/react-dom": "^19.3.0",

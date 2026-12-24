@@ -217,7 +217,7 @@ export function Staff({
                 {[0, 2, 4, 6, 8].map((step) => (
                   <path key={step} d={`M8 ${lineY(step)}H${sig}`} stroke="#97968f" />
                 ))}
-                <text fontFamily="Bravura" fontSize="36" x="12" y={clef === 3 ? -9 : 9}>
+                <text fontFamily="Music" fontSize="36" x="12" y={clef === 3 ? -9 : 9}>
                   {clefs[clef]}
                 </text>
                 <Signature fifths={key.fifths} bass={clef === 3} x={43} />
@@ -308,7 +308,7 @@ export function Staff({
                           </g>
                         )}
                         {marks && (measure.segno || measure.coda) && (
-                          <text x="8" y="-28" fontFamily="Bravura" fontSize="26" fill="#3d3c38">
+                          <text x="8" y="-28" fontFamily="Music" fontSize="26" fill="#3d3c38">
                             {measure.segno ? "" : ""}
                           </text>
                         )}
