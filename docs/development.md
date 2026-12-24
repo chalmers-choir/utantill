@@ -24,9 +24,25 @@ Start with the [quick start](../README.md#getting-started).
 | `bun run test:cli`         | `tests/cli`: score corrections and the maintenance menu                         | Nothing                        |
 | `bun run test:unit`        | All of the above                                                                | Nothing                        |
 | `bun run test:integration` | `apps/api/test`: HTTP, permissions and persistence in a disposable database     | Docker, or `TEST_DATABASE_URL` |
+| `bun run test:e2e`         | `tests/browser`: the built app in Chromium                                      | The same, and Chromium         |
 | `bun run corpus`           | The importer against real choir scores                                          | The corpus                     |
 
 Put a test where its subject belongs, not where its imports live. A rule about how music is read goes in `tests/music`. Also run `bun run format`, `bun run lint` and `bun run typecheck` before you open a pull request. The [shared CI](https://github.com/chalmers-choir/.github/blob/main/docs/continuous-integration.md) runs everything except the corpus, and also builds and audits dependencies.
+
+### Browser tests
+
+Install Chromium once with `bun run playwright install --only-shell chromium`. `bun run test:e2e` builds the app and serves it on a free port with a disposable database and local sign-in. Arguments go to Playwright, such as `bun run test:e2e recording`. After a failure, open the trace with `bun run playwright show-trace test-results/*/trace.zip`. CI keeps it for seven days as `browser-test-results`.
+
+These tests cover the few flows that would hurt most if they broke. Rules and edge cases belong in the faster suites.
+
+| File               | Flow                                                                                                      |
+| ------------------ | --------------------------------------------------------------------------------------------------------- |
+| `practice.e2e.ts`  | Play a song as a guest, open every rehearsal mode, and use the player on a phone                          |
+| `recording.e2e.ts` | Record a take without a connection, save it later, review it, and keep it from the next singer to sign in |
+| `editor.e2e.ts`    | Resume a draft after leaving the page, and refuse to overwrite a newer version                            |
+| `library.e2e.ts`   | Import a score, keep it from guests, and show its sheet music                                             |
+
+The microphone is a steady tone that `scripts/test-e2e.ts` writes, 30 cents below the soprano's A4 in the score from `fixtures.ts`. The accuracy of a take is therefore known. The tests share a library and run side by side, so give every song a unique title.
 
 ### Corpus
 

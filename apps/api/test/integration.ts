@@ -12,25 +12,11 @@ import { createApp } from "../src/app";
 import { sha256, sourceKey } from "../src/blob";
 import { filesystemStore } from "../src/blob/filesystem";
 import { storageUsage } from "../src/blob/usage";
-import { localUrl } from "../src/db/local";
 import { setUp } from "../src/db/setup";
+import { createTestDatabase } from "./database";
 
-// A disposable database: the migration names the public schema explicitly.
-if (!process.env.TEST_DATABASE_URL) {
-  const up = Bun.spawn(["bun", "run", "db:up"], {
-    cwd: fileURLToPath(new URL("../../..", import.meta.url)),
-    stdout: "inherit",
-    stderr: "inherit",
-  });
-  if (await up.exited) throw new Error("Could not start the local database.");
-}
-const server = process.env.TEST_DATABASE_URL || localUrl;
-const name = "test_" + randomUUID().replaceAll("-", "");
-const admin = postgres(server, { max: 1, onnotice: () => {} });
-await admin.unsafe(`CREATE DATABASE ${name}`);
-const url = new URL(server);
-url.pathname = "/" + name;
-const sql = postgres(url.href, { max: 2, onnotice: () => {} });
+const database = await createTestDatabase();
+const sql = postgres(database.url, { max: 2, onnotice: () => {} });
 const blobDir = await mkdtemp(join(tmpdir(), "utantill-blobs-"));
 const migrations = fileURLToPath(new URL("../drizzle", import.meta.url));
 try {
@@ -371,7 +357,6 @@ try {
   console.log("PostgreSQL integration checks passed");
 } finally {
   await sql.end();
-  await admin.unsafe(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
-  await admin.end();
+  await database.drop();
   await rm(blobDir, { recursive: true, force: true });
 }

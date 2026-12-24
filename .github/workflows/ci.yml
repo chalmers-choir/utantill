@@ -10,4 +10,5 @@ jobs:
     uses: chalmers-choir/.github/.github/workflows/app-ci.yml@b23092f15a54b78122722c80341ec4268799610d # v2.2.0
     with:
       integration: true
+      e2e: true
       audit: true

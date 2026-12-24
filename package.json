@@ -16,6 +16,7 @@
     "build": "bun run --filter \"./apps/*\" build",
     "start": "bun run db:up && bun apps/api/src/local.ts",
     "test:integration": "bun apps/api/test/integration.ts",
+    "test:e2e": "LOG_LEVEL=warn bun scripts/test-e2e.ts",
     "test:unit": "bun test tests",
     "test:music": "bun test tests/music",
     "test:app": "bun test tests/app",
@@ -25,6 +26,7 @@
   },
   "packageManager": "bun@1.4.5",
   "devDependencies": {
+    "@playwright/test": "1.66.1",
     "@types/bun": "^1.4.5",
     "@types/node": "^26.6.12",
     "@utantill/core": "workspace:*",
