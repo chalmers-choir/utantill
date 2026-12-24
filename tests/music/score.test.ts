@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { demo } from "@utantill/core/music";
+import { tempoClock, tempoLabel } from "@utantill/core/tempo";
 import {
   fromLegacy,
   playOrder,
@@ -87,6 +88,100 @@ describe("playOrder", () => {
       [1, 1],
       [0, 2],
       [1, 2],
+    ]);
+  });
+});
+
+describe("tempo in played order", () => {
+  const q = TPQ;
+  type Marks = Score["tempos"];
+  const tempos = (measures: Partial<Measure>[], marks: Marks, throughs = 1) =>
+    unroll({ ...score(measures), tempos: marks, throughs }, { id: "x", revision: 1 }).tempos!.map((t) => [
+      t.start,
+      t.end,
+      t.bpm,
+    ]);
+  const rit = (m: number): Marks[number] => ({ m, offset: 0, bpm: 60, ramp: bar });
+
+  test("a repeat restores the tempo, and the last pass carries on", () => {
+    expect(tempos([{}, { repeatEnd: 2 }, {}], [rit(1)])).toEqual([
+      [4, 8, 60],
+      [8, 8, 100],
+      [12, 16, 60],
+    ]);
+  });
+  test("each time through starts at the opening tempo", () => {
+    expect(tempos([{}, {}], [rit(1)], 3)).toEqual([
+      [4, 8, 60],
+      [8, 8, 100],
+      [12, 16, 60],
+      [16, 16, 100],
+      [20, 24, 60],
+    ]);
+  });
+  test("a rit. in the first ending does not reach the second pass or the second ending", () => {
+    // Measure 4 is repeated too, and was first reached at 100.
+    const s = [{}, { ending: [1], repeatEnd: 2 }, { ending: [2] }, { repeatStart: true }, { repeatEnd: 2 }];
+    expect(tempos(s, [rit(1)])).toEqual([
+      [4, 8, 60],
+      [8, 8, 100],
+    ]);
+  });
+  test("D.S. restores the tempo at the segno, and the coda carries on", () => {
+    const s: Partial<Measure>[] = [
+      {},
+      { segno: true, toCoda: true },
+      { jump: { to: "segno", until: "coda" } },
+      { coda: true },
+    ];
+    const marks: Marks = [
+      { m: 0, offset: q, bpm: 80 },
+      { m: 2, offset: 0, bpm: 120 },
+    ];
+    expect(tempos(s, marks)).toEqual([
+      [1, 1, 80],
+      [8, 8, 120],
+      [12, 12, 80],
+    ]);
+  });
+  test("a mark on the target measure is used as written", () => {
+    expect(
+      tempos(
+        [{}, { repeatStart: true, repeatEnd: 2 }],
+        [
+          { m: 1, offset: 0, bpm: 80 },
+          { m: 1, offset: q, bpm: 60 },
+        ],
+      ),
+    ).toEqual([
+      [4, 4, 80],
+      [5, 5, 60],
+      [8, 8, 80],
+      [9, 9, 60],
+    ]);
+  });
+  test("a ramp on the target measure starts from the restored tempo", () => {
+    const s = { ...score([{ repeatEnd: 2 }]), tempos: [rit(0)] };
+    const p = unroll(s, { id: "x", revision: 1 });
+    expect(p.tempos).toEqual([
+      { start: 0, end: 4, bpm: 60 },
+      { start: 4, end: 4, bpm: 100 },
+      { start: 4, end: 8, bpm: 60 },
+    ]);
+    expect(tempoLabel(p, 2)).toBe("♩ = 100 rit. → 60");
+    const clock = tempoClock(p);
+    expect([clock.bpm(4), clock.bpm(6), clock.time(8)]).toEqual([100, 80, 2 * clock.time(4)]);
+  });
+  test("a jump cuts a ramp short, and resumes one that ran into the target", () => {
+    expect(tempos([{ repeatEnd: 2 }, {}], [{ m: 0, offset: 0, bpm: 60, ramp: 2 * bar }])).toEqual([
+      [0, 4, 80],
+      [4, 4, 100],
+      [4, 12, 60],
+    ]);
+    expect(tempos([{}, { repeatStart: true, repeatEnd: 2 }], [{ m: 0, offset: 0, bpm: 60, ramp: 2 * bar }])).toEqual([
+      [0, 8, 60],
+      [8, 8, 80],
+      [8, 12, 60],
     ]);
   });
 });

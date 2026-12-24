@@ -50,7 +50,10 @@ export function tempoClock(score: Timing, playback = score.bpm) {
 
 export function tempoLabel(score: Timing, index: number) {
   const m = score.tempos![index];
-  const previous = score.tempos![index - 1]?.bpm ?? score.bpm;
+  const last = score.tempos![index - 1];
+  const previous = last?.bpm ?? score.bpm;
   if (m.start === m.end) return "♩ = " + m.bpm;
-  return (m.bpm < previous ? "rit." : "accel.") + " → " + m.bpm;
+  // A ramp may start where the tempo was just set. They share one label.
+  const from = last?.start === m.start ? `♩ = ${previous} ` : "";
+  return from + (m.bpm < previous ? "rit." : "accel.") + " → " + m.bpm;
 }
