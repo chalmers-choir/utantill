@@ -2,11 +2,18 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Without viewport-fit=cover, iOS reports 0 for env(safe-area-inset-*), and iPhone's rounded corners cut off the page. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <!-- Only the website and Bookie may be found through search engines. -->
     <meta name="robots" content="noindex" />
     <title>Utantill · Choir practice</title>
-    <link rel="icon" href="/mark.svg" />
+    <meta name="description" content="Choir practice for Chalmers Sångkör" />
+    <meta name="theme-color" content="#fffefa" />
+    <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="apple-mobile-web-app-title" content="Utantill" />
   </head>
   <body>
     <div id="root"></div>

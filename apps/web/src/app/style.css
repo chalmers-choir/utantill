@@ -14,6 +14,7 @@
   --header: 54px;
   --title: 87px;
   --margin: 18px;
+  --insets: calc(env(safe-area-inset-top) + env(safe-area-inset-bottom));
 }
 button,
 a,
@@ -59,8 +60,22 @@ nav,
 .controls {
   justify-content: space-between;
 }
+/* Keeps clear of iPhone's status bar, rounded corners and home indicator. */
+body {
+  padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+/* Keeps what scrolls past from showing behind the status bar. */
+body::before {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 1;
+  height: env(safe-area-inset-top);
+  background: #fffefa;
+  content: "";
+}
 header {
-  height: var(--header);
+  height: calc(var(--header) + env(safe-area-inset-top));
+  padding-top: env(safe-area-inset-top);
   background: #fffefa;
   border-bottom: 1px solid #e7e4dc;
 }
@@ -195,17 +210,18 @@ h1 {
   position: relative;
 }
 main:not(.history, .review) .player {
-  height: clamp(608px, calc(100dvh - var(--header) - var(--title) - var(--margin)), 910px);
+  height: clamp(608px, calc(100dvh - var(--header) - var(--title) - var(--margin) - var(--insets)), 910px);
 }
 .focus {
   position: fixed;
   inset: 0;
   width: 100%;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   background: white;
   z-index: 2;
 }
 main.focus:not(.history) .player {
-  height: 100dvh;
+  height: calc(100dvh - var(--insets));
   border: none;
   border-radius: 0;
   overflow: auto;
@@ -431,7 +447,7 @@ input[type="range"]::-moz-range-thumb {
   transform: translate(-50%, -50%);
   width: min(450px, 94vw);
   padding: 26px;
-  max-height: 90dvh;
+  max-height: calc(90dvh - var(--insets));
   overflow: auto;
 }
 h2 {
@@ -522,7 +538,7 @@ h2 {
   }
   main:not(.history, .review) .player {
     min-height: 0;
-    height: max(545px, calc(100dvh - var(--header) - var(--title) - var(--margin)));
+    height: max(545px, calc(100dvh - var(--header) - var(--title) - var(--margin) - var(--insets)));
   }
 }
 @media (max-width: 1000px) {
@@ -712,7 +728,7 @@ h2 {
     padding: 0 14px 8px;
   }
   main:not(.history, .review) .player {
-    height: max(565px, calc(100dvh - var(--header) - var(--title) - var(--margin)));
+    height: max(565px, calc(100dvh - var(--header) - var(--title) - var(--margin) - var(--insets)));
   }
   .score {
     margin: 3px 0;

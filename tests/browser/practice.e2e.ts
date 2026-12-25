@@ -66,4 +66,26 @@ test.describe("on a phone", () => {
     // Nothing may push the page sideways.
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   });
+
+  test("the player stays clear of the status bar and home indicator on an iPhone", async ({ page }) => {
+    const insets = { top: 59, bottom: 34 };
+    await page.setViewportSize({ width: 393, height: 852 });
+    const devtools = await page.context().newCDPSession(page);
+    await devtools.send("Emulation.setSafeAreaInsetsOverride", { insets });
+    await page.goto("/rehearse/ode-to-joy");
+
+    // Chromium applies the insets either way, but iOS reports 0 without this.
+    await expect(page.locator('meta[name="viewport"]')).toHaveAttribute("content", /viewport-fit=cover/);
+    const library = await page.getByRole("link", { name: "Utantill library" }).boundingBox();
+    expect(library!.y).toBeGreaterThanOrEqual(insets.top);
+
+    await page.getByRole("link", { name: "Open score" }).tap();
+    const player = page.locator(".player");
+    const bottom = async () => (await player.boundingBox())!.y + (await player.boundingBox())!.height;
+    expect(await bottom()).toBeLessThanOrEqual(852 - insets.bottom);
+
+    await page.getByRole("button", { name: "Toggle focus mode" }).tap();
+    expect((await player.boundingBox())!.y).toBe(insets.top);
+    expect(await bottom()).toBe(852 - insets.bottom);
+  });
 });
