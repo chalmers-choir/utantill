@@ -166,7 +166,7 @@ export function WhatsNew() {
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/40" />
         <Dialog.Content
           lang={locale}
-          className="fixed top-1/2 left-1/2 z-50 max-h-[90dvh] w-[92vw] max-w-lg -translate-1/2 space-y-4 overflow-y-auto rounded-xl bg-white p-6 shadow-xl"
+          className="fixed top-1/2 left-1/2 z-50 max-h-[calc(90dvh-var(--insets))] w-[92vw] max-w-lg -translate-1/2 space-y-4 overflow-y-auto rounded-xl bg-white p-6 shadow-xl"
         >
           <Dialog.Title className="pr-10">{t.title}</Dialog.Title>
           <Dialog.Description>
