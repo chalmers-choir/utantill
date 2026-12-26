@@ -27,12 +27,12 @@
   "packageManager": "bun@1.5.0",
   "devDependencies": {
     "@playwright/test": "1.66.1",
-    "@types/bun": "^1.4.5",
+    "@types/bun": "1.5.0",
     "@types/node": "^26.6.12",
     "@utantill/core": "workspace:*",
     "fflate": "^0.8.4",
-    "oxfmt": "0.83.0",
-    "oxlint": "1.98.0",
+    "oxfmt": "0.84.0",
+    "oxlint": "1.99.0",
     "typescript": "^5.9.3"
   },
   "workspaces": [
