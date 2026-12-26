@@ -22,7 +22,7 @@
     "pdf-lib": "^1.17.1",
     "postgres": "^4.3.0",
     "zod": "4.6.7",
-    "@chalmers-choir/auth": "github:chalmers-choir/csk-shared#bb25bfdb2ef169dc6c3b96a7af2c8cda58af5e46"
+    "@chalmers-choir/auth": "0.1.1"
   },
   "devDependencies": {
     "drizzle-kit": "1.0.0-rc.6",
