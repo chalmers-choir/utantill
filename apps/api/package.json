@@ -19,10 +19,10 @@
     "hono": "5.0.5",
     "midi-file": "^1.2.4",
     "music-metadata": "13.8.0",
-    "openid-client": "6.9.1",
     "pdf-lib": "^1.17.1",
     "postgres": "^4.3.0",
-    "zod": "4.6.7"
+    "zod": "4.6.7",
+    "@chalmers-choir/auth": "github:chalmers-choir/csk-shared#bb25bfdb2ef169dc6c3b96a7af2c8cda58af5e46"
   },
   "devDependencies": {
     "drizzle-kit": "1.0.0-rc.6",

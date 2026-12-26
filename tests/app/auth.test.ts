@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createAuthenticatedApp } from "../../apps/api/src/auth/routes";
 import { log } from "../../apps/api/src/log";
+const state = "s".repeat(43);
+
 import { canEditLibrary, createHubSignIn, displayName, hubStatus, readHubConfig } from "../../apps/api/src/auth/hub";
 
 const origin = "http://127.0.0.1:5173";
@@ -75,6 +77,7 @@ test("sends the request ID along to Hub", async (t) => {
     OIDC_ISSUER: "https://hub.example",
     OIDC_CLIENT_ID: "utantill",
     OIDC_CLIENT_SECRET: "hub-client-secret",
+    COOKIE_SECRET: "x".repeat(32),
     APP_ORIGIN: "https://utantill.example",
   })!;
   const sent: (string | null)[] = [];
@@ -96,7 +99,7 @@ test("a failed Hub sign-in is logged with its reason", async (t) => {
     cookieSecret: crypto.randomUUID(),
     begin: async () => ({
       authorization: new URL("https://hub.example/login"),
-      transaction: { verifier: "verifier", state: "state", nonce: "nonce" },
+      transaction: { verifier: "v".repeat(43), state, nonce: "n".repeat(43), startedAt: Date.now() },
     }),
     finish: async () => {
       throw failure;
@@ -109,23 +112,47 @@ test("a failed Hub sign-in is logged with its reason", async (t) => {
   const finish = (query: string, headers: Record<string, string> = { cookie }) =>
     app.request("/api/auth/callback?" + query, { headers });
 
-  await finish("code=1&state=state", {});
+  await finish("code=1&state=" + state, {});
   await finish("code=1&state=other");
-  await finish("error=access_denied&state=state");
+  await finish("error=access_denied&state=" + state);
   assert.deepEqual(
     warn.mock.calls.map((call) => call.arguments),
     [
       ["auth.sign_in_failed", { method: "hub", reason: "expired" }],
-      ["auth.sign_in_failed", { method: "hub", reason: "state_mismatch", err: failure }],
-      ["auth.sign_in_failed", { method: "hub", reason: "refused_by_hub", err: failure }],
+      ["auth.sign_in_failed", { method: "hub", reason: "state_mismatch" }],
+      ["auth.sign_in_failed", { method: "hub", reason: "refused_by_hub" }],
     ],
   );
   assert.equal(error.mock.callCount(), 0);
 
-  const response = await finish("code=1&state=state");
+  const response = await finish("code=1&state=" + state);
   assert.equal(response.headers.get("location"), "/?login=failed");
   assert.deepEqual(error.mock.calls[0].arguments, [
     "auth.sign_in_failed",
-    { method: "hub", reason: "exchange_failed", err: failure },
+    { method: "hub", reason: "exchange_failed" },
   ]);
+});
+
+test("signed session expires absolutely, rejects tampering and legacy cookies, and clears on logout", async (t) => {
+  let now = Date.now();
+  t.mock.method(Date, "now", () => now);
+  const app = createAuthenticatedApp({ local: true, issuer: "local", origin, cookieSecret: crypto.randomUUID() });
+  const response = await app.request(path, login("alice"));
+  const cookie = response.headers.get("set-cookie")!.split(";")[0];
+  assert.match(cookie, /^utantill_session=/);
+  assert.match(response.headers.get("set-cookie")!, /HttpOnly; SameSite=Lax/);
+  const user = async (cookie: string) =>
+    (await (await app.request("/api/auth/session", { headers: { cookie } })).json()).user;
+  assert.equal((await user(cookie)).canEdit, true);
+  assert.equal((await user(cookie)).expires, now + 12 * 60 * 60 * 1000);
+  assert.equal(await user(cookie.slice(0, -1) + "!"), null);
+  assert.equal(await user("utantill-session=legacy"), null);
+  const cleared = await app.request("/api/auth/logout", { method: "POST", headers: { origin, cookie } });
+  assert.equal(cleared.status, 303);
+  assert.ok(cleared.headers.getSetCookie().every((item) => item.includes("Max-Age=0")));
+  // Stateless sessions cannot individually revoke a copied cookie yet.
+  now += 12 * 60 * 60 * 1000 - 1;
+  assert.equal((await user(cookie)).canEdit, true);
+  now += 1;
+  assert.equal(await user(cookie), null);
 });

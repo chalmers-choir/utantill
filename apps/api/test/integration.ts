@@ -14,6 +14,7 @@ import { filesystemStore } from "../src/blob/filesystem";
 import { storageUsage } from "../src/blob/usage";
 import { setUp } from "../src/db/setup";
 import { createTestDatabase } from "./database";
+import { checkHubAuth } from "./auth";
 
 const database = await createTestDatabase();
 const sql = postgres(database.url, { max: 2, onnotice: () => {} });
@@ -25,6 +26,7 @@ try {
   await setUp(db, migrations);
   const blobs = filesystemStore(blobDir);
   const origin = "https://utantill.example";
+  const state = "s".repeat(43);
   const app = createApp(
     db,
     {
@@ -34,13 +36,17 @@ try {
       async begin() {
         return {
           authorization: new URL("https://hub.example/login"),
-          transaction: { verifier: "verifier", state: "state", nonce: "nonce" },
+          transaction: { verifier: "v".repeat(43), state, nonce: "n".repeat(43), startedAt: Date.now() },
         };
       },
       async finish(search, transaction) {
-        assert.equal(transaction.state, "state");
+        assert.equal(transaction.state, state);
         const subject = new URLSearchParams(search).get("code")!;
-        return { subject, canEdit: subject === "alice", name: subject === "alice" ? "Alice A" : "Bob B" };
+        return {
+          subject,
+          canEdit: subject === "alice",
+          name: subject === "alice" ? "Alice A" : "Bob B",
+        };
       },
     },
     blobs,
@@ -48,11 +54,13 @@ try {
   async function signIn(code: string) {
     const start = await app.request("/api/auth/login");
     const login = start.headers.get("set-cookie")!.split(";")[0];
-    const callback = await app.request("/api/auth/callback?code=" + code, { headers: { cookie: login } });
+    const callback = await app.request("/api/auth/callback?code=" + code + "&state=" + state, {
+      headers: { cookie: login },
+    });
     assert.equal(callback.headers.get("location"), "/");
     const cookie = callback.headers
       .getSetCookie()
-      .find((c) => c.startsWith("__Host-utantill-session="))!
+      .find((c) => c.startsWith("__Host-utantill_session="))!
       .split(";")[0];
     const headers = { cookie, origin };
     const { user } = await (await app.request("/api/auth/session", { headers })).json();
@@ -354,6 +362,7 @@ try {
   const logout = await app.request("/api/auth/logout", { method: "POST", headers: alice.headers });
   assert.equal(logout.status, 303);
   assert.match(logout.headers.get("set-cookie")!, /Max-Age=0/i);
+  await checkHubAuth(db, blobs);
   console.log("PostgreSQL integration checks passed");
 } finally {
   await sql.end();

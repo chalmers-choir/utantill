@@ -31,8 +31,9 @@ The names follow the [application contract](https://github.com/chalmers-choir/.g
 | `APP_ORIGIN`                                                           | Public origin, for example `https://utantill.chalmerssangkor.se`                                                               |
 | `OIDC_ISSUER`                                                          | `https://portal.chalmerssangkor.se/api/auth`                                                                                   |
 | `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`                                 | From the Hub client                                                                                                            |
+| `COOKIE_SECRET`                                                        | Separate random secret of at least 32 characters (generate with `openssl rand -hex 32`); not the OIDC client secret.           |
 
-If `APP_ORIGIN` or a Hub setting is missing, the app runs with guest playback only.
+Before deploying the shared-auth release, configure a distinct `COOKIE_SECRET` in every environment. If `APP_ORIGIN` or a Hub setting is missing, the app runs with guest playback only. Invalid values are rejected at startup; old signed-cookie sessions are not accepted after upgrading.
 
 ## Sign-in and permissions
 
@@ -44,7 +45,7 @@ Register a Hub Login Client with the scopes `openid` and `profile`, client secre
 | Singer (any Hub user) | Also open members' songs, download source archives, comment, record, and see their own takes |
 | Editor                | Also import, edit and delete songs, change visibility and arrange setlists                   |
 
-Editors have the exact role `utantill-admin` in the UserInfo claim `https://chalmerssangkor.se/claims/utantill-roles`. Roles are read at sign-in, so sign out and in again after a change. Sessions last 12 hours. Changing the client secret signs everyone out.
+Editors have the exact role `utantill-admin` in the UserInfo claim `https://chalmerssangkor.se/claims/utantill-roles`. Roles are read at sign-in, so sign out and in again after a change. Sessions last 12 absolute hours in signed, HttpOnly cookies. This initial shared-auth adoption intentionally preserves stateless sessions until database-backed sessions and OIDC back-channel logout are implemented in a separate phase. Local logout clears the cookie; copied cookies are valid until expiration. The old signed-cookie login is invalidated once when upgrading; existing library and take ownership stays unchanged. Changing `COOKIE_SECRET` invalidates existing cookies independently of the OIDC client secret. If UserInfo cannot be verified, a valid ID token still establishes a singer, without editing rights.
 
 New songs are visible to members until an editor chooses otherwise. Check that the choir may share a work before making it public.
 

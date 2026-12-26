@@ -1,15 +1,14 @@
 import { createHash } from "node:crypto";
+import { createAuthCookies, cookieSessions, isLoginTransaction } from "@chalmers-choir/auth";
 import { requestLogger } from "@chalmers-choir/logging/hono";
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import type { Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { compress } from "hono/compress";
-import { deleteCookie, getSignedCookie, setSignedCookie } from "hono/cookie";
 import { log } from "../log";
-import { hubCallbackPath, type HubSignIn, type SignInTransaction } from "./hub";
+import { hubCallbackPath, type HubSignIn } from "./hub";
 
-const lifetime = 12 * 60 * 60;
-// `name` is the display name for comments. Sessions issued before it existed lack it.
+// Keep existing stateless sessions for the initial shared-auth adoption.
 export type Session = { singer: string; expires: number; canEdit?: boolean; name?: string };
 export type AppEnv = { Variables: { user?: Session } };
 export type Api = OpenAPIHono<AppEnv>;
@@ -74,6 +73,19 @@ const logoutRoute = createRoute({
   },
 });
 
+type SessionData = Omit<Session, "expires">;
+function isSessionData(value: unknown): value is SessionData {
+  if (!value || typeof value !== "object") return false;
+  const data = value as Partial<SessionData>;
+  return (
+    typeof data.singer === "string" &&
+    /^[a-f0-9]{64}$/.test(data.singer) &&
+    typeof data.canEdit === "boolean" &&
+    typeof data.name === "string" &&
+    data.name.length <= 100
+  );
+}
+
 export function createAuthenticatedApp(hub?: SignIn) {
   const app: Api = new OpenAPIHono<AppEnv>({
     defaultHook: (result, c) => {
@@ -101,27 +113,24 @@ export function createAuthenticatedApp(hub?: SignIn) {
     await next();
   });
   const local = !!hub && "local" in hub;
-  const secure = hub?.origin.startsWith("https:") ?? false;
-  const options = { httpOnly: true, secure, sameSite: "Lax", path: "/" } as const;
-  const prefix = secure ? "__Host-utantill-" : "utantill-";
-  const session = prefix + "session";
-  const login = prefix + "login";
-  // Bind signatures to the cookie purpose and client configuration.
-  const key = (name: string) => JSON.stringify(["roles-v2", name, hub?.origin, hub?.issuer, hub?.cookieSecret]);
+  const cookies =
+    hub && createAuthCookies({ origin: new URL(hub.origin), repository: "utantill", cookieSecret: hub.cookieSecret });
+  const sessions = cookies && cookieSessions(cookies, isSessionData);
+  const cookieHeader = (c: Context) => c.req.header("Cookie");
+  const sessionValue = (c: Context) => cookies?.read("session", cookieHeader(c));
 
-  async function read<T extends { expires: number }>(c: Context, name: string) {
-    if (!hub) return;
-    const value = await getSignedCookie(c, key(name), name);
-    if (!value) return;
-    const data = JSON.parse(value) as T;
-    return data.expires > Date.now() ? data : undefined;
+  async function readSession(c: Context): Promise<Session | undefined> {
+    const row = await sessions?.read(sessionValue(c));
+    if (!row) return undefined;
+    return { singer: row.data.singer, canEdit: row.data.canEdit, name: row.data.name, expires: row.expiresAt };
   }
 
   app.use("/api/*", async (c, next) => {
     const { path, method } = c.req;
     // Song data depends on who asks, so no response may be shared.
     c.header("Cache-Control", "private, no-store");
-    const user = await read<Session>(c, session);
+    if (method === "GET" && (path === "/api/health" || path === "/api/openapi.json")) return next();
+    const user = await readSession(c);
     c.set("user", user);
     // Public reads filter by visibility themselves.
     if (
@@ -151,19 +160,16 @@ export function createAuthenticatedApp(hub?: SignIn) {
   });
 
   app.openapi(sessionRoute, async (c) => {
-    const user = await read<Session>(c, session);
-    return c.json({ enabled: !!hub, local, user: user ?? null });
+    return c.json({ enabled: !!hub, local, user: userOf(c) ?? null });
   });
 
   async function signIn(c: Context, issuer: string, subject: string, canEdit: boolean, name: string) {
+    if (!sessions) throw new Error("Missing session configuration");
     const singer = createHash("sha256")
       .update(JSON.stringify([issuer, subject]))
       .digest("hex");
-    const user: Session = { singer, canEdit, name, expires: Date.now() + lifetime * 1000 };
-    await setSignedCookie(c, session, JSON.stringify(user), key(session), {
-      ...options,
-      maxAge: lifetime,
-    });
+    const started = await sessions.start({ singer, canEdit, name });
+    c.header("Set-Cookie", started.cookie, { append: true });
     log.audit("auth.signed_in", { method: local ? "local" : "hub", actorId: singer, canEdit });
     return c.redirect("/");
   }
@@ -178,30 +184,21 @@ export function createAuthenticatedApp(hub?: SignIn) {
   }
 
   app.openapi(loginRoute, async (c) => {
-    if (!hub || local) return c.text("CSK Hub login is not configured.", 503);
+    if (!hub || local || !cookies) return c.text("CSK Hub login is not configured.", 503);
     try {
       const { authorization, transaction } = await hub.begin();
-      await setSignedCookie(
-        c,
-        login,
-        JSON.stringify({
-          ...transaction,
-          expires: Date.now() + 600_000,
-        }),
-        key(login),
-        { ...options, maxAge: 600 },
-      );
+      c.header("Set-Cookie", cookies.set("login", cookies.seal("login", transaction)));
       return c.redirect(authorization.href);
-    } catch (error) {
-      log.error("auth.sign_in_failed", { method: "hub", reason: "start_failed", err: error });
+    } catch {
+      log.error("auth.sign_in_failed", { method: "hub", reason: "start_failed" });
       return c.redirect("/?login=failed");
     }
   });
 
   app.openapi(callbackRoute, async (c) => {
-    const transaction = await read<SignInTransaction & { expires: number }>(c, login);
-    deleteCookie(c, login, options);
-    if (!hub || local) return c.redirect("/?login=failed");
+    if (!hub || local || !cookies) return c.redirect("/?login=failed");
+    const transaction = cookies.open("login", cookies.read("login", cookieHeader(c)), isLoginTransaction)?.data;
+    c.header("Set-Cookie", cookies.clear("login"), { append: true });
     if (!transaction) {
       log.warn("auth.sign_in_failed", { method: "hub", reason: "expired" });
       return c.redirect("/?login=failed");
@@ -210,8 +207,8 @@ export function createAuthenticatedApp(hub?: SignIn) {
     try {
       const { subject, canEdit, name } = await hub.finish(search, transaction);
       return await signIn(c, hub.issuer, subject, canEdit, name);
-    } catch (error) {
-      const failure = { method: "hub", err: error };
+    } catch {
+      const failure = { method: "hub" };
       // A visitor can cause the first two. The rest needs a look.
       if (searchParams.get("state") !== transaction.state)
         log.warn("auth.sign_in_failed", { ...failure, reason: "state_mismatch" });
@@ -221,10 +218,16 @@ export function createAuthenticatedApp(hub?: SignIn) {
     }
   });
 
-  app.openapi(logoutRoute, (c) => {
-    deleteCookie(c, session, options);
-    deleteCookie(c, login, options);
+  app.openapi(logoutRoute, async (c) => {
+    if (cookies && sessions) {
+      const cleared = await sessions.end();
+      c.header("Set-Cookie", cleared, { append: true });
+      c.header("Set-Cookie", cookies.clear("login"), { append: true });
+      const user = userOf(c);
+      if (user) log.audit("auth.signed_out", { method: local ? "local" : "hub", actorId: user.singer });
+    }
     return c.redirect("/", 303);
   });
+
   return app;
 }
