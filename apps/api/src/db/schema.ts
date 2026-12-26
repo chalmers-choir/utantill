@@ -82,7 +82,8 @@ export const takes = pgTable(
     unique("takes_upload").on(t.singer, t.clientId),
     index("takes_recorded_by_singer")
       .on(t.singer, t.id.desc())
-      .where(sql`${t.recorded}`),
+      // Keep the existing migration predicate qualified after the v1 conversion.
+      .where(sql`"takes"."recorded"`),
     index("takes_song").on(t.songId),
   ],
 );

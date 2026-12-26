@@ -20,7 +20,7 @@ const sql = postgres(database.url, { max: 2, onnotice: () => {} });
 const blobDir = await mkdtemp(join(tmpdir(), "utantill-blobs-"));
 const migrations = fileURLToPath(new URL("../drizzle", import.meta.url));
 try {
-  const db = drizzle(sql);
+  const db = drizzle({ client: sql });
   await setUp(db, migrations);
   await setUp(db, migrations);
   const blobs = filesystemStore(blobDir);
