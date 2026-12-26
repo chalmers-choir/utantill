@@ -19,7 +19,7 @@
     "hono": "^5.0.2",
     "midi-file": "^1.2.4",
     "music-metadata": "^13.5.1",
-    "openid-client": "6.8.9",
+    "openid-client": "6.9.1",
     "pdf-lib": "^1.17.1",
     "postgres": "^4.3.0",
     "zod": "^4.6.7"
