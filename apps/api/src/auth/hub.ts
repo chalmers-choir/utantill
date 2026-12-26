@@ -1,34 +1,17 @@
+import {
+  createHubSignIn as sharedHubSignIn,
+  readHubConfig,
+  remoteLogoutVerifier,
+  type HubConfig,
+  type LoginTransaction,
+} from "@chalmers-choir/auth";
 import { fetchWithRequestId } from "@chalmers-choir/logging";
-import * as oidc from "openid-client";
+import type { Database } from "../db/connection";
 import { log } from "../log";
+import { consumeLogin } from "./sessions";
 
+export { readHubConfig };
 export const hubCallbackPath = "/api/auth/callback";
-
-/** Reads the CSK Hub Login Client settings. Undefined when incomplete. */
-export function readHubConfig(env: NodeJS.ProcessEnv) {
-  const { OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET, APP_ORIGIN } = env;
-  const issuer = OIDC_ISSUER ? URL.parse(OIDC_ISSUER) : null;
-  const origin = APP_ORIGIN ? URL.parse(APP_ORIGIN) : null;
-  const localOrigin = origin?.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(origin.hostname);
-  if (
-    OIDC_ISSUER &&
-    (!issuer || issuer.protocol !== "https:" || issuer.username || issuer.password || issuer.search || issuer.hash)
-  )
-    throw new Error("Invalid OIDC_ISSUER");
-  if (APP_ORIGIN && (!origin || (origin.protocol !== "https:" && !localOrigin) || origin.href !== origin.origin + "/"))
-    throw new Error("Invalid APP_ORIGIN");
-  if (!issuer || !origin || !OIDC_ISSUER || !OIDC_CLIENT_ID || !OIDC_CLIENT_SECRET) return undefined;
-  return {
-    issuer,
-    expectedIssuer: OIDC_ISSUER,
-    origin,
-    clientId: OIDC_CLIENT_ID,
-    clientSecret: OIDC_CLIENT_SECRET,
-  };
-}
-
-export type HubConfig = NonNullable<ReturnType<typeof readHubConfig>>;
-export type SignInTransaction = { verifier: string; state: string; nonce: string };
 
 export function canEditLibrary(info: Record<string, unknown>) {
   const roles = info["https://chalmerssangkor.se/claims/utantill-roles"];
@@ -44,86 +27,50 @@ export function displayName(info: Record<string, unknown>) {
   return "Singer";
 }
 
-export function createHubSignIn(settings: HubConfig) {
-  const redirectUri = new URL(hubCallbackPath, settings.origin).href;
-  let discovery: Promise<oidc.Configuration> | undefined;
-
-  function discover() {
-    discovery ??= oidc
-      .discovery(
-        settings.issuer,
-        settings.clientId,
-        { token_endpoint_auth_method: "client_secret_basic" },
-        oidc.ClientSecretBasic(settings.clientSecret),
-        {
-          timeout: 10,
-          execute: [oidc.enableNonRepudiationChecks],
-          [oidc.customFetch]: fetchWithRequestId as oidc.CustomFetch,
-        },
-      )
-      .then((config) => {
-        if (config.serverMetadata().issuer !== settings.expectedIssuer)
-          throw new Error("CSK Hub discovery issuer mismatch");
-        return config;
-      })
-      .catch((error: unknown) => {
-        discovery = undefined;
-        throw error;
-      });
-    return discovery;
-  }
-
-  async function begin() {
-    const config = await discover();
-    const transaction: SignInTransaction = {
-      verifier: oidc.randomPKCECodeVerifier(),
-      state: oidc.randomState(),
-      nonce: oidc.randomNonce(),
-    };
-    const authorization = oidc.buildAuthorizationUrl(config, {
-      redirect_uri: redirectUri,
-      scope: "openid profile",
-      code_challenge: await oidc.calculatePKCECodeChallenge(transaction.verifier),
-      code_challenge_method: "S256",
-      state: transaction.state,
-      nonce: transaction.nonce,
-    });
-    return { authorization, transaction };
-  }
-
-  async function finish(search: string, transaction: SignInTransaction) {
-    const callback = new URL(redirectUri);
-    callback.search = search;
-    const config = await discover();
-    const tokens = await oidc.authorizationCodeGrant(config, callback, {
-      pkceCodeVerifier: transaction.verifier,
-      expectedState: transaction.state,
-      expectedNonce: transaction.nonce,
-    });
-    const claims = tokens.claims();
-    if (!claims?.sub) throw new Error("Missing Hub subject");
-    // Hub releases roles via UserInfo. Bind the response to the verified ID token.
-    // The ID token establishes singer identity even if role lookup is unavailable.
-    const info = await oidc.fetchUserInfo(config, tokens.access_token, claims.sub).catch((error: unknown) => {
-      log.error("auth.roles_unavailable", { err: error });
-      return undefined;
-    });
-    const canEdit = !!info && canEditLibrary(info);
-    return { subject: claims.sub, canEdit, name: displayName({ ...claims, ...info }) };
-  }
-
+export function createHubSignIn(settings: HubConfig, db: Database) {
+  const hub = sharedHubSignIn(settings, {
+    callbackPath: hubCallbackPath,
+    fetchHub: fetchWithRequestId as NonNullable<Parameters<typeof sharedHubSignIn>[1]["fetchHub"]>,
+    consumeLogin: (digest, expiry) => consumeLogin(db, digest, expiry),
+    allowUnavailableUserInfo: true,
+  });
+  let verifyLogout: ReturnType<typeof remoteLogoutVerifier> | undefined;
   return {
-    begin,
-    finish,
+    begin: hub.begin,
+    async finish(search: string, transaction: LoginTransaction) {
+      const { identity, claims, profile } = await hub.finish(search, transaction);
+      if (!profile) log.warn("auth.roles_unavailable", { reason: "userinfo_unavailable" });
+      return {
+        identity,
+        canEdit: !!profile && canEditLibrary(profile),
+        name: displayName({ ...claims, ...profile }),
+      };
+    },
+    async logoutVerifier() {
+      if (!verifyLogout) {
+        const metadata = (await hub.discover()).serverMetadata();
+        if (!metadata.jwks_uri || !metadata.id_token_signing_alg_values_supported)
+          throw new Error("Hub logout signing metadata unavailable");
+        verifyLogout = remoteLogoutVerifier(
+          settings,
+          metadata.jwks_uri,
+          metadata.id_token_signing_alg_values_supported,
+          fetchWithRequestId as typeof fetch,
+        );
+      }
+      return verifyLogout;
+    },
     issuer: settings.expectedIssuer,
     origin: settings.origin.origin,
-    cookieSecret: settings.clientSecret,
+    cookieSecret: settings.cookieSecret,
   };
 }
 
 export type HubSignIn = ReturnType<typeof createHubSignIn>;
 
 export function hubStatus(env: NodeJS.ProcessEnv) {
-  const missing = ["OIDC_ISSUER", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "APP_ORIGIN"].filter((name) => !env[name]);
+  const missing = ["OIDC_ISSUER", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "APP_ORIGIN", "COOKIE_SECRET"].filter(
+    (name) => !env[name],
+  );
   return missing.length ? "✗ Hub sign-in missing " + missing.join(", ") : "✓ Hub sign-in";
 }

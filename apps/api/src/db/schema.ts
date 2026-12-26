@@ -134,3 +134,49 @@ export const setlistSongs = pgTable(
   },
   (t) => [primaryKey({ columns: [t.setlistId, t.position] }), index("setlist_songs_song").on(t.songId)],
 );
+
+// Hub identity is retained only in short-lived authentication state; library ownership stays hashed.
+const authTime = (name: string) => timestamp(name, { withTimezone: true, mode: "date" }).notNull();
+
+export const authSessions = pgTable(
+  "auth_sessions",
+  {
+    digest: text("digest").primaryKey(),
+    singer: text("singer").notNull(),
+    canEdit: boolean("can_edit").notNull(),
+    name: text("name").notNull(),
+    issuer: text("issuer"),
+    subject: text("subject"),
+    sid: text("sid"),
+    authStartedAt: authTime("auth_started_at"),
+    issuedAt: authTime("issued_at"),
+    expiresAt: authTime("expires_at"),
+  },
+  (t) => [
+    index("auth_sessions_expiry").on(t.expiresAt),
+    index("auth_sessions_subject").on(t.issuer, t.subject),
+    index("auth_sessions_sid").on(t.issuer, t.sid),
+  ],
+);
+
+export const authLoginUses = pgTable(
+  "auth_login_uses",
+  {
+    digest: text("digest").primaryKey(),
+    expiresAt: authTime("expires_at"),
+  },
+  (t) => [index("auth_login_uses_expiry").on(t.expiresAt)],
+);
+
+export const authLogoutEvents = pgTable(
+  "auth_logout_events",
+  {
+    digest: text("digest").primaryKey(),
+    issuer: text("issuer").notNull(),
+    subject: text("subject"),
+    sid: text("sid"),
+    issuedAt: authTime("issued_at"),
+    expiresAt: authTime("expires_at"),
+  },
+  (t) => [index("auth_logout_events_expiry").on(t.expiresAt), index("auth_logout_events_issuer").on(t.issuer)],
+);
