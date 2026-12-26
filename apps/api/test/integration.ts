@@ -14,8 +14,6 @@ import { filesystemStore } from "../src/blob/filesystem";
 import { storageUsage } from "../src/blob/usage";
 import { setUp } from "../src/db/setup";
 import { createTestDatabase } from "./database";
-import type { LogoutEvent } from "@chalmers-choir/auth";
-import { consumeLogin } from "../src/auth/sessions";
 import { checkHubAuth } from "./auth";
 
 const database = await createTestDatabase();
@@ -29,7 +27,6 @@ try {
   const blobs = filesystemStore(blobDir);
   const origin = "https://utantill.example";
   const state = "s".repeat(43);
-  const logoutEvents = new Map<string, LogoutEvent>();
   const app = createApp(
     db,
     {
@@ -46,16 +43,9 @@ try {
         assert.equal(transaction.state, state);
         const subject = new URLSearchParams(search).get("code")!;
         return {
-          identity: { issuer: "https://hub.example", subject, sid: subject + "-session" },
+          subject,
           canEdit: subject === "alice",
           name: subject === "alice" ? "Alice A" : "Bob B",
-        };
-      },
-      async logoutVerifier() {
-        return async (token) => {
-          const event = logoutEvents.get(token);
-          if (!event) throw new Error("Invalid back-channel logout claims");
-          return event;
         };
       },
     },
@@ -372,45 +362,6 @@ try {
   const logout = await app.request("/api/auth/logout", { method: "POST", headers: alice.headers });
   assert.equal(logout.status, 303);
   assert.match(logout.headers.get("set-cookie")!, /Max-Age=0/i);
-  assert.equal((await (await app.request("/api/auth/session", { headers: alice.headers })).json()).user, null);
-  // One-time login-state digest and replay-safe issuer/subject/session scoping.
-  const stateUses = await Promise.all([
-    consumeLogin(db, "digest", Date.now() + 60_000),
-    consumeLogin(db, "digest", Date.now() + 60_000),
-  ]);
-  assert.equal(stateUses.filter(Boolean).length, 1);
-  const otherAlice = await signIn("alice");
-  const callLogout = (token: string) =>
-    app.request("/api/auth/backchannel-logout", {
-      method: "POST",
-      body: new URLSearchParams({ logout_token: token }),
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    });
-  assert.equal((await callLogout("invalid")).status, 400);
-  const eventTime = Math.floor(Date.now() / 1000) * 1000;
-  logoutEvents.set("logout-alice", {
-    issuer: "https://hub.example",
-    subject: "alice",
-    sid: "alice-session",
-    jti: "one",
-    issuedAt: eventTime,
-  });
-  assert.equal((await callLogout("logout-alice")).status, 200);
-  assert.equal((await (await app.request("/api/auth/session", { headers: otherAlice.headers })).json()).user, null);
-  assert.equal(
-    (await (await app.request("/api/auth/session", { headers: bob.headers })).json()).user.singer,
-    bob.user.singer,
-  );
-  await Bun.sleep(eventTime + 1000 - Date.now() + 10);
-  const freshAlice = await signIn("alice");
-  assert.equal((await callLogout("logout-alice")).status, 200);
-  assert.equal(
-    (await (await app.request("/api/auth/session", { headers: freshAlice.headers })).json()).user.singer,
-    freshAlice.user.singer,
-  );
-  const [storedSession] = await sql`SELECT digest FROM auth_sessions WHERE singer = ${freshAlice.user.singer}`;
-  assert.match(storedSession.digest, /^[a-f0-9]{64}$/);
-  assert.ok(!freshAlice.headers.cookie.includes(storedSession.digest));
   await checkHubAuth(db, blobs);
   console.log("PostgreSQL integration checks passed");
 } finally {

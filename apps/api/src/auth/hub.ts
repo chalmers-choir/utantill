@@ -1,14 +1,11 @@
 import {
   createHubSignIn as sharedHubSignIn,
   readHubConfig,
-  remoteLogoutVerifier,
   type HubConfig,
   type LoginTransaction,
 } from "@chalmers-choir/auth";
 import { fetchWithRequestId } from "@chalmers-choir/logging";
-import type { Database } from "../db/connection";
 import { log } from "../log";
-import { consumeLogin } from "./sessions";
 
 export { readHubConfig };
 export const hubCallbackPath = "/api/auth/callback";
@@ -27,38 +24,22 @@ export function displayName(info: Record<string, unknown>) {
   return "Singer";
 }
 
-export function createHubSignIn(settings: HubConfig, db: Database) {
+export function createHubSignIn(settings: HubConfig) {
   const hub = sharedHubSignIn(settings, {
     callbackPath: hubCallbackPath,
     fetchHub: fetchWithRequestId as NonNullable<Parameters<typeof sharedHubSignIn>[1]["fetchHub"]>,
-    consumeLogin: (digest, expiry) => consumeLogin(db, digest, expiry),
     allowUnavailableUserInfo: true,
   });
-  let verifyLogout: ReturnType<typeof remoteLogoutVerifier> | undefined;
   return {
     begin: hub.begin,
     async finish(search: string, transaction: LoginTransaction) {
       const { identity, claims, profile } = await hub.finish(search, transaction);
       if (!profile) log.warn("auth.roles_unavailable", { reason: "userinfo_unavailable" });
       return {
-        identity,
+        subject: identity.subject,
         canEdit: !!profile && canEditLibrary(profile),
         name: displayName({ ...claims, ...profile }),
       };
-    },
-    async logoutVerifier() {
-      if (!verifyLogout) {
-        const metadata = (await hub.discover()).serverMetadata();
-        if (!metadata.jwks_uri || !metadata.id_token_signing_alg_values_supported)
-          throw new Error("Hub logout signing metadata unavailable");
-        verifyLogout = remoteLogoutVerifier(
-          settings,
-          metadata.jwks_uri,
-          metadata.id_token_signing_alg_values_supported,
-          fetchWithRequestId as typeof fetch,
-        );
-      }
-      return verifyLogout;
     },
     issuer: settings.expectedIssuer,
     origin: settings.origin.origin,

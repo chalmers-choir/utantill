@@ -1,23 +1,14 @@
 import { createHash } from "node:crypto";
-import {
-  createAuthCookies,
-  databaseSessions,
-  isLoginTransaction,
-  type HubIdentity,
-  type SessionStore,
-} from "@chalmers-choir/auth";
+import { createAuthCookies, cookieSessions, isLoginTransaction } from "@chalmers-choir/auth";
 import { requestLogger } from "@chalmers-choir/logging/hono";
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import type { Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { compress } from "hono/compress";
-import { bodyLimit } from "hono/body-limit";
 import { log } from "../log";
 import { hubCallbackPath, type HubSignIn } from "./hub";
-import type { SessionData } from "./sessions";
 
-const backchannelPath = "/api/auth/backchannel-logout";
-// The public session view never includes Hub identifiers or the opaque credential.
+// Keep existing stateless sessions for the initial shared-auth adoption.
 export type Session = { singer: string; expires: number; canEdit?: boolean; name?: string };
 export type AppEnv = { Variables: { user?: Session } };
 export type Api = OpenAPIHono<AppEnv>;
@@ -82,21 +73,20 @@ const logoutRoute = createRoute({
   },
 });
 
-const backchannelRoute = createRoute({
-  method: "post",
-  path: backchannelPath,
-  description: "OIDC Back-Channel Logout: a form-encoded logout_token signed by the configured Hub",
-  middleware: [bodyLimit({ maxSize: 16_384 })] as const,
-  responses: {
-    200: { description: "Matching sessions revoked (repeated deliveries are accepted)" },
-    400: { description: "Invalid logout token or form" },
-    413: { description: "Logout token too large" },
-    503: { description: "Sign-in is not configured or verification or revocation is temporarily unavailable" },
-  },
-});
+type SessionData = Omit<Session, "expires">;
+function isSessionData(value: unknown): value is SessionData {
+  if (!value || typeof value !== "object") return false;
+  const data = value as Partial<SessionData>;
+  return (
+    typeof data.singer === "string" &&
+    /^[a-f0-9]{64}$/.test(data.singer) &&
+    typeof data.canEdit === "boolean" &&
+    typeof data.name === "string" &&
+    data.name.length <= 100
+  );
+}
 
-export function createAuthenticatedApp(hub?: SignIn, store?: SessionStore<SessionData>) {
-  if (hub && !store) throw new Error("Authentication requires a database session store");
+export function createAuthenticatedApp(hub?: SignIn) {
   const app: Api = new OpenAPIHono<AppEnv>({
     defaultHook: (result, c) => {
       if (!result.success) {
@@ -125,7 +115,7 @@ export function createAuthenticatedApp(hub?: SignIn, store?: SessionStore<Sessio
   const local = !!hub && "local" in hub;
   const cookies =
     hub && createAuthCookies({ origin: new URL(hub.origin), repository: "utantill", cookieSecret: hub.cookieSecret });
-  const sessions = cookies && store && databaseSessions(store, cookies);
+  const sessions = cookies && cookieSessions(cookies, isSessionData);
   const cookieHeader = (c: Context) => c.req.header("Cookie");
   const sessionValue = (c: Context) => cookies?.read("session", cookieHeader(c));
 
@@ -139,9 +129,6 @@ export function createAuthenticatedApp(hub?: SignIn, store?: SessionStore<Sessio
     const { path, method } = c.req;
     // Song data depends on who asks, so no response may be shared.
     c.header("Cache-Control", "private, no-store");
-    // This is an OIDC server-to-server notification, not a browser request.
-    // The signed logout token, not a cookie or Origin, authorizes it.
-    if (method === "POST" && path === backchannelPath) return next();
     if (method === "GET" && (path === "/api/health" || path === "/api/openapi.json")) return next();
     const user = await readSession(c);
     c.set("user", user);
@@ -176,22 +163,12 @@ export function createAuthenticatedApp(hub?: SignIn, store?: SessionStore<Sessio
     return c.json({ enabled: !!hub, local, user: userOf(c) ?? null });
   });
 
-  async function signIn(
-    c: Context,
-    issuer: string,
-    subject: string,
-    canEdit: boolean,
-    name: string,
-    authStartedAt: number,
-    identity?: HubIdentity,
-  ) {
-    if (!sessions) throw new Error("Missing session store");
+  async function signIn(c: Context, issuer: string, subject: string, canEdit: boolean, name: string) {
+    if (!sessions) throw new Error("Missing session configuration");
     const singer = createHash("sha256")
       .update(JSON.stringify([issuer, subject]))
       .digest("hex");
-    const started = await sessions.start({ singer, canEdit, name, authStartedAt }, identity);
-    // Replacing a browser session revokes its previous server token as well.
-    await sessions.end(sessionValue(c));
+    const started = await sessions.start({ singer, canEdit, name });
     c.header("Set-Cookie", started.cookie, { append: true });
     log.audit("auth.signed_in", { method: local ? "local" : "hub", actorId: singer, canEdit });
     return c.redirect("/");
@@ -202,14 +179,7 @@ export function createAuthenticatedApp(hub?: SignIn, store?: SessionStore<Sessio
     app.post("/api/auth/dev/sign-in", async (c) => {
       const { singer } = await c.req.parseBody();
       if (singer !== "alice" && singer !== "bob") return c.text("Choose a local singer.", 400);
-      return signIn(
-        c,
-        hub.issuer,
-        singer,
-        singer === "alice",
-        singer === "alice" ? "Local Alice" : "Local Bob",
-        Date.now(),
-      );
+      return signIn(c, hub.issuer, singer, singer === "alice", singer === "alice" ? "Local Alice" : "Local Bob");
     });
   }
 
@@ -235,8 +205,8 @@ export function createAuthenticatedApp(hub?: SignIn, store?: SessionStore<Sessio
     }
     const { search, searchParams } = new URL(c.req.url);
     try {
-      const { identity, canEdit, name } = await hub.finish(search, transaction);
-      return await signIn(c, identity.issuer, identity.subject, canEdit, name, transaction.startedAt, identity);
+      const { subject, canEdit, name } = await hub.finish(search, transaction);
+      return await signIn(c, hub.issuer, subject, canEdit, name);
     } catch {
       const failure = { method: "hub" };
       // A visitor can cause the first two. The rest needs a look.
@@ -250,7 +220,7 @@ export function createAuthenticatedApp(hub?: SignIn, store?: SessionStore<Sessio
 
   app.openapi(logoutRoute, async (c) => {
     if (cookies && sessions) {
-      const cleared = await sessions.end(sessionValue(c));
+      const cleared = await sessions.end();
       c.header("Set-Cookie", cleared, { append: true });
       c.header("Set-Cookie", cookies.clear("login"), { append: true });
       const user = userOf(c);
@@ -259,48 +229,5 @@ export function createAuthenticatedApp(hub?: SignIn, store?: SessionStore<Sessio
     return c.redirect("/", 303);
   });
 
-  app.openapi(backchannelRoute, async (c) => {
-    if (!hub || local || !sessions) return c.body(null, 503);
-    if (c.req.header("Content-Type")?.split(";")[0].trim().toLowerCase() !== "application/x-www-form-urlencoded")
-      return c.body(null, 400);
-    const tokens = new URLSearchParams(await c.req.text()).getAll("logout_token");
-    if (tokens.length !== 1 || !tokens[0]) return c.body(null, 400);
-    let verify;
-    try {
-      verify = await hub.logoutVerifier();
-    } catch {
-      log.warn("auth.backchannel_failed", { reason: "discovery_unavailable" });
-      return c.body(null, 503);
-    }
-    let event;
-    try {
-      event = await verify(tokens[0]);
-    } catch (error) {
-      const code = error && typeof error === "object" && "code" in error ? error.code : undefined;
-      // Malformed/invalid tokens are rejected; an unavailable key service can be retried.
-      const invalid =
-        (typeof code === "string" &&
-          [
-            "ERR_JWT_INVALID",
-            "ERR_JWS_INVALID",
-            "ERR_JWS_SIGNATURE_VERIFICATION_FAILED",
-            "ERR_JWT_CLAIM_VALIDATION_FAILED",
-            "ERR_JWT_EXPIRED",
-            "ERR_JOSE_ALG_NOT_ALLOWED",
-            "ERR_JWKS_NO_MATCHING_KEY",
-          ].includes(code)) ||
-        (error instanceof Error && error.message === "Invalid back-channel logout claims");
-      log.warn("auth.backchannel_failed", { reason: invalid ? "invalid_token" : "verification_unavailable" });
-      return c.body(null, invalid ? 400 : 503);
-    }
-    try {
-      await sessions.revokeFromHub(event);
-    } catch {
-      log.error("auth.backchannel_failed", { reason: "revocation_unavailable" });
-      return c.body(null, 503);
-    }
-    log.audit("auth.backchannel_logout", {});
-    return c.body(null, 200);
-  });
   return app;
 }

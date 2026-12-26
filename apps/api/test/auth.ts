@@ -1,4 +1,4 @@
-// Exercise the real shared OIDC client and logout verifier with a synthetic provider and the disposable database.
+// Exercise the real shared OIDC client against a synthetic provider.
 import assert from "node:assert/strict";
 import { createHash, generateKeyPairSync, randomUUID, sign } from "node:crypto";
 import { createHubSignIn, readHubConfig } from "../src/auth/hub";
@@ -20,7 +20,6 @@ export async function checkHubAuth(db: Database, blobs: BlobStore) {
   const { privateKey, publicKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
   const jwk = { ...publicKey.export({ format: "jwk" }), kid: "test", alg: "ES256", use: "sig" };
   const subject = "jwt-member";
-  const sid = "jwt-session";
   const encode = (payload: object) => Buffer.from(JSON.stringify(payload)).toString("base64url");
   function jwt(payload: object) {
     const input = encode({ alg: "ES256", kid: "test" }) + "." + encode(payload);
@@ -34,6 +33,8 @@ export async function checkHubAuth(db: Database, blobs: BlobStore) {
   let challenge = "";
   let roleStatus: "good" | "missing" | "wrong-subject" = "good";
   let badNonce = false;
+  let issuedCode = 0;
+  const usedCodes = new Set<string>();
   const original = globalThis.fetch;
   globalThis.fetch = (async (raw: string | URL, init?: RequestInit) => {
     const url = new URL(raw);
@@ -52,7 +53,11 @@ export async function checkHubAuth(db: Database, blobs: BlobStore) {
       });
     if (url.pathname === "/token") {
       assert.equal(init?.method, "POST");
-      const verifier = new URLSearchParams(String(init?.body)).get("code_verifier");
+      const form = new URLSearchParams(String(init?.body));
+      const code = form.get("code")!;
+      if (usedCodes.has(code)) return Response.json({ error: "invalid_grant" }, { status: 400 });
+      usedCodes.add(code);
+      const verifier = form.get("code_verifier");
       assert.ok(verifier);
       assert.equal(createHash("sha256").update(verifier).digest("base64url"), challenge);
       const iat = Math.floor(Date.now() / 1000);
@@ -66,7 +71,6 @@ export async function checkHubAuth(db: Database, blobs: BlobStore) {
           iat,
           exp: iat + 300,
           sub: subject,
-          sid,
           nonce: badNonce ? "wrong" : nonce,
         }),
       });
@@ -83,14 +87,14 @@ export async function checkHubAuth(db: Database, blobs: BlobStore) {
     throw new Error("Unexpected test endpoint");
   }) as typeof fetch;
   try {
-    const app = createApp(db, createHubSignIn(config, db), blobs);
+    const app = createApp(db, createHubSignIn(config), blobs);
     async function begin() {
       const start = await app.request("/api/auth/login");
       const url = new URL(start.headers.get("location")!);
       nonce = url.searchParams.get("nonce")!;
       challenge = url.searchParams.get("code_challenge")!;
       const cookie = start.headers.get("set-cookie")!.split(";")[0];
-      return { cookie, path: "/api/auth/callback?code=test&state=" + url.searchParams.get("state")! };
+      return { cookie, path: "/api/auth/callback?code=" + ++issuedCode + "&state=" + url.searchParams.get("state")! };
     }
     const session = async (cookie: string) =>
       (await (await app.request("/api/auth/session", { headers: { cookie } })).json()).user;
@@ -125,27 +129,6 @@ export async function checkHubAuth(db: Database, blobs: BlobStore) {
       (await app.request(failed.path, { headers: { cookie: failed.cookie } })).headers.get("location"),
       "/?login=failed",
     );
-    const logout = async (token: string) =>
-      app.request("/api/auth/backchannel-logout", {
-        method: "POST",
-        body: new URLSearchParams({ logout_token: token }),
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      });
-    const event = {
-      iss: issuer,
-      aud: clientId,
-      iat: Math.floor(Date.now() / 1000),
-      jti: randomUUID(),
-      sub: subject,
-      sid,
-      events: { "http://schemas.openid.net/event/backchannel-logout": {} },
-    };
-    assert.equal((await logout(jwt({ ...event, aud: "not-this-client" }))).status, 400);
-    assert.equal((await session(first.cookie)).canEdit, true);
-    assert.equal((await logout(jwt(event))).status, 200);
-    assert.equal(await session(first.cookie), null);
-    assert.equal(await session(fallback.cookie), null);
-    assert.equal(await session(mismatched.cookie), null);
   } finally {
     globalThis.fetch = original;
   }
