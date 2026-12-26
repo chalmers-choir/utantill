@@ -20,7 +20,15 @@ export default defineConfig({
   },
   plugins: [react(), tailwindcss()],
   // Keep the React runtime cacheable across releases of the score and player.
-  build: { rollupOptions: { output: { manualChunks: { react: ["react", "react-dom/client"] } } } },
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [{ name: "react", test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ }],
+        },
+      },
+    },
+  },
   // The API accepts writes from this port only (auth/routes.ts), so never move to another.
   server: { host: "127.0.0.1", port: 5173, strictPort: true, proxy: { "/api": "http://127.0.0.1:4174" } },
 });
