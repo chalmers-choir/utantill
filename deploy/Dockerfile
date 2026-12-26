@@ -7,7 +7,7 @@
 #                               library and exits; run it before starting a new release)
 #       bun run db:seed:demo   (the same; the name shared dev uses for every app's demo data)
 
-FROM oven/bun:1.4.5-slim AS build
+FROM oven/bun:1.5.0-slim AS build
 WORKDIR /app
 COPY package.json bun.lock ./
 COPY apps/api/package.json apps/api/
@@ -17,7 +17,7 @@ RUN --mount=type=cache,target=/root/.bun/install/cache bun install --frozen-lock
 COPY . .
 RUN bun run build && bun build cli.ts --target=bun --outfile=cli.mjs
 
-FROM oven/bun:1.4.5-slim
+FROM oven/bun:1.5.0-slim
 WORKDIR /app
 # The release's version (the shared release workflow passes it), reported on /api/health.
 ARG APP_VERSION=dev

@@ -6,7 +6,7 @@ Utantill is the rehearsal app of Chalmers Sångkör. Singers pick a song and the
 
 ## Getting started
 
-Install Bun 1.4.5 and Docker with Compose, then run
+Install Bun 1.5.0 and Docker with Compose, then run
 
 ```sh
 bun install --frozen-lockfile
