@@ -5,7 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createApp } from "../apps/api/src/app";
-import { filesystemStore } from "../apps/api/src/blob/filesystem";
+import { testSourceStorage } from "../apps/api/test/storage";
+import { sourceArchives } from "../apps/api/src/blob";
 import { connect } from "../apps/api/src/db/connection";
 import { setUp } from "../apps/api/src/db/setup";
 import { serveWeb } from "../apps/api/src/serve";
@@ -64,7 +65,7 @@ try {
     const app = createApp(
       db,
       { local: true, issuer: "local", origin, cookieSecret: randomUUID() },
-      filesystemStore(join(files, "sources")),
+      sourceArchives(db, testSourceStorage()),
     );
     serveWeb(app, join(root, "apps/web/dist"));
     server.reload({ fetch: app.fetch });

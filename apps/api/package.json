@@ -8,8 +8,10 @@
     "dev": "bun --watch src/local.ts | pino-pretty --colorize --singleLine --ignore service,version,environment"
   },
   "dependencies": {
+    "@chalmers-choir/auth": "0.1.1",
     "@chalmers-choir/logging": "0.3.0",
     "@chalmers-choir/maintenance": "0.3.0",
+    "@chalmers-choir/storage": "0.3.0",
     "@hono/node-server": "2.2.0",
     "@hono/zod-openapi": "1.7.0",
     "@utantill/core": "workspace:*",
@@ -21,8 +23,7 @@
     "music-metadata": "13.8.0",
     "pdf-lib": "^1.17.1",
     "postgres": "^4.3.0",
-    "zod": "4.6.7",
-    "@chalmers-choir/auth": "0.1.1"
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "drizzle-kit": "1.0.0-rc.6",

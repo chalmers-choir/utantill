@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import { createHash, generateKeyPairSync, randomUUID, sign } from "node:crypto";
 import { createHubSignIn, readHubConfig } from "../src/auth/hub";
 import type { Database } from "../src/db/connection";
-import type { BlobStore } from "../src/blob";
+import type { SourceArchives } from "../src/blob";
 import { createApp } from "../src/app";
 
-export async function checkHubAuth(db: Database, blobs: BlobStore) {
+export async function checkHubAuth(db: Database, blobs: SourceArchives) {
   const issuer = "https://test-hub.example";
   const clientId = "utantill-test";
   const origin = "https://utantill.example";

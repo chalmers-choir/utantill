@@ -1,7 +1,7 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import { createHubSignIn, readHubConfig } from "./auth/hub";
 import { createAuthenticatedApp, type SignIn } from "./auth/routes";
-import { createBlobStore, type BlobStore } from "./blob";
+import { sourceArchives, sourceStorage, type SourceArchives } from "./blob";
 import type { Database } from "./db/connection";
 import { registerComments } from "./features/library/comments";
 import { registerSongs } from "./features/library/routes";
@@ -47,10 +47,10 @@ async function withTimeout<T>(work: PromiseLike<T>, ms = 3000) {
 export function createApp(
   db: Database,
   hub: SignIn | undefined = configuredHub(),
-  blobs: BlobStore = createBlobStore(),
+  archives: SourceArchives = sourceArchives(db, sourceStorage()),
 ) {
   const app = createAuthenticatedApp(hub);
-  registerSongs(app, db, blobs);
+  registerSongs(app, db, archives);
   registerComments(app, db);
   registerSetlists(app, db);
   registerPractice(app, db);

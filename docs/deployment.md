@@ -22,16 +22,15 @@ Logs are one JSON object per line in the [format all CSK apps share](https://git
 
 The names follow the [application contract](https://github.com/chalmers-choir/.github/blob/main/docs/application-contract.md#configuration).
 
-| Variable                                                               | Value                                                                                                                          |
-| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `DATABASE_URL`                                                         | PostgreSQL 17                                                                                                                  |
-| `ENVIRONMENT`                                                          | `staging`, `production` and so on. Prerelease notes and the STG or DEV badge stay hidden in production and when it is missing. |
-| `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | A private bucket for source archives. Required.                                                                                |
-| `S3_REGION`                                                            | Defaults to `garage`                                                                                                           |
-| `APP_ORIGIN`                                                           | Public origin, for example `https://utantill.chalmerssangkor.se`                                                               |
-| `OIDC_ISSUER`                                                          | `https://portal.chalmerssangkor.se/api/auth`                                                                                   |
-| `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`                                 | From the Hub client                                                                                                            |
-| `COOKIE_SECRET`                                                        | Separate random secret of at least 32 characters (generate with `openssl rand -hex 32`); not the OIDC client secret.           |
+| Variable                                                                            | Value                                                                                                                                  |
+| ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                                                                      | PostgreSQL 17                                                                                                                          |
+| `ENVIRONMENT`                                                                       | `staging`, `production` and so on. Required for deployed storage; prerelease notes and the STG or DEV badge stay hidden in production. |
+| `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | The private Utantill Garage bucket; all five required. Use the environment-specific CSK binding.                                       |
+| `APP_ORIGIN`                                                                        | Public origin, for example `https://utantill.chalmerssangkor.se`                                                                       |
+| `OIDC_ISSUER`                                                                       | `https://portal.chalmerssangkor.se/api/auth`                                                                                           |
+| `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`                                              | From the Hub client                                                                                                                    |
+| `COOKIE_SECRET`                                                                     | Separate random secret of at least 32 characters (generate with `openssl rand -hex 32`); not the OIDC client secret.                   |
 
 Before deploying the shared-auth release, configure a distinct `COOKIE_SECRET` in every environment. If `APP_ORIGIN` or a Hub setting is missing, the app runs with guest playback only. Invalid values are rejected at startup; old signed-cookie sessions are not accepted after upgrading.
 
@@ -51,20 +50,20 @@ New songs are visible to members until an editor chooses otherwise. Check that t
 
 ## Stored data
 
-| Data                                     | Where                      | Who can read it                                         | Removed when                                                                    |
-| ---------------------------------------- | -------------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| Voice audio                              | The singer's browser       | The singer, in that browser                             | They remove it or clear browser data                                            |
-| Takes: pitch trace, timing and sung line | PostgreSQL                 | The singer                                              | Never                                                                           |
-| Songs, comments and setlists             | PostgreSQL                 | By song visibility. Setlists and comments need sign-in. | An editor deletes the song or setlist. Authors and editors can delete comments. |
-| Source archives                          | S3, `sources/<sha256>.zip` | Signed-in users who can see the song                    | Never                                                                           |
+| Data                                     | Where                  | Who can read it                                         | Removed when                                                                    |
+| ---------------------------------------- | ---------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Voice audio                              | The singer's browser   | The singer, in that browser                             | They remove it or clear browser data                                            |
+| Takes: pitch trace, timing and sung line | PostgreSQL             | The singer                                              | Never                                                                           |
+| Songs, comments and setlists             | PostgreSQL             | By song visibility. Setlists and comments need sign-in. | An editor deletes the song or setlist. Authors and editors can delete comments. |
+| Source archives                          | Garage, `files/<uuid>` | Signed-in users who can see the song                    | Never                                                                           |
 
 - Takes belong to a hash of the singer's Hub identity. The API refuses requests for anyone else's, editors included. Takes of a song the singer can no longer see are hidden, and takes of a deleted song remain.
 - A take waits in the browser until the server confirms it. Resending one never creates a duplicate.
-- Identical uploads share one archive, so deleting a song keeps its archive. An import writes the archive before its database rows. If it fails in between, a harmless unlisted object remains, and importing the file again adopts it.
+- Identical uploads share one archive, so deleting a song keeps its archive. Shared storage verifies the upload before attaching it to the source and song in PostgreSQL. The hourly cleanup removes abandoned uploads after one day; retained source archives do not expire.
 
 Retention periods, account deletion and deleting takes on the server are undecided ([#42](https://github.com/chalmers-choir/utantill/issues/42)). Don't delete rows or objects by hand until they are.
 
-Back up PostgreSQL and the bucket. csk-infra owns [database](https://github.com/chalmers-choir/csk-infra/blob/main/docs/postgres.md) and [storage](https://github.com/chalmers-choir/csk-infra/blob/main/docs/storage.md) backups.
+Back up PostgreSQL and the bucket together. csk-infra owns [database](https://github.com/chalmers-choir/csk-infra/blob/main/docs/postgres.md) and [storage](https://github.com/chalmers-choir/csk-infra/blob/main/docs/storage.md) backups.
 
 ## Maintenance
 
@@ -77,11 +76,11 @@ In Portainer, open a console in `app` and run `bun cli.ts` for a read-only menu,
 | `bun cli.ts db migration-help` | How to run migrations                                                                  |
 | `bun cli.ts storage check`     | Space used by archives and takes, and archives missing from the bucket or the database |
 
-Checks exit with 1 on failure. `storage check` fails only if an archive listed in the database is missing from the bucket. Restore that object from a backup.
+Checks exit with 1 on failure. `storage check` compares the managed `files/` prefix and the registry, and fails if a source archive is missing from the bucket. Restore that object from a paired backup.
 
 ## Running it yourself
 
-`compose.yaml` runs Utantill with its own PostgreSQL. Copy `.env.example` to `.env`, set `POSTGRES_PASSWORD` with `openssl rand -hex 32` (hex keeps the connection URL valid) and fill in the S3 bucket. Then run
+`compose.yaml` runs Utantill with its own PostgreSQL. Copy `.env.example` to `.env`, set `POSTGRES_PASSWORD` with `openssl rand -hex 32` (hex keeps the connection URL valid) and fill in all five Garage settings. The deployed image uses the environment-specific HTTPS Garage endpoint and the `utantill` bucket. For standalone local development, use `bun run dev` instead. Then run
 
 ```sh
 docker compose up --build -d --wait

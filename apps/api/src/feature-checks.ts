@@ -11,7 +11,7 @@ export function createFeatureChecks({
   issuer,
 }: {
   database: () => PromiseLike<unknown>;
-  storage: Pick<Bun.S3Client, "list">;
+  storage: () => Promise<void>;
   origin?: string;
   issuer?: string;
 }): Check[] {
@@ -19,7 +19,7 @@ export function createFeatureChecks({
     { feature: "database", run: database },
     // Through the proxy, as a singer would.
     { feature: "public-address", run: origin ? answers(new URL("/api/health", origin)) : undefined },
-    { feature: "storage", run: () => storage.list({ maxKeys: 1 }) },
+    { feature: "storage", run: storage },
     {
       feature: "hub-sign-in",
       run: issuer ? answers(`${issuer}/.well-known/openid-configuration`) : undefined,

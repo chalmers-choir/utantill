@@ -6,7 +6,7 @@ import { zipSync } from "fflate";
 import { visibilitySchema, type ImportResult, type SongRecord, type SongSummary } from "@utantill/core/api";
 import { scoreProblem, scoreSchema, type Score } from "@utantill/core/score";
 import { userOf, type Api } from "../../auth/routes";
-import { sha256, sourceKey, type BlobStore } from "../../blob";
+import type { SourceArchives } from "../../blob";
 import type { Database } from "../../db/connection";
 import { songs, sources } from "../../db/schema";
 import { log } from "../../log";
@@ -102,7 +102,7 @@ const messageOf = (err: unknown, fallback: string) =>
       ? err.message
       : fallback;
 
-export function registerSongs(api: Api, db: Database, blobs: BlobStore) {
+export function registerSongs(api: Api, db: Database, archives: SourceArchives) {
   const limitJson = bodyLimit({ maxSize: 16 * 1024 * 1024 });
   const limitImport = bodyLimit({ maxSize: 75 * 1024 * 1024 });
   api.use("/api/songs/*", (c, next) =>
@@ -193,16 +193,8 @@ export function registerSongs(api: Api, db: Database, blobs: BlobStore) {
       if (result.assets.some((a) => a.status === "mismatch"))
         return c.json({ message: "Resolve mismatched files before importing." }, 400);
 
-      // Content addressed: the same upload is stored once.
-      const hash = sha256(bytes);
-      const [known] = await db.select({ hash: sources.hash }).from(sources).where(eq(sources.hash, hash));
-      if (!known) await blobs.put(sourceKey(hash), bytes, "application/zip");
       const user = userOf(c)!;
-      const saved = await db.transaction(async (tx) => {
-        await tx
-          .insert(sources)
-          .values({ hash, filename: name, bytes: bytes.byteLength, contentType: "application/zip" })
-          .onConflictDoNothing();
+      const saved = await archives.save(name, bytes, async (tx, hash) => {
         const [row] = await tx
           .insert(songs)
           .values({
@@ -350,7 +342,7 @@ export function registerSongs(api: Api, db: Database, blobs: BlobStore) {
     async (c) => {
       const song = await findVisible(db, c.req.valid("param").id, userOf(c));
       const [source] = song?.sourceHash ? await db.select().from(sources).where(eq(sources.hash, song.sourceHash)) : [];
-      const bytes = source && (await blobs.get(sourceKey(source.hash)));
+      const bytes = source && (await archives.read(source.fileId));
       if (!bytes) return c.json({ message: "No source file." }, 404);
       const name = source.filename.replace(/\.(musicxml|xml|mxl)$/i, "").replace(/\.zip$/i, "") + ".zip";
       return c.body(Buffer.from(bytes), 200, {

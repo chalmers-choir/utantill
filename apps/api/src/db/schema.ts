@@ -1,3 +1,4 @@
+import { storedFiles } from "@chalmers-choir/storage/files";
 import { sql } from "drizzle-orm";
 import {
   boolean,
@@ -13,6 +14,7 @@ import {
   text,
   timestamp,
   unique,
+  uuid,
 } from "drizzle-orm/pg-core";
 import type { CommentAnchor, Decision } from "@utantill/core/api";
 import type { AssetCheck } from "@utantill/core/music";
@@ -28,10 +30,15 @@ const stamp = (name: string) => timestamp(name, { withTimezone: true, mode: "str
 
 export const visibility = pgEnum("visibility", ["public", "members", "editors"]);
 
-// Archived upload bundles, content addressed. The bytes live in the BlobStore.
+// Content-addressed source metadata. The private bytes are managed by shared storage.
+export { storedFiles };
 export const sources = pgTable("sources", {
   hash: text("hash").primaryKey(),
   filename: text("filename").notNull(),
+  fileId: uuid("file_id")
+    .notNull()
+    .unique()
+    .references(() => storedFiles.liveId),
   bytes: integer("bytes").notNull(),
   contentType: text("content_type").notNull(),
   createdAt: stamp("created_at"),

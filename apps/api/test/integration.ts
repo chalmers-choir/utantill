@@ -1,6 +1,4 @@
-import { readFile, mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -9,22 +7,22 @@ import postgres from "postgres";
 import { demo } from "@utantill/core/music";
 import { fromLegacy, unroll, type Score } from "@utantill/core/score";
 import { createApp } from "../src/app";
-import { sha256, sourceKey } from "../src/blob";
-import { filesystemStore } from "../src/blob/filesystem";
+import { sourceArchives } from "../src/blob";
 import { storageUsage } from "../src/blob/usage";
 import { setUp } from "../src/db/setup";
 import { createTestDatabase } from "./database";
 import { checkHubAuth } from "./auth";
+import { testSourceStorage } from "./storage";
 
 const database = await createTestDatabase();
 const sql = postgres(database.url, { max: 2, onnotice: () => {} });
-const blobDir = await mkdtemp(join(tmpdir(), "utantill-blobs-"));
 const migrations = fileURLToPath(new URL("../drizzle", import.meta.url));
 try {
   const db = drizzle({ client: sql });
   await setUp(db, migrations);
   await setUp(db, migrations);
-  const blobs = filesystemStore(blobDir);
+  const objects = testSourceStorage();
+  const blobs = sourceArchives(db, objects);
   const origin = "https://utantill.example";
   const state = "s".repeat(43);
   const app = createApp(
@@ -147,7 +145,7 @@ try {
   assert.deepEqual(await ids(guest), [song.id, "ode-to-joy"]);
   await call(alice, "PATCH", "/api/songs/" + song.id, { visibility: "members" });
 
-  // Import: the importer may still be a stub. Source download is checked either way.
+  // Import: verify shared archive storage and identical concurrent uploads.
   const example = new Uint8Array(await readFile("apps/web/public/example-choir.zip"));
   const upload = (mode: string) => {
     const form = new FormData();
@@ -158,24 +156,17 @@ try {
   assert.equal((await app.request("/api/songs/import", { method: "POST", headers: { origin } })).status, 401);
   assert.equal((await app.request("/api/songs/import", { method: "POST", headers: bob.headers })).status, 403);
   const preview = await upload("preview");
-  let archived: string;
-  if (preview.status === 200) {
-    const result = await preview.json();
-    assert.ok(result.score && Array.isArray(result.decisions));
-    const first = await (await upload("save")).json();
-    const second = await (await upload("save")).json();
-    assert.ok(first.source && first.source === second.source && first.id !== second.id);
-    assert.equal((await sql`SELECT count(*)::int AS n FROM sources`)[0].n, 1);
-    archived = first.id;
-  } else {
-    assert.equal(preview.status, 400);
-    console.log("Importer not available, import checks skipped:", (await preview.json()).message);
-    const hash = sha256(example);
-    await blobs.put(sourceKey(hash), example, "application/zip");
-    await sql`INSERT INTO sources (hash, filename, bytes, content_type) VALUES (${hash}, 'example.zip', ${example.byteLength}, 'application/zip')`;
-    await sql`UPDATE songs SET source_hash = ${hash} WHERE id = ${song.id}`;
-    archived = song.id;
-  }
+  assert.equal(preview.status, 200);
+  const result = await preview.json();
+  assert.ok(result.score && Array.isArray(result.decisions));
+  assert.equal((await objects.list("files/")).keys.length, 0);
+  const responses = await Promise.all([upload("save"), upload("save")]);
+  assert.ok(responses.every((response) => response.status === 200));
+  const [firstImport, secondImport] = await Promise.all(responses.map((response) => response.json()));
+  assert.ok(firstImport.source && firstImport.source === secondImport.source && firstImport.id !== secondImport.id);
+  assert.equal((await sql`SELECT count(*)::int AS n FROM sources`)[0].n, 1);
+  assert.equal((await sql`SELECT count(*)::int AS n FROM storage_file WHERE live_id IS NOT NULL`)[0].n, 1);
+  const archived = firstImport.id;
   const source = await call(bob, "GET", `/api/songs/${archived}/source`);
   assert.equal(source.status, 200);
   assert.equal(source.headers.get("content-type"), "application/zip");
@@ -340,11 +331,31 @@ try {
   assert.equal((await sql`SELECT count(*)::int AS n FROM comments`)[0].n, 0);
   assert.equal((await (await call(bob, "GET", bob.path)).json()).length, 1);
 
+  // The source survives deletion of a song, and its shared registry cannot be retired
+  // while a source row references it. Failed or redundant uploads are cleaned instead.
+  assert.equal((await call(alice, "DELETE", `/api/songs/${firstImport.id}`)).status, 204);
+  assert.equal((await call(alice, "DELETE", `/api/songs/${secondImport.id}`)).status, 204);
+  const [stored] = await sql`SELECT file_id FROM sources`;
+  const objectKey = "files/" + stored.file_id;
+  assert.deepEqual(await objects.read(objectKey), example);
+  await assert.rejects(sql`UPDATE storage_file SET delete_after = now() WHERE id = ${stored.file_id}`);
+  await assert.rejects(
+    blobs.save("failed.zip", Uint8Array.of(1, 2, 3), async () => {
+      throw Error("rejected");
+    }),
+    /rejected/,
+  );
+  await sql`UPDATE storage_file SET delete_after = now() - interval '1 second' WHERE delete_after IS NOT NULL`;
+  const cleaned = await blobs.cleanup();
+  assert.equal(cleaned.failed, 0);
+  assert.ok(cleaned.deleted >= 1);
+  assert.deepEqual((await objects.list("files/")).keys, [objectKey]);
+
   // The storage report finds archives and rows that have lost each other.
-  const [stored] = await sql`SELECT hash FROM sources ORDER BY hash LIMIT 1`;
-  const usage = await storageUsage(db, ["sources/stray.zip"]);
-  assert.deepEqual(usage.untracked, ["sources/stray.zip"]);
-  assert.ok(usage.missing.includes(sourceKey(stored.hash)));
+  const usage = await storageUsage(db, ["files/stray"]);
+  assert.deepEqual(usage.untracked, ["files/stray"]);
+  assert.ok(usage.missing.includes(objectKey));
+  assert.equal(usage.sources.unused, 1);
   assert.equal(usage.missing.length, usage.sources.count);
   assert.equal(usage.takes.count, 2);
   assert.ok(usage.takes.bytes > 0);
@@ -367,5 +378,4 @@ try {
 } finally {
   await sql.end();
   await database.drop();
-  await rm(blobDir, { recursive: true, force: true });
 }

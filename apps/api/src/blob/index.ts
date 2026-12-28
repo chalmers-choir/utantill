@@ -1,31 +1,52 @@
+import { applicationStorage, StorageError, type Storage } from "@chalmers-choir/storage";
+import { fileStorage } from "@chalmers-choir/storage/files";
 import { createHash } from "node:crypto";
-import { s3Store, type S3Settings } from "./s3";
+import { eq } from "drizzle-orm";
+import type { Database } from "../db/connection";
+import { sources } from "../db/schema";
 
-// Archived source files. Keys are content addressed, so a put of an existing
-// key stores the same bytes again.
-export type BlobStore = {
-  put(key: string, bytes: Uint8Array, contentType: string): Promise<void>;
-  get(key: string): Promise<Uint8Array | null>;
-  delete(key: string): Promise<void>;
-};
+export const sourceStorage = (env: NodeJS.ProcessEnv = process.env) =>
+  applicationStorage("utantill", env, { local: "required" });
 
-export const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
-export const sourceKey = (hash: string) => `sources/${hash}.zip`;
+export function sourceArchives(db: Database, objects: Storage) {
+  const files = fileStorage(db, objects, { retentionDays: 90 });
+  type Transaction = Parameters<typeof files.retire>[0];
 
-const s3Names = ["S3_ENDPOINT", "S3_BUCKET", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"] as const;
+  async function save<T>(filename: string, bytes: Uint8Array, attach: (tx: Transaction, hash: string) => Promise<T>) {
+    const hash = createHash("sha256").update(bytes).digest("hex");
+    // Archives are retained even after the last song is deleted. Sharing the same
+    // source across imports therefore needs no reference count or retirement.
+    const [known] = await db.select({ hash: sources.hash }).from(sources).where(eq(sources.hash, hash));
+    if (known) return db.transaction((tx) => attach(tx, hash));
 
-export function readS3Settings(env: NodeJS.ProcessEnv): S3Settings {
-  const missing = s3Names.filter((name) => !env[name]);
-  if (missing.length) throw new Error(`Set ${missing.join(", ")} to store sources in S3`);
-  if (!["http:", "https:"].includes(URL.parse(env.S3_ENDPOINT!)?.protocol ?? ""))
-    throw new Error("Invalid S3_ENDPOINT");
-  return {
-    endpoint: env.S3_ENDPOINT!,
-    region: env.S3_REGION || "garage",
-    bucket: env.S3_BUCKET!,
-    accessKeyId: env.S3_ACCESS_KEY_ID!,
-    secretAccessKey: env.S3_SECRET_ACCESS_KEY!,
-  };
+    const duplicate = new Error("Source was imported concurrently");
+    try {
+      return await files.save(bytes, "application/zip", async (tx, fileId) => {
+        const [created] = await tx
+          .insert(sources)
+          .values({ hash, fileId, filename, bytes: bytes.length, contentType: "application/zip" })
+          .onConflictDoNothing({ target: sources.hash })
+          .returning({ hash: sources.hash });
+        // Roll back promotion of the redundant file; shared cleanup will remove it.
+        if (!created) throw duplicate;
+        return attach(tx, hash);
+      });
+    } catch (error) {
+      if (error !== duplicate) throw error;
+      return db.transaction((tx) => attach(tx, hash));
+    }
+  }
+
+  async function read(fileId: string) {
+    try {
+      return await files.read(fileId);
+    } catch (error) {
+      if (error instanceof StorageError && error.kind === "missing") return null;
+      throw error;
+    }
+  }
+
+  return { save, read, check: files.check, cleanup: files.cleanup };
 }
 
-export const createBlobStore = (env: NodeJS.ProcessEnv = process.env) => s3Store(readS3Settings(env));
+export type SourceArchives = ReturnType<typeof sourceArchives>;
