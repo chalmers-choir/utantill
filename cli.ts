@@ -1,6 +1,6 @@
 import { type Command, maintenance, targetLabel } from "@chalmers-choir/maintenance";
 import { SQL } from "bun";
-import { readS3Settings } from "./apps/api/src/blob";
+import { sourceStorage } from "./apps/api/src/blob";
 import { listKeys, storageUsage } from "./apps/api/src/blob/usage";
 import { connect } from "./apps/api/src/db/connection";
 
@@ -22,15 +22,15 @@ async function database() {
   if (!url) throw new Error();
   const db = new SQL(url, { max: 1, connectionTimeout: 5 });
   try {
-    await db`select 1 from public.sources, public.songs limit 0`;
-    console.log("public.sources and public.songs are readable. Migration history was not checked.");
+    await db`select 1 from public.sources, public.songs, public.storage_file limit 0`;
+    console.log("Source, song and file tables are readable. Migration history was not checked.");
   } finally {
     await db.close();
   }
 }
 
 async function storage() {
-  const keys = await listKeys(readS3Settings(process.env));
+  const keys = await listKeys(sourceStorage(process.env));
   const db = connect();
   try {
     const { sources, takes, untracked, missing } = await storageUsage(db, keys);
@@ -39,7 +39,7 @@ async function storage() {
       [
         `Source archives: ${sources.count}, ${mb(sources.bytes)}. ${sources.unused} no longer used by a song.`,
         `Takes: ${takes.count}, ${mb(takes.bytes)} in PostgreSQL.`,
-        `Bucket objects without a row: ${untracked.length}. An import in progress counts as one.`,
+        `Managed objects without a registry row: ${untracked.length}.`,
         `Rows without a bucket object: ${missing.length}.`,
         ...untracked.map((key) => "  untracked " + key),
         ...missing.map((key) => "  missing " + key),

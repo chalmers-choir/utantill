@@ -4,11 +4,11 @@ import { basename, join } from "node:path";
 import { inArray } from "drizzle-orm";
 import { z } from "zod";
 import { scoreProblem } from "@utantill/core/score";
-import { createBlobStore, sha256, sourceKey } from "../blob";
+import { sourceArchives, sourceStorage } from "../blob";
 import { importBundle } from "../features/library/import";
 import { bundleUpload } from "../features/library/routes";
 import { connect } from "./connection";
-import { songs, sources } from "./schema";
+import { songs } from "./schema";
 
 const args = process.argv.slice(2);
 const option = args.find((a) => a.startsWith("--visibility="));
@@ -29,7 +29,7 @@ if (!hashes.length || new Set(hashes).size !== hashes.length) {
 }
 
 // Finish all file and score validation before writing anything.
-type Pending = { song: typeof songs.$inferInsert; source: typeof sources.$inferInsert; bundle: Uint8Array };
+type Pending = { song: typeof songs.$inferInsert; filename: string; bundle: Uint8Array };
 const rows: Pending[] = [];
 for (const [file, hash] of Object.entries(files)) {
   if (basename(file) !== file || !/\.(musicxml|xml|mxl)$/i.test(file)) {
@@ -43,7 +43,6 @@ for (const [file, hash] of Object.entries(files)) {
   const { score, assets, decisions } = await importBundle(bundle, {});
   const problem = scoreProblem(score);
   if (problem) throw new Error(`${file}: ${problem}`);
-  const source = { hash: sha256(bundle), filename: file, bytes: bundle.byteLength, contentType: "application/zip" };
   // The id follows the reviewed file, so a rerun skips songs edited since.
   const song = {
     id: "musicxml-" + hash,
@@ -53,9 +52,9 @@ for (const [file, hash] of Object.entries(files)) {
     score,
     assets,
     decisions,
-    sourceHash: source.hash,
+    sourceHash: createHash("sha256").update(bundle).digest("hex"),
   };
-  rows.push({ song, source, bundle });
+  rows.push({ song, filename: file, bundle });
 }
 
 const db = connect();
@@ -66,17 +65,14 @@ try {
   const pending = rows.filter((row) => !seen.has(row.song.id));
   console.log(`Validated ${rows.length}, already present ${seen.size}, pending ${pending.length}.`);
   if (flag === "--apply" && pending.length) {
-    // Blobs are content addressed, so storing them again on a retry is harmless.
-    const blobs = createBlobStore();
-    for (const { source, bundle } of pending) await blobs.put(sourceKey(source.hash), bundle, source.contentType);
+    // Publish verified source archives first. The subsequent batch transaction
+    // still inserts all pending songs together; an unused archive can be reused on retry.
+    const archives = sourceArchives(db, sourceStorage());
+    for (const { filename, bundle } of pending) await archives.save(filename, bundle, async () => {});
     const inserted = await db.transaction(async (tx) => {
       let count = 0;
       for (let i = 0; i < pending.length; i += 10) {
         const batch = pending.slice(i, i + 10);
-        await tx
-          .insert(sources)
-          .values(batch.map((row) => row.source))
-          .onConflictDoNothing();
         const added = await tx
           .insert(songs)
           .values(batch.map((row) => row.song))

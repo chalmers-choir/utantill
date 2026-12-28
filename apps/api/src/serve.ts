@@ -1,5 +1,6 @@
 import { serveStatic } from "@hono/node-server/serve-static";
 import type { Hono } from "hono";
+import type { SourceArchives } from "./blob";
 import type { SignIn } from "./auth/routes";
 import { createApp } from "./app";
 import type { Database } from "./db/connection";
@@ -19,8 +20,14 @@ export function serveWeb(app: Hono<any>, root: string) {
   app.get("*", serveStatic({ path: root + "/index.html", onFound: (_, c) => c.header("Cache-Control", "no-cache") }));
 }
 
-export function start(db: Database, hostname: string, root = "./apps/web/dist", auth?: SignIn) {
-  const app = createApp(db, auth);
+export function start(
+  db: Database,
+  hostname: string,
+  root = "./apps/web/dist",
+  auth?: SignIn,
+  archives?: SourceArchives,
+) {
+  const app = createApp(db, auth, archives);
   serveWeb(app, root);
   return Bun.serve({ fetch: app.fetch, hostname, port: Number(process.env.PORT || 4174) });
 }
