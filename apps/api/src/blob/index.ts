@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
 import type { Database } from "../db/connection";
 import { sources } from "../db/schema";
+import { log } from "../log";
 
 export const sourceStorage = (env: NodeJS.ProcessEnv = process.env) =>
   applicationStorage("utantill", env, { local: "required" });
@@ -50,3 +51,13 @@ export function sourceArchives(db: Database, objects: Storage) {
 }
 
 export type SourceArchives = ReturnType<typeof sourceArchives>;
+
+/** A best-effort startup pass. Failures leave eligible rows for a later retry. */
+export async function cleanupSourceArchivesOnStartup(archives: Pick<SourceArchives, "cleanup">) {
+  try {
+    const result = await archives.cleanup();
+    if (result.failed) log.error("source.cleanup_failed", result);
+  } catch (err) {
+    log.error("source.cleanup_failed", { err });
+  }
+}

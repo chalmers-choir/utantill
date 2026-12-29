@@ -1,8 +1,8 @@
 import { logCrashes } from "@chalmers-choir/logging";
 import { reportChecks } from "@chalmers-choir/maintenance/checks";
 import { authConfiguration, createHubSignIn } from "./auth/hub";
-import { sessionStore } from "./auth/sessions";
-import { sourceArchives, sourceStorage } from "./blob";
+import { cleanupAuthOnStartup, sessionStore } from "./auth/sessions";
+import { cleanupSourceArchivesOnStartup, sourceArchives, sourceStorage } from "./blob";
 import { connect } from "./db/connection";
 import { createFeatureChecks } from "./feature-checks";
 import { log } from "./log";
@@ -34,33 +34,15 @@ reportChecks(
   (result) => log.info("feature.checked", result),
 );
 
-// Keep expired sessions and abandoned source uploads out of the database.
-let cleanup: Promise<void> | undefined;
-function cleanExpiredData() {
-  if (cleanup) return;
-  cleanup = Promise.all([
-    sessions.cleanup().catch((err) => log.error("auth.cleanup_failed", { err })),
-    archives
-      .cleanup()
-      .then((result) => {
-        if (result.failed) log.error("source.cleanup_failed", result);
-      })
-      .catch((err) => log.error("source.cleanup_failed", { err })),
-  ])
-    .then(() => {})
-    .finally(() => {
-      cleanup = undefined;
-    });
-}
-const cleanupTimer = setInterval(cleanExpiredData, 60 * 60_000);
-cleanExpiredData();
+// Reclaim expired uploads and auth records without delaying startup or scheduling workers.
+const storageCleanup = cleanupSourceArchivesOnStartup(archives);
+const authCleanup = cleanupAuthOnStartup(sessions);
 
 async function stop(signal: string) {
   log.info("app.stopping", { signal });
   // Requests that have begun finish before the database closes.
-  clearInterval(cleanupTimer);
   await server.stop();
-  await cleanup;
+  await Promise.all([authCleanup, storageCleanup]);
   await db.$client.end();
   process.exit(0);
 }

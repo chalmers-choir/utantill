@@ -44,7 +44,7 @@ Register a Hub Login Client with the scopes `openid` and `profile`, client secre
 | Singer (any Hub user) | Also open members' songs, download source archives, comment, record, and see their own takes |
 | Editor                | Also import, edit and delete songs, change visibility and arrange setlists                   |
 
-Editors have the exact role `utantill-admin` in the UserInfo claim `https://chalmerssangkor.se/claims/utantill-roles`. Roles are read at sign-in, so sign out and in again after a change. Sessions last 12 absolute hours. The HttpOnly cookie carries a signed opaque token. The shared auth package manages the PostgreSQL session tables. They store the token digest, singer identity hash, display name, role, session timestamps and verified Hub issuer, subject and session ID (when supplied). Signing out revokes the database session immediately, including copies of that cookie. A Hub login transaction can be consumed only once. Expired auth records are cleaned hourly. OIDC back-channel logout is not enabled; Hub role changes still take effect at the next sign-in. The change to the shared session schema requires everyone to sign in again once; existing library and take ownership stays unchanged. Changing `COOKIE_SECRET` invalidates existing cookies independently of the OIDC client secret. If UserInfo cannot be verified, a valid ID token still establishes a singer, without editing rights.
+Editors have the exact role `utantill-admin` in the UserInfo claim `https://chalmerssangkor.se/claims/utantill-roles`. Roles are read at sign-in, so sign out and in again after a change. Sessions last 12 absolute hours. The HttpOnly cookie carries a signed opaque token. The shared auth package manages the PostgreSQL session tables. They store the token digest, singer identity hash, display name, role, session timestamps and verified Hub issuer, subject and session ID (when supplied). Signing out revokes the database session immediately, including copies of that cookie. A Hub login transaction can be consumed only once. Expired sessions are rejected independently of cleanup. Expired auth records are removed in a best-effort startup pass or with the manual maintenance command below. OIDC back-channel logout is not enabled; Hub role changes still take effect at the next sign-in. The change to the shared session schema requires everyone to sign in again once; existing library and take ownership stays unchanged. Changing `COOKIE_SECRET` invalidates existing cookies independently of the OIDC client secret. If UserInfo cannot be verified, a valid ID token still establishes a singer, without editing rights.
 
 New songs are visible to members until an editor chooses otherwise. Check that the choir may share a work before making it public.
 
@@ -59,7 +59,7 @@ New songs are visible to members until an editor chooses otherwise. Check that t
 
 - Takes belong to a hash of the singer's Hub identity. The API refuses requests for anyone else's, editors included. Takes of a song the singer can no longer see are hidden, and takes of a deleted song remain.
 - A take waits in the browser until the server confirms it. Resending one never creates a duplicate.
-- Identical uploads share one archive, so deleting a song keeps its archive. Shared storage verifies the upload before attaching it to the source and song in PostgreSQL. The hourly cleanup removes abandoned uploads after one day; retained source archives do not expire.
+- Identical uploads share one archive, so deleting a song keeps its archive. Shared storage verifies the upload before attaching it to the source and song in PostgreSQL. Abandoned uploads become eligible for cleanup after one day. A best-effort cleanup runs once at startup (up to 1,000 due files); run the maintenance command below to reclaim files that become eligible later. Retained source archives do not expire.
 
 Retention periods, account deletion and deleting takes on the server are undecided ([#42](https://github.com/chalmers-choir/utantill/issues/42)). Don't delete rows or objects by hand until they are.
 
@@ -67,14 +67,16 @@ Back up PostgreSQL and the bucket together. csk-infra owns [database](https://gi
 
 ## Maintenance
 
-In Portainer, open a console in `app` and run `bun cli.ts` for a read-only menu, or `bun cli.ts --simple` if it redraws badly. Check the target in the banner first.
+In Portainer, open a console in `app` and run `bun cli.ts` for the maintenance menu, or `bun cli.ts --simple` if it redraws badly. Check the target in the banner first.
 
-| Command                        | Reports                                                                                |
-| ------------------------------ | -------------------------------------------------------------------------------------- |
-| `bun cli.ts health`            | Whether the API answers                                                                |
-| `bun cli.ts db check`          | Whether tables are readable. It doesn't prove every migration ran.                     |
-| `bun cli.ts db migration-help` | How to run migrations                                                                  |
-| `bun cli.ts storage check`     | Space used by archives and takes, and archives missing from the bucket or the database |
+| Command                            | Action                                                                                 |
+| ---------------------------------- | -------------------------------------------------------------------------------------- |
+| `bun cli.ts health`                | Whether the API answers                                                                |
+| `bun cli.ts db check`              | Whether tables are readable. It doesn't prove every migration ran.                     |
+| `bun cli.ts db migration-help`     | How to run migrations                                                                  |
+| `bun cli.ts storage check`         | Space used by archives and takes, and archives missing from the bucket or the database |
+| `bun cli.ts storage cleanup --yes` | Delete expired managed files (requires confirmation)                                   |
+| `bun cli.ts auth cleanup --yes`    | Delete expired sessions, login and logout records (requires confirmation)              |
 
 Checks exit with 1 on failure. `storage check` compares the managed `files/` prefix and the registry, and fails if a source archive is missing from the bucket. Restore that object from a paired backup.
 
