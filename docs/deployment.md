@@ -14,9 +14,9 @@ The server compresses its responses. Browsers keep the files in `/assets` for go
 
 `GET /api/health` returns the version and environment, and 503 when the database doesn't answer. The `app.started` log entry lists which features are configured.
 
-Every 5 minutes, a deployed Utantill also checks its public address, the storage and Hub sign-in and logs each result as `feature.checked`, with a `reason` when it failed. The [health page in Grafana](https://github.com/chalmers-choir/csk-infra/blob/main/docs/observability.md#dashboards) shows them for every app. These checks never affect `/api/health`.
-
-CSK Ops can also obtain the same feature checks and read-only source archive diagnostics directly.
+CSK Ops polls the database, public address, storage and Hub sign-in checks and can obtain
+read-only source archive diagnostics directly. Feature checks run on demand, not on an
+application timer; they never affect `/api/health`.
 Register an API resource for the exact deployed Utantill origin and grant the Ops service client
 only `api:utantill.diagnostics.read` on that resource in the matching Hub environment. The endpoints
 verify scoped machine bearer tokens; member and editor sessions cannot use them. No additional
