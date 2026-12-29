@@ -22,7 +22,7 @@ const descriptors = [
 ] satisfies readonly ReadDiagnosticDescriptor[];
 
 const runtime = z.object({ appId: z.literal("utantill"), environment: z.enum(environments), version: z.string() });
-const observation = z.object({ feature: z.string(), checkedAt: z.string() });
+const observation = z.object({ feature: z.string(), checkedAt: z.string(), reuseMs: z.number().optional() });
 const checkSchema = z.discriminatedUnion("state", [
   observation.extend({ state: z.literal("off") }),
   observation.extend({ state: z.literal("ok"), durationMs: z.number() }),

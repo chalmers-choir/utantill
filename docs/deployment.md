@@ -16,7 +16,9 @@ The server compresses its responses. Browsers keep the files in `/assets` for go
 
 CSK Ops polls the database, public address, storage and Hub sign-in checks and can obtain
 read-only source archive diagnostics directly. Feature checks run on demand, not on an
-application timer; they never affect `/api/health`.
+application timer; they never affect `/api/health`. Successful observations can be reused for
+15 seconds. The response carries their original `checkedAt` and the result's `reuseMs` (zero
+for uncached observations).
 Register an API resource for the exact deployed Utantill origin and grant the Ops service client
 only `api:utantill.diagnostics.read` on that resource in the matching Hub environment. The endpoints
 verify scoped machine bearer tokens; member and editor sessions cannot use them. No additional

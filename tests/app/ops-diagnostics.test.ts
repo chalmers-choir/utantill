@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { CheckError, createCheckRunner } from "@chalmers-choir/maintenance/checks";
+import { CheckError, checkReuseMs, createCheckRunner } from "@chalmers-choir/maintenance/checks";
 import { diagnosticResult } from "@chalmers-choir/maintenance/diagnostics";
 import { runtimeSettings } from "../../apps/api/src/runtime";
 import { createApp } from "../../apps/api/src/app";
@@ -101,7 +101,7 @@ function fixture({
       run: async () => {
         checkCalls++;
       },
-      reuseMs: 60_000,
+      reuseMs: checkReuseMs,
     },
     { feature: "storage" },
     {
@@ -257,13 +257,14 @@ test("observes existing feature checks and returns only explicit read-only descr
   expect(feature.body).toMatchObject({
     runtime: runtime.public,
     checks: [
-      { feature: "database", state: "ok", checkedAt: expect.any(String) },
-      { feature: "storage", state: "off", checkedAt: expect.any(String) },
-      { feature: "hub-sign-in", state: "failed", reason: "error", checkedAt: expect.any(String) },
+      { feature: "database", state: "ok", checkedAt: expect.any(String), reuseMs: checkReuseMs },
+      { feature: "storage", state: "off", checkedAt: expect.any(String), reuseMs: 0 },
+      { feature: "hub-sign-in", state: "failed", reason: "error", checkedAt: expect.any(String), reuseMs: 0 },
     ],
   });
   expect(JSON.stringify(feature.body)).not.toContain("private-provider-reason");
-  await read(app, "feature-health", authorization);
+  const repeated = await read(app, "feature-health", authorization);
+  expect(repeated.body.checks[0]).toEqual(feature.body.checks[0]);
   expect(calls().checkCalls).toBe(1);
   const catalogue = await read(app, "diagnostics", authorization);
   expect(catalogue.status).toBe(200);
