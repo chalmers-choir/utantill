@@ -5,10 +5,10 @@ import { cookieSessions, createAuthCookies, sessionDigest, sessionLifetimeMs } f
 import { eq } from "drizzle-orm";
 import { authConfiguration, createHubSignIn, createLocalSignIn } from "../src/auth/hub";
 import { connect, type Database } from "../src/db/connection";
-import { consumedLogins, sessions } from "../src/db/schema";
+import { consumedLogins, authSessions } from "../src/db/schema";
 import type { SourceArchives } from "../src/blob";
 import { createApp } from "../src/app";
-import { loginConsumer, pruneExpiredAuth } from "../src/auth/sessions";
+import { sessionStore } from "../src/auth/sessions";
 
 export async function checkHubAuth(db: Database, blobs: SourceArchives) {
   const issuer = "https://test-hub.example";
@@ -77,6 +77,7 @@ export async function checkHubAuth(db: Database, blobs: SourceArchives) {
           iat,
           exp: iat + 300,
           sub: subject,
+          sid: "test-session",
           nonce: badNonce ? "wrong" : nonce,
         }),
       });
@@ -93,7 +94,7 @@ export async function checkHubAuth(db: Database, blobs: SourceArchives) {
     throw new Error("Unexpected test endpoint");
   }) as typeof fetch;
   try {
-    const app = createApp(db, createHubSignIn(config, loginConsumer(db)), blobs);
+    const app = createApp(db, createHubSignIn(config, sessionStore(db).consumeLogin), blobs);
     async function begin() {
       const start = await app.request("/api/auth/login");
       const url = new URL(start.headers.get("location")!);
@@ -117,6 +118,17 @@ export async function checkHubAuth(db: Database, blobs: SourceArchives) {
     const first = await finish(login);
     assert.equal(first.user.canEdit, true);
     assert.equal(first.user.name, "Test Singer");
+    assert.equal(
+      first.user.singer,
+      createHash("sha256")
+        .update(JSON.stringify([issuer, subject]))
+        .digest("hex"),
+    );
+    const [stored] = await db.select().from(authSessions).where(eq(authSessions.subject, subject));
+    assert.ok(stored);
+    assert.equal(stored.issuer, issuer);
+    assert.equal(stored.sid, "test-session");
+    assert.deepEqual(stored.data, { singer: first.user.singer, canEdit: true, name: "Test Singer" });
     assert.equal(
       (await app.request(login.path, { headers: { cookie: login.cookie } })).headers.get("location"),
       "/?login=failed",
@@ -170,18 +182,28 @@ export async function checkDatabaseSessions(db: Database, url: string, blobs: So
     const payload = JSON.parse(Buffer.from(alice.split("=")[1]!.split(".")[0]!, "base64url").toString());
     assert.match(payload.data, /^[A-Za-z0-9_-]{43}$/);
     const digest = sessionDigest(payload.data);
-    const [row] = await db.select().from(sessions).where(eq(sessions.tokenDigest, digest));
+    const [row] = await db.select().from(authSessions).where(eq(authSessions.tokenDigest, digest));
     assert.ok(row);
+    assert.equal(row.issuer, null);
+    assert.equal(row.subject, null);
+    assert.equal(row.sid, null);
     assert.equal(row.issuedAt.getTime(), payload.issuedAt);
     assert.equal(row.expiresAt.getTime(), payload.issuedAt + sessionLifetimeMs);
-    assert.equal(row.singer, (await session(alice)).singer);
+    const singer = (await session(alice)).singer;
+    assert.equal(
+      singer,
+      createHash("sha256")
+        .update(JSON.stringify(["local", "alice"]))
+        .digest("hex"),
+    );
+    assert.deepEqual(row.data, { singer, canEdit: true, name: "Local Alice" });
     assert.equal((await session(alice)).canEdit, true);
     assert.equal(await session(alice.slice(0, -1) + "!"), null);
     const old = await cookieSessions(
       createAuthCookies({ origin: new URL(origin), repository: "utantill", cookieSecret: secret }),
       (value): value is object => typeof value === "object" && value !== null,
     ).start({
-      singer: row.singer,
+      singer,
       canEdit: true,
       name: "Local Alice",
     });
@@ -214,21 +236,26 @@ export async function checkDatabaseSessions(db: Database, url: string, blobs: So
     const expiredToken = JSON.parse(Buffer.from(expired.split("=")[1]!.split(".")[0]!, "base64url").toString()).data;
     const expiredDigest = sessionDigest(expiredToken);
     await db
-      .update(sessions)
-      .set({ expiresAt: new Date(Date.now() - 1000) })
-      .where(eq(sessions.tokenDigest, expiredDigest));
+      .update(authSessions)
+      .set({ issuedAt: new Date(Date.now() - sessionLifetimeMs - 1000), expiresAt: new Date(Date.now() - 1000) })
+      .where(eq(authSessions.tokenDigest, expiredDigest));
     assert.equal(await session(expired), null);
     const live = await signIn("alice");
-    const consumeLogin = loginConsumer(db);
+    const consumeLogin = sessionStore(db).consumeLogin;
     const consumed = "a".repeat(64);
     assert.deepEqual(
       (
-        await Promise.all([consumeLogin(consumed, Date.now() - 1000), consumeLogin(consumed, Date.now() - 1000)])
+        await Promise.all([consumeLogin(consumed, Date.now() + 60_000), consumeLogin(consumed, Date.now() + 60_000)])
       ).sort(),
       [false, true],
     );
-    await pruneExpiredAuth(db);
-    assert.equal((await db.select().from(sessions).where(eq(sessions.tokenDigest, expiredDigest))).length, 0);
+    assert.equal(await consumeLogin("b".repeat(64), Date.now() - 1000), false);
+    await db
+      .update(consumedLogins)
+      .set({ expiresAt: new Date(Date.now() - 1000) })
+      .where(eq(consumedLogins.digest, consumed));
+    await sessionStore(db).cleanup();
+    assert.equal((await db.select().from(authSessions).where(eq(authSessions.tokenDigest, expiredDigest))).length, 0);
     assert.equal((await db.select().from(consumedLogins).where(eq(consumedLogins.digest, consumed))).length, 0);
     assert.ok(await session(live));
   } finally {

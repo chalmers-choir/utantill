@@ -42,7 +42,7 @@ try {
         assert.equal(transaction.state, state);
         const subject = new URLSearchParams(search).get("code")!;
         return {
-          subject,
+          identity: { issuer: "https://hub.example", subject },
           canEdit: subject === "alice",
           name: subject === "alice" ? "Alice A" : "Bob B",
         };

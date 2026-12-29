@@ -1,7 +1,7 @@
 import { logCrashes } from "@chalmers-choir/logging";
 import { reportChecks } from "@chalmers-choir/maintenance/checks";
 import { authConfiguration, createHubSignIn } from "./auth/hub";
-import { loginConsumer, pruneExpiredAuth } from "./auth/sessions";
+import { sessionStore } from "./auth/sessions";
 import { sourceArchives, sourceStorage } from "./blob";
 import { connect } from "./db/connection";
 import { createFeatureChecks } from "./feature-checks";
@@ -16,7 +16,8 @@ const { env } = process;
 const auth = authConfiguration(env);
 const db = connect();
 const archives = sourceArchives(db, sourceStorage(env));
-const server = start(db, "0.0.0.0", undefined, createHubSignIn(auth, loginConsumer(db)), archives);
+const sessions = sessionStore(db);
+const server = start(db, "0.0.0.0", undefined, createHubSignIn(auth, sessions.consumeLogin), archives);
 
 log.info("app.started", {
   features: ["✓ Database", "✓ Source storage (S3)", auth.status],
@@ -38,7 +39,7 @@ let cleanup: Promise<void> | undefined;
 function cleanExpiredData() {
   if (cleanup) return;
   cleanup = Promise.all([
-    pruneExpiredAuth(db).catch((err) => log.error("auth.cleanup_failed", { err })),
+    sessions.cleanup().catch((err) => log.error("auth.cleanup_failed", { err })),
     archives
       .cleanup()
       .then((result) => {
