@@ -1,5 +1,5 @@
 import { logCrashes } from "@chalmers-choir/logging";
-import { createCheckRunner, reportChecks } from "@chalmers-choir/maintenance/checks";
+import { createCheckRunner } from "@chalmers-choir/maintenance/checks";
 import { authConfiguration, createHubSignIn } from "./auth/hub";
 import { cleanupAuthOnStartup, sessionStore } from "./auth/sessions";
 import { cleanupSourceArchivesOnStartup, sourceArchives, sourceStorage } from "./blob";
@@ -38,16 +38,12 @@ log.info("app.started", {
   features: ["✓ Database", "✓ Source storage (S3)", auth.status],
 });
 
-// The health page in Grafana reads these.
-const stopChecks = reportChecks(checks, (result) => log.info("feature.checked", result));
-
 // Reclaim expired uploads and auth records without delaying startup or scheduling workers.
 const storageCleanup = cleanupSourceArchivesOnStartup(archives);
 const authCleanup = cleanupAuthOnStartup(sessions);
 
 async function stop(signal: string) {
   log.info("app.stopping", { signal });
-  stopChecks();
   // Requests that have begun finish before the database closes.
   await server.stop();
   await Promise.all([authCleanup, storageCleanup]);

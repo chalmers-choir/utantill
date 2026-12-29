@@ -3,7 +3,7 @@ import { answers, type Check } from "@chalmers-choir/maintenance/checks";
 const reuseMs = 15_000;
 
 /**
- * Whether Utantill can use what its features need, for the health page in Grafana. A feature
+ * Whether Utantill can use what its features need, for CSK Ops. A feature
  * without its settings is reported as turned off.
  */
 export function createFeatureChecks({
