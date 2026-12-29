@@ -1,0 +1,24 @@
+{
+  "version": "1.0.0",
+  "date": "2026-12-29",
+  "locales": {
+    "en": {
+      "summary": "Utantill 1.0 is here.",
+      "changes": [
+        {
+          "title": "Sign-in",
+          "description": "The sign-in system has been updated. You'll need to sign in again once after the update."
+        }
+      ]
+    },
+    "sv": {
+      "summary": "Utantill 1.0 är här.",
+      "changes": [
+        {
+          "title": "Inloggning",
+          "description": "Inloggningen har uppdaterats. Du behöver logga in på nytt en gång efter uppdateringen."
+        }
+      ]
+    }
+  }
+}

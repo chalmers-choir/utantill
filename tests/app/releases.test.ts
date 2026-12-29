@@ -58,12 +58,10 @@ test("unknown environments do not reveal prereleases", () => {
 
 test("editor notes share the format and match a public announcement", () => {
   const editors = readFolder("releases-editors");
-  const { history } = selectReleases(editors, {
-    version: "0.0.7",
-    environment: "production",
-    locale: "en",
-  });
-  expect(history.length).toBe(editors.length);
-  for (const { version } of history) expect(versions(files)).toContain(version);
+  for (const { version } of editors) {
+    expect(versions(files)).toContain(version);
+    const { current } = selectReleases(editors, { version, environment: "staging", locale: "en" });
+    expect(current?.version).toBe(version);
+  }
   expect(JSON.stringify(files)).not.toContain("Preparing scores");
 });
