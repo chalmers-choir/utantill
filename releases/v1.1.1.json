@@ -1,0 +1,24 @@
+{
+  "version": "1.1.1",
+  "date": "2026-12-29",
+  "locales": {
+    "en": {
+      "summary": "Utantill's health monitoring is now managed centrally.",
+      "changes": [
+        {
+          "title": "Behind the scenes",
+          "description": "The operations dashboard checks Utantill when needed instead of the app running duplicate background checks. Rehearsals, songs and recordings work as before."
+        }
+      ]
+    },
+    "sv": {
+      "summary": "Övervakningen av Utantill sköts nu centralt.",
+      "changes": [
+        {
+          "title": "Bakom kulisserna",
+          "description": "Driftpanelen kontrollerar Utantill vid behov i stället för att appen kör dubbla bakgrundskontroller. Övningar, sånger och inspelningar fungerar som tidigare."
+        }
+      ]
+    }
+  }
+}
