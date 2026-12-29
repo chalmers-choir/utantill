@@ -1,0 +1,24 @@
+{
+  "version": "1.1.0",
+  "date": "2026-12-29",
+  "locales": {
+    "en": {
+      "summary": "Utantill is easier for our web team to monitor and maintain.",
+      "changes": [
+        {
+          "title": "Behind the scenes",
+          "description": "The service reports its own health and storage status to our operations dashboard. Your songs and rehearsal history are unchanged."
+        }
+      ]
+    },
+    "sv": {
+      "summary": "Utantill är enklare för webmästeriet att övervaka och underhålla.",
+      "changes": [
+        {
+          "title": "Bakom kulisserna",
+          "description": "Tjänsten rapporterar sin status och lagringsinformation till vår driftpanel. Dina sånger och din övningshistorik är oförändrade."
+        }
+      ]
+    }
+  }
+}
