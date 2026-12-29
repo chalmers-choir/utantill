@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createAuthenticatedApp } from "../../apps/api/src/auth/routes";
+import { cleanupAuthOnStartup } from "../../apps/api/src/auth/sessions";
 import { log } from "../../apps/api/src/log";
 import { memorySessionStore } from "../../apps/api/test/session-store";
 const state = "s".repeat(43);
@@ -194,4 +195,17 @@ test("database session expires absolutely, rejects tampering and revokes on logo
   assert.equal((await user(freshCookie)).canEdit, true);
   now += 1;
   assert.equal(await user(freshCookie), null);
+});
+
+test("auth startup cleanup logs failure without rejecting", async (t) => {
+  const error = t.mock.method(log, "error", () => {});
+  await cleanupAuthOnStartup({ cleanup: async () => ({ sessions: 1, logins: 1, logouts: 0 }) });
+  assert.equal(error.mock.callCount(), 0);
+  const failure = new Error("Unavailable");
+  await cleanupAuthOnStartup({
+    cleanup: async () => {
+      throw failure;
+    },
+  });
+  assert.deepEqual(error.mock.calls[0].arguments, ["auth.cleanup_failed", { err: failure }]);
 });

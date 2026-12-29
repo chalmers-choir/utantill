@@ -1,7 +1,7 @@
 import { logCrashes } from "@chalmers-choir/logging";
 import { reportChecks } from "@chalmers-choir/maintenance/checks";
 import { authConfiguration, createHubSignIn } from "./auth/hub";
-import { sessionStore } from "./auth/sessions";
+import { cleanupAuthOnStartup, sessionStore } from "./auth/sessions";
 import { cleanupSourceArchivesOnStartup, sourceArchives, sourceStorage } from "./blob";
 import { connect } from "./db/connection";
 import { createFeatureChecks } from "./feature-checks";
@@ -34,27 +34,13 @@ reportChecks(
   (result) => log.info("feature.checked", result),
 );
 
-// Reclaim expired uploads without delaying startup or scheduling a worker.
+// Reclaim expired uploads and auth records without delaying startup or scheduling workers.
 const storageCleanup = cleanupSourceArchivesOnStartup(archives);
-
-// Keep expired sessions and consumed login records out of the database.
-let authCleanup: Promise<unknown> | undefined;
-function cleanExpiredAuth() {
-  if (authCleanup) return;
-  authCleanup = sessions
-    .cleanup()
-    .catch((err) => log.error("auth.cleanup_failed", { err }))
-    .finally(() => {
-      authCleanup = undefined;
-    });
-}
-const cleanupTimer = setInterval(cleanExpiredAuth, 60 * 60_000);
-cleanExpiredAuth();
+const authCleanup = cleanupAuthOnStartup(sessions);
 
 async function stop(signal: string) {
   log.info("app.stopping", { signal });
   // Requests that have begun finish before the database closes.
-  clearInterval(cleanupTimer);
   await server.stop();
   await Promise.all([authCleanup, storageCleanup]);
   await db.$client.end();

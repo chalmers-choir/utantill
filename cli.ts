@@ -1,5 +1,6 @@
 import { type Command, maintenance, targetLabel } from "@chalmers-choir/maintenance";
 import { SQL } from "bun";
+import { sessionStore } from "./apps/api/src/auth/sessions";
 import { sourceArchives, sourceStorage } from "./apps/api/src/blob";
 import { listKeys, storageUsage } from "./apps/api/src/blob/usage";
 import { connect } from "./apps/api/src/db/connection";
@@ -63,6 +64,16 @@ async function cleanupStorage() {
   }
 }
 
+async function cleanupAuth() {
+  const db = connect();
+  try {
+    const { sessions, logins, logouts } = await sessionStore(db).cleanup();
+    console.log(`Expired records deleted: ${sessions} sessions, ${logins} logins, ${logouts} logout events.`);
+  } finally {
+    await db.$client.end();
+  }
+}
+
 function migrations() {
   console.log(
     "Check the migrate service logs and exit status for this release in Portainer. " +
@@ -107,6 +118,14 @@ const commands: Command[] = [
     effect: "write",
     change: "Delete expired managed files",
     run: cleanupStorage,
+  },
+  {
+    group: "Auth",
+    id: "auth cleanup",
+    label: "Remove expired auth records",
+    effect: "write",
+    change: "Delete expired sessions, login and logout records",
+    run: cleanupAuth,
   },
 ];
 
