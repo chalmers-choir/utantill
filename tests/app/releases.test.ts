@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
+import { readEnvironment } from "../../apps/web/src/app/queries";
 import { selectReleases } from "../../apps/web/src/features/library/releases";
 
 function readFolder(folder: string) {
@@ -40,6 +41,19 @@ test("a prerelease is announced only outside production", () => {
   expect(select("staging").current?.version).toBe(beta.version);
   expect(select("production").current).toBeUndefined();
   expect(versions(select("production").history)).not.toContain(beta.version);
+});
+
+test("unknown environments do not reveal prereleases", () => {
+  const beta = { ...files[0], version: "0.0.7-beta.1" };
+  for (const value of ["preview", undefined, "unknown"]) {
+    const environment = readEnvironment(value);
+    expect(environment).toBeNull();
+    expect(
+      selectReleases([beta], { version: beta.version, environment: environment ?? "production", locale: "en" }).current,
+    ).toBeUndefined();
+  }
+  expect(readEnvironment("development")).toBe("development");
+  expect(readEnvironment("staging")).toBe("staging");
 });
 
 test("editor notes share the format and match a public announcement", () => {

@@ -1,6 +1,6 @@
 import { getCurrentRelease, getReleaseHistory, validate, type Options } from "@chalmers-choir/release-notes";
 import { useQuery } from "@tanstack/react-query";
-import { environmentQuery } from "../../app/queries";
+import { environmentQuery, type Environment } from "../../app/queries";
 
 // Embedded by vite.config.ts.
 declare const UTANTILL_VERSION: string;
@@ -9,7 +9,10 @@ declare const EDITOR_RELEASES: unknown[];
 
 export type Release = ReturnType<typeof getReleaseHistory>[number];
 
-export function selectReleases(files: unknown[], options: Omit<Options, "defaultLocale">) {
+export function selectReleases(
+  files: unknown[],
+  options: Omit<Options, "defaultLocale" | "environment"> & { environment: Environment },
+) {
   const releases = files.map((file) => validate(file, ["en"]));
   const complete = { ...options, defaultLocale: "en" };
   return {
