@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createAuthenticatedApp } from "../../apps/api/src/auth/routes";
 import { log } from "../../apps/api/src/log";
+import { memorySessionStore } from "../../apps/api/test/session-store";
 const state = "s".repeat(43);
 
 import { canEditLibrary, createHubSignIn, displayName, hubStatus, readHubConfig } from "../../apps/api/src/auth/hub";
@@ -27,12 +28,15 @@ test("missing Hub configuration keeps private APIs locked and dev login unavaila
 });
 
 test("local sign-in issues distinct sessions and rejects unknown singers and origins", async () => {
-  const app = createAuthenticatedApp({
-    local: true,
-    issuer: "local",
-    origin: "http://127.0.0.1:4174",
-    cookieSecret: crypto.randomUUID(),
-  });
+  const app = createAuthenticatedApp(
+    {
+      local: true,
+      issuer: "local",
+      origin: "http://127.0.0.1:4174",
+      cookieSecret: crypto.randomUUID(),
+    },
+    memorySessionStore(),
+  );
   assert.equal((await app.request(path, login("other"))).status, 400);
   assert.equal((await app.request(path, login("alice", "https://other.example"))).status, 403);
   async function account(name: string) {
@@ -85,7 +89,10 @@ test("sends the request ID along to Hub", async (t) => {
     sent.push(new Headers(init?.headers).get("x-request-id"));
     return Response.json({ issuer: settings.expectedIssuer, authorization_endpoint: "https://hub.example/authorize" });
   });
-  const app = createAuthenticatedApp(createHubSignIn(settings));
+  const app = createAuthenticatedApp(
+    createHubSignIn(settings, async () => true),
+    memorySessionStore(),
+  );
   const response = await app.request("/api/auth/login", { headers: { "x-request-id": "r1" } });
   assert.equal(response.status, 302);
   assert.deepEqual(sent, ["r1"]);
@@ -93,18 +100,21 @@ test("sends the request ID along to Hub", async (t) => {
 
 test("a failed Hub sign-in is logged with its reason", async (t) => {
   const failure = new Error("Hub sent an error");
-  const app = createAuthenticatedApp({
-    issuer: "https://hub.example",
-    origin: "https://utantill.example",
-    cookieSecret: crypto.randomUUID(),
-    begin: async () => ({
-      authorization: new URL("https://hub.example/login"),
-      transaction: { verifier: "v".repeat(43), state, nonce: "n".repeat(43), startedAt: Date.now() },
-    }),
-    finish: async () => {
-      throw failure;
+  const app = createAuthenticatedApp(
+    {
+      issuer: "https://hub.example",
+      origin: "https://utantill.example",
+      cookieSecret: crypto.randomUUID(),
+      begin: async () => ({
+        authorization: new URL("https://hub.example/login"),
+        transaction: { verifier: "v".repeat(43), state, nonce: "n".repeat(43), startedAt: Date.now() },
+      }),
+      finish: async () => {
+        throw failure;
+      },
     },
-  });
+    memorySessionStore(),
+  );
   const warn = t.mock.method(log, "warn", () => {});
   const error = t.mock.method(log, "error", () => {});
   const start = await app.request("/api/auth/login");
@@ -133,10 +143,13 @@ test("a failed Hub sign-in is logged with its reason", async (t) => {
   ]);
 });
 
-test("signed session expires absolutely, rejects tampering and legacy cookies, and clears on logout", async (t) => {
+test("database session expires absolutely, rejects tampering and revokes on logout", async (t) => {
   let now = Date.now();
   t.mock.method(Date, "now", () => now);
-  const app = createAuthenticatedApp({ local: true, issuer: "local", origin, cookieSecret: crypto.randomUUID() });
+  const app = createAuthenticatedApp(
+    { local: true, issuer: "local", origin, cookieSecret: crypto.randomUUID() },
+    memorySessionStore(),
+  );
   const response = await app.request(path, login("alice"));
   const cookie = response.headers.get("set-cookie")!.split(";")[0];
   assert.match(cookie, /^utantill_session=/);
@@ -150,9 +163,11 @@ test("signed session expires absolutely, rejects tampering and legacy cookies, a
   const cleared = await app.request("/api/auth/logout", { method: "POST", headers: { origin, cookie } });
   assert.equal(cleared.status, 303);
   assert.ok(cleared.headers.getSetCookie().every((item) => item.includes("Max-Age=0")));
-  // Stateless sessions cannot individually revoke a copied cookie yet.
-  now += 12 * 60 * 60 * 1000 - 1;
-  assert.equal((await user(cookie)).canEdit, true);
-  now += 1;
   assert.equal(await user(cookie), null);
+  const next = await app.request(path, login("alice"));
+  const freshCookie = next.headers.get("set-cookie")!.split(";")[0];
+  now += 12 * 60 * 60 * 1000 - 1;
+  assert.equal((await user(freshCookie)).canEdit, true);
+  now += 1;
+  assert.equal(await user(freshCookie), null);
 });

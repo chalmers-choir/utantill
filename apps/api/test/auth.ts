@@ -1,10 +1,14 @@
 // Exercise the real shared OIDC client against a synthetic provider.
 import assert from "node:assert/strict";
 import { createHash, generateKeyPairSync, randomUUID, sign } from "node:crypto";
+import { cookieSessions, createAuthCookies, sessionDigest, sessionLifetimeMs } from "@chalmers-choir/auth";
+import { eq } from "drizzle-orm";
 import { createHubSignIn, readHubConfig } from "../src/auth/hub";
-import type { Database } from "../src/db/connection";
+import { connect, type Database } from "../src/db/connection";
+import { consumedLogins, sessions } from "../src/db/schema";
 import type { SourceArchives } from "../src/blob";
 import { createApp } from "../src/app";
+import { loginConsumer, pruneExpiredAuth } from "../src/auth/sessions";
 
 export async function checkHubAuth(db: Database, blobs: SourceArchives) {
   const issuer = "https://test-hub.example";
@@ -87,7 +91,7 @@ export async function checkHubAuth(db: Database, blobs: SourceArchives) {
     throw new Error("Unexpected test endpoint");
   }) as typeof fetch;
   try {
-    const app = createApp(db, createHubSignIn(config), blobs);
+    const app = createApp(db, createHubSignIn(config, loginConsumer(db)), blobs);
     async function begin() {
       const start = await app.request("/api/auth/login");
       const url = new URL(start.headers.get("location")!);
@@ -115,6 +119,12 @@ export async function checkHubAuth(db: Database, blobs: SourceArchives) {
       (await app.request(login.path, { headers: { cookie: login.cookie } })).headers.get("location"),
       "/?login=failed",
     );
+    // A fresh provider code cannot consume the same signed login state again.
+    const calls = usedCodes.size;
+    const otherCode = login.path.replace(/code=\d+/, "code=" + ++issuedCode);
+    const replay = await app.request(otherCode, { headers: { cookie: login.cookie } });
+    assert.equal(replay.headers.get("location"), "/?login=failed");
+    assert.equal(usedCodes.size, calls);
     roleStatus = "missing";
     const fallback = await finish(await begin());
     assert.equal(fallback.user.singer, first.user.singer);
@@ -131,5 +141,94 @@ export async function checkHubAuth(db: Database, blobs: SourceArchives) {
     );
   } finally {
     globalThis.fetch = original;
+  }
+}
+
+// Real database sessions are independent of a specific API instance or connection.
+export async function checkDatabaseSessions(db: Database, url: string, blobs: SourceArchives) {
+  const origin = "http://127.0.0.1:4174";
+  const config = { local: true as const, issuer: "local" as const, origin, cookieSecret: randomUUID() };
+  const app = createApp(db, config, blobs);
+  const secondDb = connect(url);
+  try {
+    const restarted = createApp(secondDb, config, blobs);
+    const session = async (cookie: string, target = restarted) =>
+      (await (await target.request("/api/auth/session", { headers: { cookie } })).json()).user;
+    async function signIn(singer: string, cookie = "") {
+      const response = await app.request("/api/auth/dev/sign-in", {
+        method: "POST",
+        headers: { origin, cookie },
+        body: new URLSearchParams({ singer }),
+      });
+      assert.equal(response.status, 302);
+      return response.headers.get("set-cookie")!.split(";")[0];
+    }
+    const alice = await signIn("alice");
+    const payload = JSON.parse(Buffer.from(alice.split("=")[1]!.split(".")[0]!, "base64url").toString());
+    assert.match(payload.data, /^[A-Za-z0-9_-]{43}$/);
+    const digest = sessionDigest(payload.data);
+    const [row] = await db.select().from(sessions).where(eq(sessions.tokenDigest, digest));
+    assert.ok(row);
+    assert.equal(row.issuedAt.getTime(), payload.issuedAt);
+    assert.equal(row.expiresAt.getTime(), payload.issuedAt + sessionLifetimeMs);
+    assert.equal(row.singer, (await session(alice)).singer);
+    assert.equal((await session(alice)).canEdit, true);
+    assert.equal(await session(alice.slice(0, -1) + "!"), null);
+    const old = await cookieSessions(
+      createAuthCookies({ origin: new URL(origin), repository: "utantill", cookieSecret: config.cookieSecret }),
+      (value): value is object => typeof value === "object" && value !== null,
+    ).start({
+      singer: row.singer,
+      canEdit: true,
+      name: "Local Alice",
+    });
+    assert.equal(await session(old.cookie.split(";")[0]!), null);
+
+    // Invalid logout origin leaves the cookie intact; a fresh sign-in revokes it.
+    assert.equal(
+      (
+        await restarted.request("/api/auth/logout", {
+          method: "POST",
+          headers: { origin: "https://other.example", cookie: alice },
+        })
+      ).status,
+      403,
+    );
+    assert.ok(await session(alice));
+    const bob = await signIn("bob", alice);
+    assert.notEqual(alice, bob);
+    assert.equal(await session(alice), null);
+    assert.equal((await session(bob)).canEdit, false);
+    assert.equal(
+      (await restarted.request("/api/auth/logout", { method: "POST", headers: { origin, cookie: bob } })).status,
+      303,
+    );
+    assert.equal(await session(bob), null);
+    assert.equal((await app.request("/api/setlists", { headers: { cookie: bob } })).status, 401);
+
+    // Expiration in PostgreSQL is enforced even while the signed cookie is valid.
+    const expired = await signIn("alice");
+    const expiredToken = JSON.parse(Buffer.from(expired.split("=")[1]!.split(".")[0]!, "base64url").toString()).data;
+    const expiredDigest = sessionDigest(expiredToken);
+    await db
+      .update(sessions)
+      .set({ expiresAt: new Date(Date.now() - 1000) })
+      .where(eq(sessions.tokenDigest, expiredDigest));
+    assert.equal(await session(expired), null);
+    const live = await signIn("alice");
+    const consumeLogin = loginConsumer(db);
+    const consumed = "a".repeat(64);
+    assert.deepEqual(
+      (
+        await Promise.all([consumeLogin(consumed, Date.now() - 1000), consumeLogin(consumed, Date.now() - 1000)])
+      ).sort(),
+      [false, true],
+    );
+    await pruneExpiredAuth(db);
+    assert.equal((await db.select().from(sessions).where(eq(sessions.tokenDigest, expiredDigest))).length, 0);
+    assert.equal((await db.select().from(consumedLogins).where(eq(consumedLogins.digest, consumed))).length, 0);
+    assert.ok(await session(live));
+  } finally {
+    await secondDb.$client.end();
   }
 }
