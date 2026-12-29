@@ -5,6 +5,7 @@ import { inArray } from "drizzle-orm";
 import { z } from "zod";
 import { scoreProblem } from "@utantill/core/score";
 import { sourceArchives, sourceStorage } from "../blob";
+import { runtimeSettings } from "../runtime";
 import { importBundle } from "../features/library/import";
 import { bundleUpload } from "../features/library/routes";
 import { connect } from "./connection";
@@ -67,7 +68,7 @@ try {
   if (flag === "--apply" && pending.length) {
     // Publish verified source archives first. The subsequent batch transaction
     // still inserts all pending songs together; an unused archive can be reused on retry.
-    const archives = sourceArchives(db, sourceStorage());
+    const archives = sourceArchives(db, sourceStorage(runtimeSettings(process.env), process.env));
     for (const { filename, bundle } of pending) await archives.save(filename, bundle, async () => {});
     const inserted = await db.transaction(async (tx) => {
       let count = 0;

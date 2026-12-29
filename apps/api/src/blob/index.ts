@@ -1,3 +1,4 @@
+import type { ApplicationRuntime } from "@chalmers-choir/runtime";
 import { applicationStorage, StorageError, type Storage } from "@chalmers-choir/storage";
 import { fileStorage } from "@chalmers-choir/storage/files";
 import { createHash } from "node:crypto";
@@ -6,8 +7,8 @@ import type { Database } from "../db/connection";
 import { sources } from "../db/schema";
 import { log } from "../log";
 
-export const sourceStorage = (env: NodeJS.ProcessEnv = process.env) =>
-  applicationStorage("utantill", env, { local: "required" });
+export const sourceStorage = (runtime: ApplicationRuntime, env: NodeJS.ProcessEnv) =>
+  applicationStorage("utantill", env, { runtime, local: "required" });
 
 export function sourceArchives(db: Database, objects: Storage) {
   const files = fileStorage(db, objects, { retentionDays: 90 });

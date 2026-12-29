@@ -64,7 +64,12 @@ try {
     const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response(null, { status: 503 }) });
     const { origin } = server.url;
     const runtime = runtimeSettings({ NODE_ENV: "test", APP_ORIGIN: origin });
-    const app = createApp(db, runtime.public, createLocalSignIn(origin), sourceArchives(db, testSourceStorage()));
+    const app = createApp(
+      db,
+      runtime.public,
+      createLocalSignIn(runtime, "test"),
+      sourceArchives(db, testSourceStorage()),
+    );
     serveWeb(app, join(root, "apps/web/dist"));
     server.reload({ fetch: app.fetch });
 

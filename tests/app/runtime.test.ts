@@ -72,6 +72,34 @@ test.each([
   });
   expect(result.exitCode).not.toBe(0);
   const logs = result.stdout.toString() + result.stderr.toString();
+  expect(logs).toContain("app.crashed");
   expect(logs).toContain(setting);
   expect(logs).not.toContain("DATABASE_URL is required");
+});
+
+test("normal logging uses validated public metadata rather than bootstrap environment", () => {
+  const result = Bun.spawnSync({
+    cmd: [
+      process.execPath,
+      "-e",
+      `
+      import { configureLog, log } from "./apps/api/src/log";
+      import { runtimeSettings } from "./apps/api/src/runtime";
+      log.info("before");
+      configureLog(runtimeSettings({ NODE_ENV: "test", APP_VERSION: "fixture" }).public);
+      log.info("after");
+    `,
+    ],
+    env: { ENVIRONMENT: "production", APP_VERSION: "bootstrap", LOG_LEVEL: "info" },
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  expect(result.exitCode).toBe(0);
+  const [before, after] = result.stdout
+    .toString()
+    .trim()
+    .split("\n")
+    .map((line) => JSON.parse(line));
+  expect(before).toMatchObject({ service: "utantill", environment: "production", version: "bootstrap", msg: "before" });
+  expect(after).toMatchObject({ service: "utantill", environment: "test", version: "fixture", msg: "after" });
 });

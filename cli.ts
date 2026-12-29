@@ -4,6 +4,7 @@ import { sessionStore } from "./apps/api/src/auth/sessions";
 import { sourceArchives, sourceStorage } from "./apps/api/src/blob";
 import { listKeys, storageUsage } from "./apps/api/src/blob/usage";
 import { connect } from "./apps/api/src/db/connection";
+import { runtimeSettings } from "./apps/api/src/runtime";
 
 const { env } = process;
 
@@ -31,7 +32,7 @@ async function database() {
 }
 
 async function storage() {
-  const keys = await listKeys(sourceStorage(process.env));
+  const keys = await listKeys(sourceStorage(runtimeSettings(env), env));
   const db = connect();
   try {
     const { sources, takes, untracked, missing } = await storageUsage(db, keys);
@@ -53,7 +54,7 @@ async function storage() {
 }
 
 async function cleanupStorage() {
-  const objects = sourceStorage(env);
+  const objects = sourceStorage(runtimeSettings(env), env);
   const db = connect();
   try {
     const { deleted, failed } = await sourceArchives(db, objects).cleanup();

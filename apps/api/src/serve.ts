@@ -27,8 +27,8 @@ export function start(
   runtime: ApplicationRuntime,
   hostname: string,
   root = "./apps/web/dist",
-  auth?: SignIn,
-  archives?: SourceArchives,
+  auth: SignIn | undefined,
+  archives: SourceArchives,
 ) {
   const app = createApp(db, runtime.public, auth, archives);
   serveWeb(app, root);

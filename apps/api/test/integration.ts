@@ -7,7 +7,6 @@ import postgres from "postgres";
 import { demo } from "@utantill/core/music";
 import { fromLegacy, unroll, type Score } from "@utantill/core/score";
 import { createApp } from "../src/app";
-import { createLocalSignIn } from "../src/auth/hub";
 import { sourceArchives } from "../src/blob";
 import { storageUsage } from "../src/blob/usage";
 import { setUp } from "../src/db/setup";
@@ -15,6 +14,7 @@ import { createTestDatabase } from "./database";
 import { checkDatabaseSessions, checkHubAuth } from "./auth";
 import { testSourceStorage } from "./storage";
 import { runtimeSettings } from "../src/runtime";
+import { testLocalSignIn } from "./local-sign-in";
 
 const database = await createTestDatabase();
 const sql = postgres(database.url, { max: 2, onnotice: () => {} });
@@ -39,7 +39,7 @@ try {
     {
       origin,
       issuer: "https://hub.example",
-      cookies: createLocalSignIn(origin).cookies,
+      cookies: testLocalSignIn(origin).cookies,
       async begin() {
         return {
           authorization: new URL("https://hub.example/login"),
