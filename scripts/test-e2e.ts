@@ -1,10 +1,10 @@
 // Runs the browser tests against the built app, on a disposable database. Arguments go to Playwright.
-import { randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createApp } from "../apps/api/src/app";
+import { createLocalSignIn } from "../apps/api/src/auth/hub";
 import { testSourceStorage } from "../apps/api/test/storage";
 import { sourceArchives } from "../apps/api/src/blob";
 import { connect } from "../apps/api/src/db/connection";
@@ -62,11 +62,7 @@ try {
     // The port is free to choose, and sign-in only accepts requests from the address it knows.
     const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response(null, { status: 503 }) });
     const { origin } = server.url;
-    const app = createApp(
-      db,
-      { local: true, issuer: "local", origin, cookieSecret: randomUUID() },
-      sourceArchives(db, testSourceStorage()),
-    );
+    const app = createApp(db, createLocalSignIn(origin), sourceArchives(db, testSourceStorage()));
     serveWeb(app, join(root, "apps/web/dist"));
     server.reload({ fetch: app.fetch });
 

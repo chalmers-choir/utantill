@@ -7,6 +7,7 @@ import postgres from "postgres";
 import { demo } from "@utantill/core/music";
 import { fromLegacy, unroll, type Score } from "@utantill/core/score";
 import { createApp } from "../src/app";
+import { createLocalSignIn } from "../src/auth/hub";
 import { sourceArchives } from "../src/blob";
 import { storageUsage } from "../src/blob/usage";
 import { setUp } from "../src/db/setup";
@@ -23,14 +24,14 @@ try {
   await setUp(db, migrations);
   const objects = testSourceStorage();
   const blobs = sourceArchives(db, objects);
-  const origin = "https://utantill.example";
+  const origin = "https://127.0.0.1:4174";
   const state = "s".repeat(43);
   const app = createApp(
     db,
     {
       origin,
       issuer: "https://hub.example",
-      cookieSecret: randomUUID(),
+      cookies: createLocalSignIn(origin).cookies,
       async begin() {
         return {
           authorization: new URL("https://hub.example/login"),

@@ -1,7 +1,6 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { createHubSignIn, readHubConfig } from "./auth/hub";
 import { createAuthenticatedApp, type SignIn } from "./auth/routes";
-import { loginConsumer, sessionStore } from "./auth/sessions";
+import { sessionStore } from "./auth/sessions";
 import { sourceArchives, sourceStorage, type SourceArchives } from "./blob";
 import type { Database } from "./db/connection";
 import { registerComments } from "./features/library/comments";
@@ -27,11 +26,6 @@ const healthRoute = createRoute({
   },
 });
 
-function configuredHub(db: Database) {
-  const settings = readHubConfig(process.env);
-  return settings && createHubSignIn(settings, loginConsumer(db));
-}
-
 /** Fails when the database hangs, so that the health check answers in time. */
 async function withTimeout<T>(work: PromiseLike<T>, ms = 3000) {
   let timer: Timer | undefined;
@@ -45,11 +39,7 @@ async function withTimeout<T>(work: PromiseLike<T>, ms = 3000) {
   }
 }
 
-export function createApp(
-  db: Database,
-  hub: SignIn | undefined = configuredHub(db),
-  archives: SourceArchives = sourceArchives(db, sourceStorage()),
-) {
+export function createApp(db: Database, hub?: SignIn, archives: SourceArchives = sourceArchives(db, sourceStorage())) {
   const app = createAuthenticatedApp(hub, sessionStore(db));
   registerSongs(app, db, archives);
   registerComments(app, db);

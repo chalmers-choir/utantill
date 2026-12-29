@@ -1,12 +1,12 @@
 import { createHash } from "node:crypto";
-import { createAuthCookies, databaseSessions, isLoginTransaction, type SessionStore } from "@chalmers-choir/auth";
+import { databaseSessions, isLoginTransaction, type SessionStore } from "@chalmers-choir/auth";
 import { requestLogger } from "@chalmers-choir/logging/hono";
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import type { Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { compress } from "hono/compress";
 import { log } from "../log";
-import { hubCallbackPath, type HubSignIn } from "./hub";
+import { hubCallbackPath, type HubSignIn, type LocalSignIn } from "./hub";
 import type { SessionData } from "./sessions";
 
 export type Session = { singer: string; expires: number; canEdit?: boolean; name?: string };
@@ -14,14 +14,7 @@ export type AppEnv = { Variables: { user?: Session } };
 export type Api = OpenAPIHono<AppEnv>;
 export const userOf = (c: Context<AppEnv>) => c.get("user");
 
-export type SignIn =
-  | HubSignIn
-  | {
-      local: true;
-      issuer: "local";
-      origin: string;
-      cookieSecret: string;
-    };
+export type SignIn = HubSignIn | LocalSignIn;
 
 const sessionRoute = createRoute({
   method: "get",
@@ -101,8 +94,7 @@ export function createAuthenticatedApp(hub?: SignIn, store?: SessionStore<Sessio
     await next();
   });
   const local = !!hub && "local" in hub;
-  const cookies =
-    hub && createAuthCookies({ origin: new URL(hub.origin), repository: "utantill", cookieSecret: hub.cookieSecret });
+  const cookies = hub?.cookies;
   const sessions = cookies && store && databaseSessions(store, cookies);
   const cookieHeader = (c: Context) => c.req.header("Cookie");
   const sessionValue = (c: Context) => cookies?.read("session", cookieHeader(c));

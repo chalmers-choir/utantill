@@ -1,4 +1,5 @@
 import { fileURLToPath } from "node:url";
+import { createLocalSignIn } from "./auth/hub";
 import { pruneExpiredAuth } from "./auth/sessions";
 import { sourceArchives, sourceStorage } from "./blob";
 import { localUrl, localStorageSettings } from "./db/local";
@@ -19,15 +20,4 @@ const archives = sourceArchives(
   db,
   sourceStorage({ ...localStorageSettings, ENVIRONMENT: "development", APP_ORIGIN: origin }),
 );
-start(
-  db,
-  "127.0.0.1",
-  web,
-  {
-    local: true,
-    issuer: "local",
-    origin,
-    cookieSecret: crypto.randomUUID(),
-  },
-  archives,
-);
+start(db, "127.0.0.1", web, createLocalSignIn(origin), archives);

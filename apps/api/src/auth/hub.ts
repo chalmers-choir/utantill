@@ -1,14 +1,29 @@
-import {
-  createHubSignIn as sharedHubSignIn,
-  readHubConfig,
-  type HubConfig,
-  type LoginTransaction,
-} from "@chalmers-choir/auth";
+import { applicationAuth, type ApplicationAuthOptions, type LoginTransaction } from "@chalmers-choir/auth";
 import { fetchWithRequestId } from "@chalmers-choir/logging";
 import { log } from "../log";
 
-export { readHubConfig };
 export const hubCallbackPath = "/api/auth/callback";
+
+const authPolicy = {
+  hub: "optional",
+  local: { hub: "optional" },
+  sessionLifetimeMs: 12 * 60 * 60 * 1000,
+} satisfies ApplicationAuthOptions;
+
+export function authConfiguration(env: NodeJS.ProcessEnv) {
+  return applicationAuth("utantill", env, authPolicy);
+}
+
+// Only the local development entry point and isolated tests call this.
+export function createLocalSignIn(origin: string, cookieSecret: string = crypto.randomUUID()) {
+  const auth = applicationAuth(
+    "utantill",
+    { NODE_ENV: "development", ENVIRONMENT: "development", APP_ORIGIN: origin, COOKIE_SECRET: cookieSecret },
+    { ...authPolicy, cookies: "required" },
+  );
+  if (!auth.local) throw Error("Local sign-in requires a loopback origin");
+  return { local: true as const, issuer: "local" as const, origin: auth.origin.origin, cookies: auth.cookies };
+}
 
 export function canEditLibrary(info: Record<string, unknown>) {
   const roles = info["https://chalmerssangkor.se/claims/utantill-roles"];
@@ -25,12 +40,13 @@ export function displayName(info: Record<string, unknown>) {
 }
 
 export function createHubSignIn(
-  settings: HubConfig,
+  auth: ReturnType<typeof authConfiguration>,
   consumeLogin: (digest: string, expiresAt: number) => Promise<boolean>,
 ) {
-  const hub = sharedHubSignIn(settings, {
+  if (!auth.config) return undefined;
+  const hub = auth.signIn({
     callbackPath: hubCallbackPath,
-    fetchHub: fetchWithRequestId as NonNullable<Parameters<typeof sharedHubSignIn>[1]["fetchHub"]>,
+    fetchHub: fetchWithRequestId as NonNullable<Parameters<typeof auth.signIn>[0]["fetchHub"]>,
     allowUnavailableUserInfo: true,
     consumeLogin,
   });
@@ -45,17 +61,11 @@ export function createHubSignIn(
         name: displayName({ ...claims, ...profile }),
       };
     },
-    issuer: settings.expectedIssuer,
-    origin: settings.origin.origin,
-    cookieSecret: settings.cookieSecret,
+    issuer: auth.config.expectedIssuer,
+    origin: auth.origin.origin,
+    cookies: auth.cookies,
   };
 }
 
-export type HubSignIn = ReturnType<typeof createHubSignIn>;
-
-export function hubStatus(env: NodeJS.ProcessEnv) {
-  const missing = ["OIDC_ISSUER", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "APP_ORIGIN", "COOKIE_SECRET"].filter(
-    (name) => !env[name],
-  );
-  return missing.length ? "✗ Hub sign-in missing " + missing.join(", ") : "✓ Hub sign-in";
-}
+export type HubSignIn = NonNullable<ReturnType<typeof createHubSignIn>>;
+export type LocalSignIn = ReturnType<typeof createLocalSignIn>;

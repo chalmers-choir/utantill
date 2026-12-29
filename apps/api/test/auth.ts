@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createHash, generateKeyPairSync, randomUUID, sign } from "node:crypto";
 import { cookieSessions, createAuthCookies, sessionDigest, sessionLifetimeMs } from "@chalmers-choir/auth";
 import { eq } from "drizzle-orm";
-import { createHubSignIn, readHubConfig } from "../src/auth/hub";
+import { authConfiguration, createHubSignIn, createLocalSignIn } from "../src/auth/hub";
 import { connect, type Database } from "../src/db/connection";
 import { consumedLogins, sessions } from "../src/db/schema";
 import type { SourceArchives } from "../src/blob";
@@ -13,8 +13,10 @@ import { loginConsumer, pruneExpiredAuth } from "../src/auth/sessions";
 export async function checkHubAuth(db: Database, blobs: SourceArchives) {
   const issuer = "https://test-hub.example";
   const clientId = "utantill-test";
-  const origin = "https://utantill.example";
-  const config = readHubConfig({
+  const origin = "https://127.0.0.1:4174";
+  const config = authConfiguration({
+    NODE_ENV: "test",
+    ENVIRONMENT: "test",
     OIDC_ISSUER: issuer,
     OIDC_CLIENT_ID: clientId,
     OIDC_CLIENT_SECRET: "test-client-secret",
@@ -147,7 +149,8 @@ export async function checkHubAuth(db: Database, blobs: SourceArchives) {
 // Real database sessions are independent of a specific API instance or connection.
 export async function checkDatabaseSessions(db: Database, url: string, blobs: SourceArchives) {
   const origin = "http://127.0.0.1:4174";
-  const config = { local: true as const, issuer: "local" as const, origin, cookieSecret: randomUUID() };
+  const secret = randomUUID();
+  const config = createLocalSignIn(origin, secret);
   const app = createApp(db, config, blobs);
   const secondDb = connect(url);
   try {
@@ -175,7 +178,7 @@ export async function checkDatabaseSessions(db: Database, url: string, blobs: So
     assert.equal((await session(alice)).canEdit, true);
     assert.equal(await session(alice.slice(0, -1) + "!"), null);
     const old = await cookieSessions(
-      createAuthCookies({ origin: new URL(origin), repository: "utantill", cookieSecret: config.cookieSecret }),
+      createAuthCookies({ origin: new URL(origin), repository: "utantill", cookieSecret: secret }),
       (value): value is object => typeof value === "object" && value !== null,
     ).start({
       singer: row.singer,
