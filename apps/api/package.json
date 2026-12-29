@@ -5,12 +5,13 @@
   "scripts": {
     "build": "bun build src/server.ts src/migrate.ts --outdir=dist --target=bun --entry-naming=\"[name].mjs\"",
     "typecheck": "bunx --bun tsc --noEmit",
-    "dev": "bun --watch src/local.ts | pino-pretty --colorize --singleLine --ignore service,version,environment"
+    "dev": "NODE_ENV=development bun --watch src/local.ts | pino-pretty --colorize --singleLine --ignore service,version,environment"
   },
   "dependencies": {
     "@chalmers-choir/auth": "0.3.0",
     "@chalmers-choir/logging": "0.3.0",
     "@chalmers-choir/maintenance": "0.3.0",
+    "@chalmers-choir/runtime": "github:chalmers-choir/csk-shared#6a455eebc126024fe88ceff388d4eceefdbfc661",
     "@chalmers-choir/storage": "0.3.1",
     "@hono/node-server": "2.2.0",
     "@hono/zod-openapi": "1.7.0",

@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "bun:test";
 import { createApp } from "../../apps/api/src/app";
+import { runtimeSettings } from "../../apps/api/src/runtime";
 
 test("the OpenAPI document covers every API route and uses 3.1 syntax", async () => {
-  const app = createApp({} as never, undefined, {} as never);
+  const app = createApp({} as never, runtimeSettings({ NODE_ENV: "test" }).public, undefined, {} as never);
   const text = await (await app.request("/api/openapi.json")).text();
   const { openapi, paths } = JSON.parse(text);
 

@@ -1,3 +1,4 @@
+import type { PublicRuntime } from "@chalmers-choir/runtime";
 import { createRoute, z } from "@hono/zod-openapi";
 import { createAuthenticatedApp, type SignIn } from "./auth/routes";
 import { sessionStore } from "./auth/sessions";
@@ -39,7 +40,12 @@ async function withTimeout<T>(work: PromiseLike<T>, ms = 3000) {
   }
 }
 
-export function createApp(db: Database, hub?: SignIn, archives: SourceArchives = sourceArchives(db, sourceStorage())) {
+export function createApp(
+  db: Database,
+  { version, environment }: Pick<PublicRuntime, "version" | "environment">,
+  hub?: SignIn,
+  archives: SourceArchives = sourceArchives(db, sourceStorage()),
+) {
   const app = createAuthenticatedApp(hub, sessionStore(db));
   registerSongs(app, db, archives);
   registerComments(app, db);
@@ -53,8 +59,6 @@ export function createApp(db: Database, hub?: SignIn, archives: SourceArchives =
   // csk-infra's post-deploy check can wait for a new one. The web app reads environment to decide
   // whether to announce prereleases.
   app.openapi(healthRoute, async (c) => {
-    const version = process.env.APP_VERSION ?? "dev";
-    const environment = process.env.ENVIRONMENT;
     c.header("Cache-Control", "no-store");
     try {
       await withTimeout(db.execute("SELECT 1 FROM songs LIMIT 1"));

@@ -1,3 +1,5 @@
+import type { ApplicationRuntime } from "@chalmers-choir/runtime";
+import { defaultPort } from "./runtime";
 import { serveStatic } from "@hono/node-server/serve-static";
 import type { Hono } from "hono";
 import type { SourceArchives } from "./blob";
@@ -22,12 +24,13 @@ export function serveWeb(app: Hono<any>, root: string) {
 
 export function start(
   db: Database,
+  runtime: ApplicationRuntime,
   hostname: string,
   root = "./apps/web/dist",
   auth?: SignIn,
   archives?: SourceArchives,
 ) {
-  const app = createApp(db, auth, archives);
+  const app = createApp(db, runtime.public, auth, archives);
   serveWeb(app, root);
-  return Bun.serve({ fetch: app.fetch, hostname, port: Number(process.env.PORT || 4174) });
+  return Bun.serve({ fetch: app.fetch, hostname, port: runtime.port ?? defaultPort });
 }

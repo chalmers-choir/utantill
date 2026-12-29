@@ -10,6 +10,7 @@ import { sourceArchives } from "../apps/api/src/blob";
 import { connect } from "../apps/api/src/db/connection";
 import { setUp } from "../apps/api/src/db/setup";
 import { serveWeb } from "../apps/api/src/serve";
+import { runtimeSettings } from "../apps/api/src/runtime";
 import { createTestDatabase } from "../apps/api/test/database";
 import { sungCents } from "../tests/browser/fixtures";
 
@@ -62,7 +63,8 @@ try {
     // The port is free to choose, and sign-in only accepts requests from the address it knows.
     const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response(null, { status: 503 }) });
     const { origin } = server.url;
-    const app = createApp(db, createLocalSignIn(origin), sourceArchives(db, testSourceStorage()));
+    const runtime = runtimeSettings({ NODE_ENV: "test", APP_ORIGIN: origin });
+    const app = createApp(db, runtime.public, createLocalSignIn(origin), sourceArchives(db, testSourceStorage()));
     serveWeb(app, join(root, "apps/web/dist"));
     server.reload({ fetch: app.fetch });
 
