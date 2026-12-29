@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { databaseSessions, isLoginTransaction, type SessionStore } from "@chalmers-choir/auth";
+import { databaseSessions, isLoginTransaction, type SessionStore, type HubIdentity } from "@chalmers-choir/auth";
 import { requestLogger } from "@chalmers-choir/logging/hono";
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import type { Context } from "hono";
@@ -143,14 +143,14 @@ export function createAuthenticatedApp(hub?: SignIn, store?: SessionStore<Sessio
     return c.json({ enabled: !!hub, local, user: userOf(c) ?? null });
   });
 
-  async function signIn(c: Context, issuer: string, subject: string, canEdit: boolean, name: string) {
+  async function signIn(c: Context, identity: HubIdentity, canEdit: boolean, name: string) {
     if (!sessions) throw new Error("Missing session configuration");
     const singer = createHash("sha256")
-      .update(JSON.stringify([issuer, subject]))
+      .update(JSON.stringify([identity.issuer, identity.subject]))
       .digest("hex");
     // A new account login always receives a fresh token and revokes the previous browser session.
     await sessions.end(sessionValue(c));
-    const started = await sessions.start({ singer, canEdit, name });
+    const started = await sessions.start({ singer, canEdit, name }, local ? undefined : identity);
     c.header("Set-Cookie", started.cookie, { append: true });
     log.audit("auth.signed_in", { method: local ? "local" : "hub", actorId: singer, canEdit });
     return c.redirect("/");
@@ -161,7 +161,12 @@ export function createAuthenticatedApp(hub?: SignIn, store?: SessionStore<Sessio
     app.post("/api/auth/dev/sign-in", async (c) => {
       const { singer } = await c.req.parseBody();
       if (singer !== "alice" && singer !== "bob") return c.text("Choose a local singer.", 400);
-      return signIn(c, hub.issuer, singer, singer === "alice", singer === "alice" ? "Local Alice" : "Local Bob");
+      return signIn(
+        c,
+        { issuer: hub.issuer, subject: singer },
+        singer === "alice",
+        singer === "alice" ? "Local Alice" : "Local Bob",
+      );
     });
   }
 
@@ -187,8 +192,8 @@ export function createAuthenticatedApp(hub?: SignIn, store?: SessionStore<Sessio
     }
     const { search, searchParams } = new URL(c.req.url);
     try {
-      const { subject, canEdit, name } = await hub.finish(search, transaction);
-      return await signIn(c, hub.issuer, subject, canEdit, name);
+      const { identity, canEdit, name } = await hub.finish(search, transaction);
+      return await signIn(c, identity, canEdit, name);
     } catch {
       const failure = { method: "hub" };
       // A visitor can cause the first two. The rest needs a look.

@@ -56,7 +56,7 @@ export function createHubSignIn(
       const { identity, claims, profile } = await hub.finish(search, transaction);
       if (!profile) log.warn("auth.roles_unavailable", { reason: "userinfo_unavailable" });
       return {
-        subject: identity.subject,
+        identity,
         canEdit: !!profile && canEditLibrary(profile),
         name: displayName({ ...claims, ...profile }),
       };

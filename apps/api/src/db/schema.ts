@@ -28,29 +28,7 @@ const bytea = customType<{ data: Uint8Array; driverData: Buffer }>({
 });
 const stamp = (name: string) => timestamp(name, { withTimezone: true, mode: "string" }).defaultNow().notNull();
 
-// Signed browser cookies contain an opaque token. Only its digest is stored here.
-export const sessions = pgTable(
-  "sessions",
-  {
-    tokenDigest: text("token_digest").primaryKey(),
-    singer: text("singer").notNull(),
-    canEdit: boolean("can_edit").notNull(),
-    name: text("name").notNull(),
-    issuedAt: timestamp("issued_at", { withTimezone: true }).notNull(),
-    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
-  },
-  (t) => [index("sessions_expires_at").on(t.expiresAt)],
-);
-
-// A signed login transaction is single-use even when a new authorization code is presented.
-export const consumedLogins = pgTable(
-  "consumed_logins",
-  {
-    digest: text("digest").primaryKey(),
-    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
-  },
-  (t) => [index("consumed_logins_expires_at").on(t.expiresAt)],
-);
+export { authSessions, consumedLogins, logoutEvents } from "@chalmers-choir/auth/db";
 
 export const visibility = pgEnum("visibility", ["public", "members", "editors"]);
 
