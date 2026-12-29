@@ -6,6 +6,7 @@ import type { SourceArchives } from "./blob";
 import type { SignIn } from "./auth/routes";
 import { createApp } from "./app";
 import type { Database } from "./db/connection";
+import type { OpsReceiver } from "./ops/receiver";
 
 /** Serves the built web app for every path the API doesn't answer. */
 export function serveWeb(app: Hono<any>, root: string) {
@@ -29,8 +30,9 @@ export function start(
   root = "./apps/web/dist",
   auth: SignIn | undefined,
   archives: SourceArchives,
+  ops?: OpsReceiver,
 ) {
-  const app = createApp(db, runtime.public, auth, archives);
+  const app = createApp(db, runtime.public, auth, archives, ops);
   serveWeb(app, root);
   return Bun.serve({ fetch: app.fetch, hostname, port: runtime.port ?? defaultPort });
 }

@@ -48,7 +48,7 @@ export function sourceArchives(db: Database, objects: Storage) {
     }
   }
 
-  return { save, read, check: files.check, cleanup: files.cleanup };
+  return { save, read, check: files.check, cleanup: files.cleanup, diagnostics: files.diagnostics };
 }
 
 export type SourceArchives = ReturnType<typeof sourceArchives>;

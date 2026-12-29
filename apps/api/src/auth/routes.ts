@@ -6,6 +6,8 @@ import type { Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { compress } from "hono/compress";
 import { log } from "../log";
+import { opsRoutes } from "../ops/routes";
+import type { OpsReceiver } from "../ops/receiver";
 import { hubCallbackPath, type HubSignIn, type LocalSignIn } from "./hub";
 import type { SessionData } from "./sessions";
 
@@ -66,7 +68,7 @@ const logoutRoute = createRoute({
   },
 });
 
-export function createAuthenticatedApp(hub?: SignIn, store?: SessionStore<SessionData>) {
+export function createAuthenticatedApp(hub?: SignIn, store?: SessionStore<SessionData>, ops?: OpsReceiver) {
   if (hub && !store) throw new Error("Sign-in requires a session store");
   const app: Api = new OpenAPIHono<AppEnv>({
     defaultHook: (result, c) => {
@@ -93,6 +95,8 @@ export function createAuthenticatedApp(hub?: SignIn, store?: SessionStore<Sessio
     );
     await next();
   });
+  // Machine-only routes, including their own fallback, run before browser session resolution.
+  app.route("/api/ops", opsRoutes(ops));
   const local = !!hub && "local" in hub;
   const cookies = hub?.cookies;
   const sessions = cookies && store && databaseSessions(store, cookies);

@@ -16,6 +16,14 @@ The server compresses its responses. Browsers keep the files in `/assets` for go
 
 Every 5 minutes, a deployed Utantill also checks its public address, the storage and Hub sign-in and logs each result as `feature.checked`, with a `reason` when it failed. The [health page in Grafana](https://github.com/chalmers-choir/csk-infra/blob/main/docs/observability.md#dashboards) shows them for every app. These checks never affect `/api/health`.
 
+CSK Ops can also obtain the same feature checks and read-only source archive diagnostics directly.
+Register an API resource for the exact deployed Utantill origin and grant the Ops service client
+only `api:utantill.diagnostics.read` on that resource in the matching Hub environment. The endpoints
+verify scoped machine bearer tokens; member and editor sessions cannot use them. No additional
+receiver configuration is needed. Archive diagnostics distinguish managed database rows from
+bounded bucket totals; a partial listing reports observed subtotals, not a complete inventory.
+They do not delete anything or return archive names or contents.
+
 Logs are one JSON object per line in the [format all CSK apps share](https://github.com/chalmers-choir/.github/blob/main/docs/application-contract.md). Each API request is logged as `request.completed`, and its `requestId` is also in the response's `X-Request-ID`. Sign-ins, and changes to songs, setlists and recordings, are logged by ID. A failed Hub sign-in is `auth.sign_in_failed` with a `reason`.
 
 ## Configuration

@@ -9,6 +9,7 @@ import { registerSongs } from "./features/library/routes";
 import { registerPractice } from "./features/practice/routes";
 import { registerSetlists } from "./features/setlists/routes";
 import { log } from "./log";
+import type { OpsReceiver } from "./ops/receiver";
 
 const health = <Status extends string>(status: Status, description: string) => ({
   description,
@@ -45,8 +46,9 @@ export function createApp(
   { version, environment }: Pick<PublicRuntime, "version" | "environment">,
   hub: SignIn | undefined,
   archives: SourceArchives,
+  ops?: OpsReceiver,
 ) {
-  const app = createAuthenticatedApp(hub, sessionStore(db));
+  const app = createAuthenticatedApp(hub, sessionStore(db), ops);
   registerSongs(app, db, archives);
   registerComments(app, db);
   registerSetlists(app, db);
