@@ -1,6 +1,4 @@
-import { answers, type Check } from "@chalmers-choir/maintenance/checks";
-
-const reuseMs = 15_000;
+import { answers, type Check, checkReuseMs as reuseMs } from "@chalmers-choir/maintenance/checks";
 
 /**
  * Whether Utantill can use what its features need, for CSK Ops. A feature

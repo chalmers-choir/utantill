@@ -5,7 +5,7 @@
     "": {
       "name": "utantill",
       "dependencies": {
-        "@chalmers-choir/maintenance": "0.4.0",
+        "@chalmers-choir/maintenance": "0.4.1",
       },
       "devDependencies": {
         "@playwright/test": "1.66.1",
@@ -24,7 +24,7 @@
         "@chalmers-choir/api": "0.3.0",
         "@chalmers-choir/auth": "0.3.1",
         "@chalmers-choir/logging": "0.3.1",
-        "@chalmers-choir/maintenance": "0.4.0",
+        "@chalmers-choir/maintenance": "0.4.1",
         "@chalmers-choir/runtime": "0.1.0",
         "@chalmers-choir/storage": "0.4.0",
         "@hono/node-server": "2.2.0",
@@ -105,7 +105,7 @@
 
     "@chalmers-choir/logging": ["@chalmers-choir/logging@0.3.1", "", { "dependencies": { "pino": "10.4.0" }, "peerDependencies": { "hono": ">=4.13" }, "optionalPeers": ["hono"] }, "sha512-dmdyCMuG+n2b4Yp2UEezR9LOf7mg5I+wVBEj3A6V/hx/V7pjKCVBtXdk9xV7+uLdGZMHYagQu6oGuWxdFlKv0Q=="],
 
-    "@chalmers-choir/maintenance": ["@chalmers-choir/maintenance@0.4.0", "", { "dependencies": { "@clack/prompts": "1.9.0" } }, "sha512-BdWmrXCb7gBMADwQP9+wMT52efjMzr/DaamY904rxuFtN3/cje8cxt1jgdQgjAdjc/ApZXcxBTkFkJ59bqqGGw=="],
+    "@chalmers-choir/maintenance": ["@chalmers-choir/maintenance@0.4.1", "", { "dependencies": { "@clack/prompts": "1.9.0" } }, "sha512-8rui1rSoHOOAPzeKOcY3CuujkKg02cKoh+tCAoTb9MgIAbjQcNgyPu9WDFfzGq0Jb0y4DAWdCje7RkYgstpqNA=="],
 
     "@chalmers-choir/release-notes": ["@chalmers-choir/release-notes@0.2.0", "", { "dependencies": { "@types/semver": "^7", "semver": "7.8.6", "zod": "4.6.7" }, "bin": { "release-notes": "src/cli.ts" } }, "sha512-BEIKVyj7nUiGGTCEFD32wo5br0Hx+JHQIiLXylw4toFoE9RYY3tjlw8lD290cM/ykrcmxB1AYM5DBDseZY6fow=="],
 
