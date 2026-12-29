@@ -11,7 +11,7 @@
     "@chalmers-choir/auth": "0.3.0",
     "@chalmers-choir/logging": "0.3.0",
     "@chalmers-choir/maintenance": "0.3.0",
-    "@chalmers-choir/runtime": "github:chalmers-choir/csk-shared#6a455eebc126024fe88ceff388d4eceefdbfc661",
+    "@chalmers-choir/runtime": "0.1.0",
     "@chalmers-choir/storage": "0.3.1",
     "@hono/node-server": "2.2.0",
     "@hono/zod-openapi": "1.7.0",
