@@ -1,0 +1,24 @@
+{
+  "version": "1.0.0",
+  "date": "2026-12-29",
+  "locales": {
+    "en": {
+      "summary": "Source file storage has been updated.",
+      "changes": [
+        {
+          "title": "Source archives",
+          "description": "Previously uploaded source ZIP files are no longer available for download. The imported scores and practice history are unchanged. New imports retain their source archives."
+        }
+      ]
+    },
+    "sv": {
+      "summary": "Lagringen av källfiler har uppdaterats.",
+      "changes": [
+        {
+          "title": "Källarkiv",
+          "description": "Tidigare uppladdade ZIP-filer kan inte längre laddas ner. Importerade noter och övningshistorik är oförändrade. Nya importer sparar sina källarkiv."
+        }
+      ]
+    }
+  }
+}
