@@ -1,7 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { createLocalSignIn } from "./auth/hub";
 import { sessionStore } from "./auth/sessions";
-import { sourceArchives, sourceStorage } from "./blob";
+import { cleanupSourceArchivesOnStartup, sourceArchives, sourceStorage } from "./blob";
 import { localUrl, localStorageSettings } from "./db/local";
 import { connect } from "./db/connection";
 import { setUp } from "./db/setup";
@@ -21,3 +21,4 @@ const archives = sourceArchives(
   sourceStorage({ ...localStorageSettings, ENVIRONMENT: "development", APP_ORIGIN: origin }),
 );
 start(db, "127.0.0.1", web, createLocalSignIn(origin), archives);
+void cleanupSourceArchivesOnStartup(archives);

@@ -59,7 +59,7 @@ New songs are visible to members until an editor chooses otherwise. Check that t
 
 - Takes belong to a hash of the singer's Hub identity. The API refuses requests for anyone else's, editors included. Takes of a song the singer can no longer see are hidden, and takes of a deleted song remain.
 - A take waits in the browser until the server confirms it. Resending one never creates a duplicate.
-- Identical uploads share one archive, so deleting a song keeps its archive. Shared storage verifies the upload before attaching it to the source and song in PostgreSQL. The hourly cleanup removes abandoned uploads after one day; retained source archives do not expire.
+- Identical uploads share one archive, so deleting a song keeps its archive. Shared storage verifies the upload before attaching it to the source and song in PostgreSQL. Abandoned uploads become eligible for cleanup after one day. A best-effort cleanup runs once at startup (up to 1,000 due files); run the maintenance command below to reclaim files that become eligible later. Retained source archives do not expire.
 
 Retention periods, account deletion and deleting takes on the server are undecided ([#42](https://github.com/chalmers-choir/utantill/issues/42)). Don't delete rows or objects by hand until they are.
 
@@ -67,14 +67,15 @@ Back up PostgreSQL and the bucket together. csk-infra owns [database](https://gi
 
 ## Maintenance
 
-In Portainer, open a console in `app` and run `bun cli.ts` for a read-only menu, or `bun cli.ts --simple` if it redraws badly. Check the target in the banner first.
+In Portainer, open a console in `app` and run `bun cli.ts` for the maintenance menu, or `bun cli.ts --simple` if it redraws badly. Check the target in the banner first.
 
-| Command                        | Reports                                                                                |
-| ------------------------------ | -------------------------------------------------------------------------------------- |
-| `bun cli.ts health`            | Whether the API answers                                                                |
-| `bun cli.ts db check`          | Whether tables are readable. It doesn't prove every migration ran.                     |
-| `bun cli.ts db migration-help` | How to run migrations                                                                  |
-| `bun cli.ts storage check`     | Space used by archives and takes, and archives missing from the bucket or the database |
+| Command                            | Action                                                                                 |
+| ---------------------------------- | -------------------------------------------------------------------------------------- |
+| `bun cli.ts health`                | Whether the API answers                                                                |
+| `bun cli.ts db check`              | Whether tables are readable. It doesn't prove every migration ran.                     |
+| `bun cli.ts db migration-help`     | How to run migrations                                                                  |
+| `bun cli.ts storage check`         | Space used by archives and takes, and archives missing from the bucket or the database |
+| `bun cli.ts storage cleanup --yes` | Delete expired managed files (requires confirmation)                                   |
 
 Checks exit with 1 on failure. `storage check` compares the managed `files/` prefix and the registry, and fails if a source archive is missing from the bucket. Restore that object from a paired backup.
 

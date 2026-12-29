@@ -2,7 +2,7 @@ import { logCrashes } from "@chalmers-choir/logging";
 import { reportChecks } from "@chalmers-choir/maintenance/checks";
 import { authConfiguration, createHubSignIn } from "./auth/hub";
 import { sessionStore } from "./auth/sessions";
-import { sourceArchives, sourceStorage } from "./blob";
+import { cleanupSourceArchivesOnStartup, sourceArchives, sourceStorage } from "./blob";
 import { connect } from "./db/connection";
 import { createFeatureChecks } from "./feature-checks";
 import { log } from "./log";
@@ -34,33 +34,29 @@ reportChecks(
   (result) => log.info("feature.checked", result),
 );
 
-// Keep expired sessions and abandoned source uploads out of the database.
-let cleanup: Promise<void> | undefined;
-function cleanExpiredData() {
-  if (cleanup) return;
-  cleanup = Promise.all([
-    sessions.cleanup().catch((err) => log.error("auth.cleanup_failed", { err })),
-    archives
-      .cleanup()
-      .then((result) => {
-        if (result.failed) log.error("source.cleanup_failed", result);
-      })
-      .catch((err) => log.error("source.cleanup_failed", { err })),
-  ])
-    .then(() => {})
+// Reclaim expired uploads without delaying startup or scheduling a worker.
+const storageCleanup = cleanupSourceArchivesOnStartup(archives);
+
+// Keep expired sessions and consumed login records out of the database.
+let authCleanup: Promise<unknown> | undefined;
+function cleanExpiredAuth() {
+  if (authCleanup) return;
+  authCleanup = sessions
+    .cleanup()
+    .catch((err) => log.error("auth.cleanup_failed", { err }))
     .finally(() => {
-      cleanup = undefined;
+      authCleanup = undefined;
     });
 }
-const cleanupTimer = setInterval(cleanExpiredData, 60 * 60_000);
-cleanExpiredData();
+const cleanupTimer = setInterval(cleanExpiredAuth, 60 * 60_000);
+cleanExpiredAuth();
 
 async function stop(signal: string) {
   log.info("app.stopping", { signal });
   // Requests that have begun finish before the database closes.
   clearInterval(cleanupTimer);
   await server.stop();
-  await cleanup;
+  await Promise.all([authCleanup, storageCleanup]);
   await db.$client.end();
   process.exit(0);
 }

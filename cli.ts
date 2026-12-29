@@ -1,6 +1,6 @@
 import { type Command, maintenance, targetLabel } from "@chalmers-choir/maintenance";
 import { SQL } from "bun";
-import { sourceStorage } from "./apps/api/src/blob";
+import { sourceArchives, sourceStorage } from "./apps/api/src/blob";
 import { listKeys, storageUsage } from "./apps/api/src/blob/usage";
 import { connect } from "./apps/api/src/db/connection";
 
@@ -22,7 +22,7 @@ async function database() {
   if (!url) throw new Error();
   const db = new SQL(url, { max: 1, connectionTimeout: 5 });
   try {
-    await db`select 1 from public.sources, public.songs, public.storage_file, public.sessions, public.consumed_logins limit 0`;
+    await db`select 1 from public.sources, public.songs, public.storage_file, public.auth_session, public.auth_login, public.auth_logout limit 0`;
     console.log("Source, song, file and authentication tables are readable. Migration history was not checked.");
   } finally {
     await db.close();
@@ -46,6 +46,18 @@ async function storage() {
       ].join("\n"),
     );
     if (missing.length) throw new Error();
+  } finally {
+    await db.$client.end();
+  }
+}
+
+async function cleanupStorage() {
+  const objects = sourceStorage(env);
+  const db = connect();
+  try {
+    const { deleted, failed } = await sourceArchives(db, objects).cleanup();
+    console.log(`Expired files deleted: ${deleted}. Failed: ${failed}.`);
+    return failed ? 1 : 0;
   } finally {
     await db.$client.end();
   }
@@ -87,6 +99,14 @@ const commands: Command[] = [
     label: "Report storage use and lost archives",
     effect: "read",
     run: storage,
+  },
+  {
+    group: "Storage",
+    id: "storage cleanup",
+    label: "Remove expired files",
+    effect: "write",
+    change: "Delete expired managed files",
+    run: cleanupStorage,
   },
 ];
 
