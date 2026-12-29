@@ -15,6 +15,7 @@ import { checkDatabaseSessions, checkHubAuth } from "./auth";
 import { testSourceStorage } from "./storage";
 import { runtimeSettings } from "../src/runtime";
 import { testLocalSignIn } from "./local-sign-in";
+import { checkOpsDiagnostics } from "./ops-diagnostics";
 
 const database = await createTestDatabase();
 const sql = postgres(database.url, { max: 2, onnotice: () => {} });
@@ -383,6 +384,7 @@ try {
   assert.match(logout.headers.get("set-cookie")!, /Max-Age=0/i);
   await checkHubAuth(db, blobs);
   await checkDatabaseSessions(db, database.url, blobs);
+  await checkOpsDiagnostics(db);
   console.log("PostgreSQL integration checks passed");
 } finally {
   await sql.end();

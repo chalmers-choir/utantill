@@ -1,11 +1,12 @@
 import { logCrashes } from "@chalmers-choir/logging";
-import { reportChecks } from "@chalmers-choir/maintenance/checks";
+import { createCheckRunner, reportChecks } from "@chalmers-choir/maintenance/checks";
 import { authConfiguration, createHubSignIn } from "./auth/hub";
 import { cleanupAuthOnStartup, sessionStore } from "./auth/sessions";
 import { cleanupSourceArchivesOnStartup, sourceArchives, sourceStorage } from "./blob";
 import { connect } from "./db/connection";
 import { createFeatureChecks } from "./feature-checks";
 import { configureLog, log } from "./log";
+import { createOpsReceiver } from "./ops/receiver";
 import { start } from "./serve";
 import { runtimeSettings } from "./runtime";
 
@@ -22,22 +23,23 @@ const objects = sourceStorage(runtime, env);
 const db = connect();
 const archives = sourceArchives(db, objects);
 const sessions = sessionStore(db);
-const server = start(db, runtime, "0.0.0.0", undefined, createHubSignIn(auth, sessions.consumeLogin), archives);
-
-log.info("app.started", {
-  features: ["✓ Database", "✓ Source storage (S3)", auth.status],
-});
-
-// The health page in Grafana reads these.
-reportChecks(
+const checks = createCheckRunner(
   createFeatureChecks({
     database: () => db.execute("SELECT 1"),
     storage: archives.check,
     origin: runtime.origin,
     issuer: auth.config?.expectedIssuer,
   }),
-  (result) => log.info("feature.checked", result),
 );
+const ops = createOpsReceiver(runtime, auth.config?.expectedIssuer, checks, archives);
+const server = start(db, runtime, "0.0.0.0", undefined, createHubSignIn(auth, sessions.consumeLogin), archives, ops);
+
+log.info("app.started", {
+  features: ["✓ Database", "✓ Source storage (S3)", auth.status],
+});
+
+// The health page in Grafana reads these.
+const stopChecks = reportChecks(checks, (result) => log.info("feature.checked", result));
 
 // Reclaim expired uploads and auth records without delaying startup or scheduling workers.
 const storageCleanup = cleanupSourceArchivesOnStartup(archives);
@@ -45,6 +47,7 @@ const authCleanup = cleanupAuthOnStartup(sessions);
 
 async function stop(signal: string) {
   log.info("app.stopping", { signal });
+  stopChecks();
   // Requests that have begun finish before the database closes.
   await server.stop();
   await Promise.all([authCleanup, storageCleanup]);
