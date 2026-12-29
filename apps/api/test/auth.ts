@@ -9,6 +9,9 @@ import { consumedLogins, authSessions } from "../src/db/schema";
 import type { SourceArchives } from "../src/blob";
 import { createApp } from "../src/app";
 import { sessionStore } from "../src/auth/sessions";
+import { runtimeSettings } from "../src/runtime";
+
+const runtime = runtimeSettings({ NODE_ENV: "test" });
 
 export async function checkHubAuth(db: Database, blobs: SourceArchives) {
   const issuer = "https://test-hub.example";
@@ -94,7 +97,7 @@ export async function checkHubAuth(db: Database, blobs: SourceArchives) {
     throw new Error("Unexpected test endpoint");
   }) as typeof fetch;
   try {
-    const app = createApp(db, createHubSignIn(config, sessionStore(db).consumeLogin), blobs);
+    const app = createApp(db, runtime.public, createHubSignIn(config, sessionStore(db).consumeLogin), blobs);
     async function begin() {
       const start = await app.request("/api/auth/login");
       const url = new URL(start.headers.get("location")!);
@@ -163,10 +166,10 @@ export async function checkDatabaseSessions(db: Database, url: string, blobs: So
   const origin = "http://127.0.0.1:4174";
   const secret = randomUUID();
   const config = createLocalSignIn(origin, secret);
-  const app = createApp(db, config, blobs);
+  const app = createApp(db, runtime.public, config, blobs);
   const secondDb = connect(url);
   try {
-    const restarted = createApp(secondDb, config, blobs);
+    const restarted = createApp(secondDb, runtime.public, config, blobs);
     const session = async (cookie: string, target = restarted) =>
       (await (await target.request("/api/auth/session", { headers: { cookie } })).json()).user;
     async function signIn(singer: string, cookie = "") {

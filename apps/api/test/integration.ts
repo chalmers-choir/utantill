@@ -14,6 +14,7 @@ import { setUp } from "../src/db/setup";
 import { createTestDatabase } from "./database";
 import { checkDatabaseSessions, checkHubAuth } from "./auth";
 import { testSourceStorage } from "./storage";
+import { runtimeSettings } from "../src/runtime";
 
 const database = await createTestDatabase();
 const sql = postgres(database.url, { max: 2, onnotice: () => {} });
@@ -26,8 +27,15 @@ try {
   const blobs = sourceArchives(db, objects);
   const origin = "https://127.0.0.1:4174";
   const state = "s".repeat(43);
+  const runtime = runtimeSettings({
+    NODE_ENV: "production",
+    ENVIRONMENT: "staging",
+    APP_ORIGIN: "https://staging-utantill.chalmerssangkor.se",
+    APP_VERSION: "1.0.0",
+  });
   const app = createApp(
     db,
+    runtime.public,
     {
       origin,
       issuer: "https://hub.example",
@@ -90,10 +98,9 @@ try {
   assert.equal(seeded[0].visibility, "public");
   assert.deepEqual(seeded[0].lines, ["Soprano", "Alto", "Tenor", "Bass"]);
   assert.equal((await app.request("/api/songs/ode-to-joy")).status, 200);
-  process.env.ENVIRONMENT = "staging";
   const health = await app.request("/api/health");
   assert.equal(health.status, 200);
-  assert.deepEqual(await health.json(), { status: "ok", version: "dev", environment: "staging" });
+  assert.deepEqual(await health.json(), { status: "ok", version: "1.0.0", environment: "staging" });
   assert.equal((await call(alice, "GET", "/api/missing")).status, 404);
 
   // Songs: create, update with revision checks, visibility.
