@@ -11,7 +11,7 @@ import { sourceArchives } from "../src/blob";
 import { storageUsage } from "../src/blob/usage";
 import { setUp } from "../src/db/setup";
 import { createTestDatabase } from "./database";
-import { checkHubAuth } from "./auth";
+import { checkDatabaseSessions, checkHubAuth } from "./auth";
 import { testSourceStorage } from "./storage";
 
 const database = await createTestDatabase();
@@ -374,6 +374,7 @@ try {
   assert.equal(logout.status, 303);
   assert.match(logout.headers.get("set-cookie")!, /Max-Age=0/i);
   await checkHubAuth(db, blobs);
+  await checkDatabaseSessions(db, database.url, blobs);
   console.log("PostgreSQL integration checks passed");
 } finally {
   await sql.end();

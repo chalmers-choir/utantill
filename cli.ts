@@ -22,8 +22,8 @@ async function database() {
   if (!url) throw new Error();
   const db = new SQL(url, { max: 1, connectionTimeout: 5 });
   try {
-    await db`select 1 from public.sources, public.songs, public.storage_file limit 0`;
-    console.log("Source, song and file tables are readable. Migration history was not checked.");
+    await db`select 1 from public.sources, public.songs, public.storage_file, public.sessions, public.consumed_logins limit 0`;
+    console.log("Source, song, file and authentication tables are readable. Migration history was not checked.");
   } finally {
     await db.close();
   }

@@ -24,11 +24,15 @@ export function displayName(info: Record<string, unknown>) {
   return "Singer";
 }
 
-export function createHubSignIn(settings: HubConfig) {
+export function createHubSignIn(
+  settings: HubConfig,
+  consumeLogin: (digest: string, expiresAt: number) => Promise<boolean>,
+) {
   const hub = sharedHubSignIn(settings, {
     callbackPath: hubCallbackPath,
     fetchHub: fetchWithRequestId as NonNullable<Parameters<typeof sharedHubSignIn>[1]["fetchHub"]>,
     allowUnavailableUserInfo: true,
+    consumeLogin,
   });
   return {
     begin: hub.begin,

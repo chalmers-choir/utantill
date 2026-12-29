@@ -1,4 +1,5 @@
 import { fileURLToPath } from "node:url";
+import { pruneExpiredAuth } from "./auth/sessions";
 import { sourceArchives, sourceStorage } from "./blob";
 import { localUrl, localStorageSettings } from "./db/local";
 import { connect } from "./db/connection";
@@ -12,6 +13,7 @@ const web = fileURLToPath(new URL("../../web/dist/", import.meta.url));
 // Only this entry point uses the fixed local database and fake singers.
 // Local runs migrate on startup; the Docker image leaves that to `db:migrate`.
 await setUp(db, fileURLToPath(new URL("../drizzle", import.meta.url)));
+await pruneExpiredAuth(db);
 const origin = "http://127.0.0.1:" + (process.env.PORT || 4174);
 const archives = sourceArchives(
   db,

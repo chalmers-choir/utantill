@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { createAuthCookies, cookieSessions, isLoginTransaction } from "@chalmers-choir/auth";
+import { createAuthCookies, databaseSessions, isLoginTransaction, type SessionStore } from "@chalmers-choir/auth";
 import { requestLogger } from "@chalmers-choir/logging/hono";
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import type { Context } from "hono";
@@ -7,8 +7,8 @@ import { HTTPException } from "hono/http-exception";
 import { compress } from "hono/compress";
 import { log } from "../log";
 import { hubCallbackPath, type HubSignIn } from "./hub";
+import type { SessionData } from "./sessions";
 
-// Keep existing stateless sessions for the initial shared-auth adoption.
 export type Session = { singer: string; expires: number; canEdit?: boolean; name?: string };
 export type AppEnv = { Variables: { user?: Session } };
 export type Api = OpenAPIHono<AppEnv>;
@@ -73,20 +73,8 @@ const logoutRoute = createRoute({
   },
 });
 
-type SessionData = Omit<Session, "expires">;
-function isSessionData(value: unknown): value is SessionData {
-  if (!value || typeof value !== "object") return false;
-  const data = value as Partial<SessionData>;
-  return (
-    typeof data.singer === "string" &&
-    /^[a-f0-9]{64}$/.test(data.singer) &&
-    typeof data.canEdit === "boolean" &&
-    typeof data.name === "string" &&
-    data.name.length <= 100
-  );
-}
-
-export function createAuthenticatedApp(hub?: SignIn) {
+export function createAuthenticatedApp(hub?: SignIn, store?: SessionStore<SessionData>) {
+  if (hub && !store) throw new Error("Sign-in requires a session store");
   const app: Api = new OpenAPIHono<AppEnv>({
     defaultHook: (result, c) => {
       if (!result.success) {
@@ -115,7 +103,7 @@ export function createAuthenticatedApp(hub?: SignIn) {
   const local = !!hub && "local" in hub;
   const cookies =
     hub && createAuthCookies({ origin: new URL(hub.origin), repository: "utantill", cookieSecret: hub.cookieSecret });
-  const sessions = cookies && cookieSessions(cookies, isSessionData);
+  const sessions = cookies && store && databaseSessions(store, cookies);
   const cookieHeader = (c: Context) => c.req.header("Cookie");
   const sessionValue = (c: Context) => cookies?.read("session", cookieHeader(c));
 
@@ -168,6 +156,8 @@ export function createAuthenticatedApp(hub?: SignIn) {
     const singer = createHash("sha256")
       .update(JSON.stringify([issuer, subject]))
       .digest("hex");
+    // A new account login always receives a fresh token and revokes the previous browser session.
+    await sessions.end(sessionValue(c));
     const started = await sessions.start({ singer, canEdit, name });
     c.header("Set-Cookie", started.cookie, { append: true });
     log.audit("auth.signed_in", { method: local ? "local" : "hub", actorId: singer, canEdit });
@@ -220,7 +210,7 @@ export function createAuthenticatedApp(hub?: SignIn) {
 
   app.openapi(logoutRoute, async (c) => {
     if (cookies && sessions) {
-      const cleared = await sessions.end();
+      const cleared = await sessions.end(sessionValue(c));
       c.header("Set-Cookie", cleared, { append: true });
       c.header("Set-Cookie", cookies.clear("login"), { append: true });
       const user = userOf(c);
