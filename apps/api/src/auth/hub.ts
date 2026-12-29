@@ -1,4 +1,5 @@
 import { applicationAuth, type ApplicationAuthOptions, type LoginTransaction } from "@chalmers-choir/auth";
+import type { ApplicationRuntime } from "@chalmers-choir/runtime";
 import { fetchWithRequestId } from "@chalmers-choir/logging";
 import { log } from "../log";
 
@@ -10,15 +11,20 @@ const authPolicy = {
   sessionLifetimeMs: 12 * 60 * 60 * 1000,
 } satisfies ApplicationAuthOptions;
 
-export function authConfiguration(env: NodeJS.ProcessEnv) {
-  return applicationAuth("utantill", env, authPolicy);
+export function authConfiguration(runtime: ApplicationRuntime, env: NodeJS.ProcessEnv) {
+  return applicationAuth(runtime, env, authPolicy);
 }
 
 // Only the local development entry point and isolated tests call this.
-export function createLocalSignIn(origin: string, cookieSecret: string = crypto.randomUUID()) {
+export function createLocalSignIn(
+  runtime: ApplicationRuntime,
+  nodeEnv: "development" | "test",
+  cookieSecret: string = crypto.randomUUID(),
+) {
+  if (runtime.mode === "deployed" || !runtime.origin) throw Error("Local sign-in requires a loopback origin");
   const auth = applicationAuth(
-    "utantill",
-    { NODE_ENV: "development", ENVIRONMENT: "development", APP_ORIGIN: origin, COOKIE_SECRET: cookieSecret },
+    runtime,
+    { NODE_ENV: nodeEnv, COOKIE_SECRET: cookieSecret },
     { ...authPolicy, cookies: "required" },
   );
   if (!auth.local) throw Error("Local sign-in requires a loopback origin");

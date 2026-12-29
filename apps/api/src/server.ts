@@ -5,7 +5,7 @@ import { cleanupAuthOnStartup, sessionStore } from "./auth/sessions";
 import { cleanupSourceArchivesOnStartup, sourceArchives, sourceStorage } from "./blob";
 import { connect } from "./db/connection";
 import { createFeatureChecks } from "./feature-checks";
-import { log } from "./log";
+import { configureLog, log } from "./log";
 import { start } from "./serve";
 import { runtimeSettings } from "./runtime";
 
@@ -16,9 +16,11 @@ logCrashes(log);
 const { env } = process;
 const runtime = runtimeSettings(env);
 if (runtime.mode !== "deployed") throw Error("Server requires deployed runtime settings");
-const auth = authConfiguration(env);
+configureLog(runtime.public);
+const auth = authConfiguration(runtime, env);
+const objects = sourceStorage(runtime, env);
 const db = connect();
-const archives = sourceArchives(db, sourceStorage(env));
+const archives = sourceArchives(db, objects);
 const sessions = sessionStore(db);
 const server = start(db, runtime, "0.0.0.0", undefined, createHubSignIn(auth, sessions.consumeLogin), archives);
 

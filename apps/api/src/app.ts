@@ -2,7 +2,7 @@ import type { PublicRuntime } from "@chalmers-choir/runtime";
 import { createRoute, z } from "@hono/zod-openapi";
 import { createAuthenticatedApp, type SignIn } from "./auth/routes";
 import { sessionStore } from "./auth/sessions";
-import { sourceArchives, sourceStorage, type SourceArchives } from "./blob";
+import type { SourceArchives } from "./blob";
 import type { Database } from "./db/connection";
 import { registerComments } from "./features/library/comments";
 import { registerSongs } from "./features/library/routes";
@@ -43,8 +43,8 @@ async function withTimeout<T>(work: PromiseLike<T>, ms = 3000) {
 export function createApp(
   db: Database,
   { version, environment }: Pick<PublicRuntime, "version" | "environment">,
-  hub?: SignIn,
-  archives: SourceArchives = sourceArchives(db, sourceStorage()),
+  hub: SignIn | undefined,
+  archives: SourceArchives,
 ) {
   const app = createAuthenticatedApp(hub, sessionStore(db));
   registerSongs(app, db, archives);

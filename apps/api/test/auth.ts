@@ -3,13 +3,14 @@ import assert from "node:assert/strict";
 import { createHash, generateKeyPairSync, randomUUID, sign } from "node:crypto";
 import { cookieSessions, createAuthCookies, sessionDigest, sessionLifetimeMs } from "@chalmers-choir/auth";
 import { eq } from "drizzle-orm";
-import { authConfiguration, createHubSignIn, createLocalSignIn } from "../src/auth/hub";
+import { authConfiguration, createHubSignIn } from "../src/auth/hub";
 import { connect, type Database } from "../src/db/connection";
 import { consumedLogins, authSessions } from "../src/db/schema";
 import type { SourceArchives } from "../src/blob";
 import { createApp } from "../src/app";
 import { sessionStore } from "../src/auth/sessions";
 import { runtimeSettings } from "../src/runtime";
+import { testLocalSignIn } from "./local-sign-in";
 
 const runtime = runtimeSettings({ NODE_ENV: "test" });
 
@@ -17,7 +18,7 @@ export async function checkHubAuth(db: Database, blobs: SourceArchives) {
   const issuer = "https://test-hub.example";
   const clientId = "utantill-test";
   const origin = "https://127.0.0.1:4174";
-  const config = authConfiguration({
+  const env = {
     NODE_ENV: "test",
     ENVIRONMENT: "test",
     OIDC_ISSUER: issuer,
@@ -25,7 +26,8 @@ export async function checkHubAuth(db: Database, blobs: SourceArchives) {
     OIDC_CLIENT_SECRET: "test-client-secret",
     COOKIE_SECRET: randomUUID(),
     APP_ORIGIN: origin,
-  })!;
+  };
+  const config = authConfiguration(runtimeSettings(env), env);
   const { privateKey, publicKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
   const jwk = { ...publicKey.export({ format: "jwk" }), kid: "test", alg: "ES256", use: "sig" };
   const subject = "jwt-member";
@@ -165,7 +167,7 @@ export async function checkHubAuth(db: Database, blobs: SourceArchives) {
 export async function checkDatabaseSessions(db: Database, url: string, blobs: SourceArchives) {
   const origin = "http://127.0.0.1:4174";
   const secret = randomUUID();
-  const config = createLocalSignIn(origin, secret);
+  const config = testLocalSignIn(origin, secret);
   const app = createApp(db, runtime.public, config, blobs);
   const secondDb = connect(url);
   try {
