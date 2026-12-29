@@ -32,7 +32,7 @@ The names follow the [application contract](https://github.com/chalmers-choir/.g
 | `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`                                              | From the Hub client                                                                                                                    |
 | `COOKIE_SECRET`                                                                     | Separate random secret of at least 32 characters (generate with `openssl rand -hex 32`); not the OIDC client secret.                   |
 
-Configure a distinct `COOKIE_SECRET` in every environment. If `APP_ORIGIN` or a Hub setting is missing, the app runs with guest playback only. Invalid values are rejected at startup.
+Configure a distinct `COOKIE_SECRET` in every environment. Set the app origin for its CSK environment; the shared auth configuration validates the origin and its matching Hub issuer. Leaving all OIDC settings empty runs the app with guest playback only. Incomplete or invalid supplied settings are rejected at startup.
 
 ## Sign-in and permissions
 

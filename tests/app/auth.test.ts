@@ -5,7 +5,13 @@ import { log } from "../../apps/api/src/log";
 import { memorySessionStore } from "../../apps/api/test/session-store";
 const state = "s".repeat(43);
 
-import { canEditLibrary, createHubSignIn, displayName, hubStatus, readHubConfig } from "../../apps/api/src/auth/hub";
+import {
+  authConfiguration,
+  canEditLibrary,
+  createHubSignIn,
+  createLocalSignIn,
+  displayName,
+} from "../../apps/api/src/auth/hub";
 
 const origin = "http://127.0.0.1:5173";
 const path = "/api/auth/dev/sign-in";
@@ -14,12 +20,16 @@ function login(singer: string, source = origin) {
 }
 
 test("missing Hub configuration keeps private APIs locked and dev login unavailable", async () => {
-  assert.equal(readHubConfig({}), undefined);
-  const status = hubStatus({ OIDC_CLIENT_SECRET: "private" });
-  assert.match(status, /missing OIDC_ISSUER, OIDC_CLIENT_ID, APP_ORIGIN/);
-  assert.ok(!status.includes("private"));
-  assert.equal(readHubConfig({ OIDC_CLIENT_ID: "partial" }), undefined);
-  assert.throws(() => readHubConfig({ OIDC_ISSUER: "http://hub.example" }));
+  const auth = authConfiguration({ ENVIRONMENT: "staging", APP_ORIGIN: "https://staging-utantill.chalmerssangkor.se" });
+  assert.equal(auth.config, undefined);
+  assert.equal(auth.status, "✗ Hub sign-in disabled");
+  assert.equal(
+    createHubSignIn(auth, async () => true),
+    undefined,
+  );
+  assert.throws(() => authConfiguration({ NODE_ENV: "test", OIDC_CLIENT_SECRET: "private" }), /Missing OIDC_ISSUER/);
+  assert.throws(() => authConfiguration({ NODE_ENV: "test", OIDC_CLIENT_ID: "partial" }), /Missing OIDC_ISSUER/);
+  assert.throws(() => createLocalSignIn("https://dev-utantill.chalmerssangkor.se"), /loopback/);
   const app = createAuthenticatedApp();
   assert.equal((await app.request(path, login("alice"))).status, 404);
   assert.equal((await app.request("/api/auth/login")).status, 503);
@@ -27,16 +37,28 @@ test("missing Hub configuration keeps private APIs locked and dev login unavaila
   assert.equal((await app.request("/api/practice/me/scoring")).status, 401);
 });
 
-test("local sign-in issues distinct sessions and rejects unknown singers and origins", async () => {
-  const app = createAuthenticatedApp(
-    {
-      local: true,
-      issuer: "local",
-      origin: "http://127.0.0.1:4174",
-      cookieSecret: crypto.randomUUID(),
-    },
-    memorySessionStore(),
+test("Utantill uses the matching deployed Hub binding and fixed session lifetime", () => {
+  const env = {
+    ENVIRONMENT: "production",
+    APP_ORIGIN: "https://utantill.chalmerssangkor.se",
+    OIDC_ISSUER: "https://portal.chalmerssangkor.se/api/auth",
+    OIDC_CLIENT_ID: "utantill",
+    OIDC_CLIENT_SECRET: "fixture-client-secret",
+    COOKIE_SECRET: "x".repeat(32),
+  };
+  const auth = authConfiguration(env);
+  assert.equal(auth.status, "✓ Hub sign-in");
+  assert.equal(auth.sessionLifetimeMs, 12 * 60 * 60 * 1000);
+  assert.equal(auth.cookies?.name("session"), "__Host-utantill_session");
+  assert.throws(
+    () => authConfiguration({ ...env, OIDC_ISSUER: "https://staging-portal.chalmerssangkor.se/api/auth" }),
+    /OIDC_ISSUER/,
   );
+  assert.throws(() => authConfiguration({ ...env, APP_ORIGIN: "https://bookie.chalmerssangkor.se" }), /APP_ORIGIN/);
+});
+
+test("local sign-in issues distinct sessions and rejects unknown singers and origins", async () => {
+  const app = createAuthenticatedApp(createLocalSignIn("http://127.0.0.1:4174"), memorySessionStore());
   assert.equal((await app.request(path, login("other"))).status, 400);
   assert.equal((await app.request(path, login("alice", "https://other.example"))).status, 403);
   async function account(name: string) {
@@ -77,17 +99,22 @@ test("private responses cannot be cached and document policies match both hosts"
 });
 
 test("sends the request ID along to Hub", async (t) => {
-  const settings = readHubConfig({
+  const settings = authConfiguration({
+    NODE_ENV: "test",
+    ENVIRONMENT: "test",
     OIDC_ISSUER: "https://hub.example",
     OIDC_CLIENT_ID: "utantill",
     OIDC_CLIENT_SECRET: "hub-client-secret",
     COOKIE_SECRET: "x".repeat(32),
-    APP_ORIGIN: "https://utantill.example",
+    APP_ORIGIN: "https://127.0.0.1:4174",
   })!;
   const sent: (string | null)[] = [];
   t.mock.method(globalThis, "fetch", async (_url: string, init?: RequestInit) => {
     sent.push(new Headers(init?.headers).get("x-request-id"));
-    return Response.json({ issuer: settings.expectedIssuer, authorization_endpoint: "https://hub.example/authorize" });
+    return Response.json({
+      issuer: settings.config!.expectedIssuer,
+      authorization_endpoint: "https://hub.example/authorize",
+    });
   });
   const app = createAuthenticatedApp(
     createHubSignIn(settings, async () => true),
@@ -103,8 +130,8 @@ test("a failed Hub sign-in is logged with its reason", async (t) => {
   const app = createAuthenticatedApp(
     {
       issuer: "https://hub.example",
-      origin: "https://utantill.example",
-      cookieSecret: crypto.randomUUID(),
+      origin: "https://127.0.0.1:4174",
+      cookies: createLocalSignIn("https://127.0.0.1:4174").cookies,
       begin: async () => ({
         authorization: new URL("https://hub.example/login"),
         transaction: { verifier: "v".repeat(43), state, nonce: "n".repeat(43), startedAt: Date.now() },
@@ -146,10 +173,7 @@ test("a failed Hub sign-in is logged with its reason", async (t) => {
 test("database session expires absolutely, rejects tampering and revokes on logout", async (t) => {
   let now = Date.now();
   t.mock.method(Date, "now", () => now);
-  const app = createAuthenticatedApp(
-    { local: true, issuer: "local", origin, cookieSecret: crypto.randomUUID() },
-    memorySessionStore(),
-  );
+  const app = createAuthenticatedApp(createLocalSignIn(origin), memorySessionStore());
   const response = await app.request(path, login("alice"));
   const cookie = response.headers.get("set-cookie")!.split(";")[0];
   assert.match(cookie, /^utantill_session=/);

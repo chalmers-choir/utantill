@@ -1,7 +1,7 @@
 import { logCrashes } from "@chalmers-choir/logging";
 import { reportChecks } from "@chalmers-choir/maintenance/checks";
-import { hubStatus, readHubConfig } from "./auth/hub";
-import { pruneExpiredAuth } from "./auth/sessions";
+import { authConfiguration, createHubSignIn } from "./auth/hub";
+import { loginConsumer, pruneExpiredAuth } from "./auth/sessions";
 import { sourceArchives, sourceStorage } from "./blob";
 import { connect } from "./db/connection";
 import { createFeatureChecks } from "./feature-checks";
@@ -13,12 +13,13 @@ logCrashes(log);
 // The Docker image serves an already migrated database: run `bun run db:migrate` first. The app can
 // therefore connect as a role that reads and writes rows but cannot change the schema.
 const { env } = process;
+const auth = authConfiguration(env);
 const db = connect();
 const archives = sourceArchives(db, sourceStorage(env));
-const server = start(db, "0.0.0.0", undefined, undefined, archives);
+const server = start(db, "0.0.0.0", undefined, createHubSignIn(auth, loginConsumer(db)), archives);
 
 log.info("app.started", {
-  features: ["✓ Database", "✓ Source storage (S3)", hubStatus(env)],
+  features: ["✓ Database", "✓ Source storage (S3)", auth.status],
 });
 
 // The health page in Grafana reads these.
@@ -26,8 +27,8 @@ reportChecks(
   createFeatureChecks({
     database: () => db.execute("SELECT 1"),
     storage: archives.check,
-    origin: env.APP_ORIGIN,
-    issuer: readHubConfig(env)?.expectedIssuer,
+    origin: auth.origin?.origin,
+    issuer: auth.config?.expectedIssuer,
   }),
   (result) => log.info("feature.checked", result),
 );
