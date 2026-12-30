@@ -1,0 +1,24 @@
+{
+  "version": "1.2.0",
+  "date": "2026-12-30",
+  "locales": {
+    "en": {
+      "summary": "Easier maintenance of Utantill.",
+      "changes": [
+        {
+          "title": "Behind the scenes",
+          "description": "The web team can reclaim eligible unused managed source archive files through the operations dashboard. Songs, rehearsals and recordings work as before."
+        }
+      ]
+    },
+    "sv": {
+      "summary": "Enklare underhåll av Utantill.",
+      "changes": [
+        {
+          "title": "Bakom kulisserna",
+          "description": "Webmästeriet kan vid behov städa bort oanvända hanterade källarkiv via driftpanelen. Sånger, övningar och inspelningar fungerar som tidigare."
+        }
+      ]
+    }
+  }
+}
