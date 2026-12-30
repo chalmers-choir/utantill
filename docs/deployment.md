@@ -21,9 +21,9 @@ application timer; they never affect `/api/health`. Successful observations can 
 for uncached observations).
 Register an API resource for the exact deployed Utantill origin and grant the Ops service client
 `api:utantill.diagnostics.read` on that resource in the matching Hub environment for read-only access. The endpoints
-verify scoped machine bearer tokens; member and editor sessions cannot use them. No additional
-receiver configuration is needed. Archive diagnostics distinguish managed database rows from
-bounded bucket totals; a partial listing reports observed subtotals, not a complete inventory.
+verify scoped machine bearer tokens; member and editor sessions cannot use them. The receiver derives
+its Hub issuer from the deployment tier and requires neither login nor service credentials.
+Archive diagnostics distinguish managed database rows from bounded bucket totals; a partial listing reports observed subtotals, not a complete inventory.
 Read-only diagnostics do not delete anything or return archive names or contents.
 
 `GET /api/ops/maintenance` lists available commands using the read-only scope.
@@ -48,11 +48,10 @@ The names follow the [application contract](https://github.com/chalmers-choir/.g
 | `ENVIRONMENT`                                                                       | `staging`, `production` and so on. Required for deployed storage; prerelease notes and the STG or DEV badge stay hidden in production. |
 | `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | The private Utantill Garage bucket; all five required. Use the environment-specific CSK binding.                                       |
 | `APP_ORIGIN`                                                                        | Public origin, for example `https://utantill.chalmerssangkor.se`                                                                       |
-| `OIDC_ISSUER`                                                                       | `https://portal.chalmerssangkor.se/api/auth`                                                                                           |
 | `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`                                              | From the Hub client                                                                                                                    |
 | `COOKIE_SECRET`                                                                     | Separate random secret of at least 32 characters (generate with `openssl rand -hex 32`); not the OIDC client secret.                   |
 
-The server validates the deployment tier, matching HTTPS origin, image version and optional listening port before connecting to PostgreSQL. Authentication, archive storage and normal logs use the same validated runtime settings; storage maintenance commands validate runtime settings only when accessing the bucket. The image always sets `NODE_ENV=production`, including shared DEV. Configure a distinct `COOKIE_SECRET` in every environment. Set the app origin for its CSK environment; the shared auth configuration validates the origin and its matching Hub issuer. Leaving all OIDC settings empty runs the app with guest playback only. Incomplete or invalid supplied settings are rejected at startup.
+The server validates the deployment tier, matching HTTPS origin, image version and optional listening port before connecting to PostgreSQL. Authentication, archive storage and normal logs use the same validated runtime settings; storage maintenance commands validate runtime settings only when accessing the bucket. The image always sets `NODE_ENV=production`, including shared DEV. Configure a distinct `COOKIE_SECRET` in every environment. Shared auth and API configuration derive the matching Hub issuer from the validated deployment tier. A matching legacy issuer setting remains accepted until the infrastructure cleanup; local Hub fixtures specify `HUB_ISSUER` explicitly. Leaving the Login Client pair and cookie secret empty runs the app with guest playback only. Incomplete or invalid supplied settings are rejected at startup.
 
 ## Sign-in and permissions
 

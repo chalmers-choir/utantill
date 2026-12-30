@@ -36,7 +36,6 @@ services:
       ENVIRONMENT: ${ENVIRONMENT:-production}
       DATABASE_URL: postgres://utantill:${POSTGRES_PASSWORD}@db:5432/utantill
       APP_ORIGIN: ${APP_ORIGIN:-}
-      OIDC_ISSUER: ${OIDC_ISSUER:-}
       OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
       OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
       COOKIE_SECRET: ${COOKIE_SECRET:-}
