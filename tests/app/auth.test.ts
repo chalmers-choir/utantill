@@ -27,20 +27,22 @@ function login(singer: string, source = origin) {
 }
 
 test("missing Hub configuration keeps private APIs locked and dev login unavailable", async () => {
-  const auth = authFor({
+  const env = {
     NODE_ENV: "production",
     ENVIRONMENT: "staging",
     APP_ORIGIN: "https://staging-utantill.chalmerssangkor.se",
     APP_VERSION: "dev-fixture",
-  });
+  };
+  const auth = authFor(env);
   assert.equal(auth.config, undefined);
   assert.equal(auth.status, "✗ Hub sign-in disabled");
+  assert.equal(authFor({ ...env, HUB_ISSUER: "https://staging-portal.chalmerssangkor.se/api/auth" }).config, undefined);
   assert.equal(
     createHubSignIn(auth, async () => true),
     undefined,
   );
-  assert.throws(() => authFor({ NODE_ENV: "test", OIDC_CLIENT_SECRET: "private" }), /Missing OIDC_ISSUER/);
-  assert.throws(() => authFor({ NODE_ENV: "test", OIDC_CLIENT_ID: "partial" }), /Missing OIDC_ISSUER/);
+  assert.throws(() => authFor({ NODE_ENV: "test", OIDC_CLIENT_SECRET: "private" }), /Missing OIDC_CLIENT_ID/);
+  assert.throws(() => authFor({ NODE_ENV: "test", OIDC_CLIENT_ID: "partial" }), /Missing OIDC_CLIENT_SECRET/);
   assert.throws(() => testLocalSignIn("https://dev-utantill.chalmerssangkor.se"), /APP_ORIGIN/);
   const app = createAuthenticatedApp();
   assert.equal((await app.request(path, login("alice"))).status, 404);
@@ -55,15 +57,31 @@ test("Utantill uses the matching deployed Hub binding and fixed session lifetime
     APP_VERSION: "1.0.0",
     ENVIRONMENT: "production",
     APP_ORIGIN: "https://utantill.chalmerssangkor.se",
-    OIDC_ISSUER: "https://portal.chalmerssangkor.se/api/auth",
     OIDC_CLIENT_ID: "utantill",
     OIDC_CLIENT_SECRET: "fixture-client-secret",
     COOKIE_SECRET: "x".repeat(32),
   };
   const auth = authFor(env);
   assert.equal(auth.status, "✓ Hub sign-in");
+  assert.equal(auth.config?.expectedIssuer, "https://portal.chalmerssangkor.se/api/auth");
   assert.equal(auth.sessionLifetimeMs, 12 * 60 * 60 * 1000);
   assert.equal(auth.cookies?.name("session"), "__Host-utantill_session");
+  for (const tier of ["development", "staging"] as const) {
+    const prefix = tier === "development" ? "dev" : tier;
+    assert.equal(
+      authFor({ ...env, ENVIRONMENT: tier, APP_ORIGIN: `https://${prefix}-utantill.chalmerssangkor.se` }).config
+        ?.expectedIssuer,
+      `https://${prefix}-portal.chalmerssangkor.se/api/auth`,
+    );
+  }
+  assert.equal(
+    authFor({ ...env, OIDC_ISSUER: "https://portal.chalmerssangkor.se/api/auth" }).config?.expectedIssuer,
+    auth.config?.expectedIssuer,
+  );
+  assert.throws(
+    () => authFor({ ...env, HUB_ISSUER: "https://staging-portal.chalmerssangkor.se/api/auth" }),
+    /HUB_ISSUER/,
+  );
   assert.throws(
     () => authFor({ ...env, OIDC_ISSUER: "https://staging-portal.chalmerssangkor.se/api/auth" }),
     /OIDC_ISSUER/,
@@ -116,7 +134,7 @@ test("sends the request ID along to Hub", async (t) => {
   const settings = authFor({
     NODE_ENV: "test",
     ENVIRONMENT: "test",
-    OIDC_ISSUER: "https://hub.example",
+    HUB_ISSUER: "https://hub.example",
     OIDC_CLIENT_ID: "utantill",
     OIDC_CLIENT_SECRET: "hub-client-secret",
     COOKIE_SECRET: "x".repeat(32),

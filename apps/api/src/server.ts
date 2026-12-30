@@ -31,7 +31,7 @@ const checks = createCheckRunner(
     issuer: auth.config?.expectedIssuer,
   }),
 );
-const ops = createOpsReceiver(runtime, auth.config?.expectedIssuer, checks, archives);
+const ops = createOpsReceiver(runtime, env, checks, archives);
 const server = start(db, runtime, "0.0.0.0", undefined, createHubSignIn(auth, sessions.consumeLogin), archives, ops);
 
 log.info("app.started", {

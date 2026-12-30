@@ -21,7 +21,7 @@ export async function checkHubAuth(db: Database, blobs: SourceArchives) {
   const env = {
     NODE_ENV: "test",
     ENVIRONMENT: "test",
-    OIDC_ISSUER: issuer,
+    HUB_ISSUER: issuer,
     OIDC_CLIENT_ID: clientId,
     OIDC_CLIENT_SECRET: "test-client-secret",
     COOKIE_SECRET: randomUUID(),

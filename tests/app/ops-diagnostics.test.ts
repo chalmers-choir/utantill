@@ -6,7 +6,6 @@ import { createApp } from "../../apps/api/src/app";
 import { createAuthenticatedApp } from "../../apps/api/src/auth/routes";
 import { memorySessionStore } from "../../apps/api/test/session-store";
 import { testLocalSignIn } from "../../apps/api/test/local-sign-in";
-import { authConfiguration } from "../../apps/api/src/auth/hub";
 import type { SourceArchives } from "../../apps/api/src/blob";
 import { diagnosticReader } from "../../apps/api/src/ops/diagnostics";
 import { createOpsReceiver } from "../../apps/api/src/ops/receiver";
@@ -121,13 +120,7 @@ function fixture({
   ]);
   const ops = createOpsReceiver(
     runtime,
-    authConfiguration(runtime, {
-      NODE_ENV: "production",
-      OIDC_ISSUER: issuer,
-      OIDC_CLIENT_ID: "fixture-login-client",
-      OIDC_CLIENT_SECRET: "fixture-secret",
-      COOKIE_SECRET: "x".repeat(32),
-    }).config?.expectedIssuer,
+    {},
     checks,
     storageMissing
       ? undefined
@@ -191,11 +184,10 @@ test("disabled Ops routes fail closed even for an authenticated member", async (
     status: 503,
     body: { code: "diagnostics_disabled" },
   });
-  expect(createOpsReceiver(runtime, undefined, createCheckRunner([]))).toBeUndefined();
   const wrongApp = { ...runtime, appId: "csk-bookie" as const };
-  expect(createOpsReceiver(wrongApp, issuer, createCheckRunner([]))).toBeUndefined();
+  expect(createOpsReceiver(wrongApp, {}, createCheckRunner([]))).toBeUndefined();
   const local = runtimeSettings({ NODE_ENV: "development" });
-  expect(createOpsReceiver(local, issuer, createCheckRunner([]))).toBeUndefined();
+  expect(createOpsReceiver(local, { HUB_ISSUER: issuer }, createCheckRunner([]))).toBeUndefined();
 });
 
 test("verifies the machine bearer for every endpoint, not a browser cookie or delegated user", async () => {
@@ -258,8 +250,12 @@ test("a real singer/editor session is never a machine credential", async () => {
   expect(calls().countCalls).toBe(0);
 });
 
-test("accepts any verified machine identity granted the exact diagnostics scope", async () => {
-  const { app, calls } = fixture();
+test("accepts verified scoped machine identities without Login or Service Client credentials", async () => {
+  const { app, calls, ops } = fixture();
+  expect(ops).toBeDefined();
+  expect(() =>
+    createOpsReceiver(runtime, { HUB_ISSUER: "https://portal.chalmerssangkor.se/api/auth" }, createCheckRunner([])),
+  ).toThrow("Unexpected HUB_ISSUER");
   for (const id of [clientId, "second-authorized-machine"]) {
     const authorization = await bearer({ sub: id, client_id: id });
     expect((await read(app, "feature-health", authorization)).status).toBe(200);
