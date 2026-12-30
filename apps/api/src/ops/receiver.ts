@@ -29,22 +29,7 @@ export function createOpsReceiver(
 
   // The issuer has already been validated by the Hub sign-in configuration. The receiver uses
   // the exact environment's public origin and Hub-granted scope, never a browser cookie.
-  const verify = createServiceVerifier(
-    {
-      issuer,
-      resource: runtime.origin,
-      scope: "api:utantill.diagnostics.read",
-    },
-    { fetch },
-  );
-  const verifyStorageCleanup = createServiceVerifier(
-    {
-      issuer,
-      resource: runtime.origin,
-      scope: "api:utantill.maintenance.storage-cleanup.run",
-    },
-    { fetch },
-  );
+  const verifyScope = (scope: string) => createServiceVerifier({ issuer, resource: runtime.origin, scope }, { fetch });
   const actual: OpsReceiver["runtime"] = {
     appId: runtime.appId,
     version: runtime.public.version,
@@ -52,8 +37,8 @@ export function createOpsReceiver(
   };
   return {
     runtime: actual,
-    verify,
-    verifyStorageCleanup,
+    verify: verifyScope("api:utantill.diagnostics.read"),
+    verifyStorageCleanup: verifyScope("api:utantill.maintenance.storage-cleanup.run"),
     commands: storageCommands(actual, storage),
     checks,
     diagnostics: storageDiagnostics(storage),

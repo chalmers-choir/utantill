@@ -3,7 +3,7 @@ import { readRemoteCommandRequest, RemoteCommandRejection } from "@chalmers-choi
 import { describeDiagnostics, type ReadDiagnosticDescriptor } from "@chalmers-choir/maintenance/diagnostics";
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import type { OpsReceiver } from "./receiver";
-import { isStorageCleanupRequest, storageCleanupRoute } from "./maintenance";
+import { isStorageCleanupRequest, storageCleanupId, storageCleanupRoute } from "./maintenance";
 
 const environments = ["development", "staging", "production"] as const;
 const descriptors = [
@@ -73,7 +73,7 @@ const commandRequestSchema = z.strictObject({
 });
 const execution = z.object({
   runtime,
-  commandId: z.literal("storage-cleanup"),
+  commandId: z.literal(storageCleanupId),
   requestId: z.uuidv4(),
   startedAt: z.string(),
   reportedAt: z.string(),
@@ -138,7 +138,7 @@ export function opsRoutes(receiver?: OpsReceiver) {
     try {
       const verify = cleanup ? receiver.verifyStorageCleanup : receiver.verify;
       const { clientId } = await verify(c.req.header("Authorization") ?? null);
-      c.set("verifiedServiceId", clientId);
+      if (cleanup) c.set("verifiedServiceId", clientId);
     } catch (error) {
       const code = error instanceof TokenVerificationError ? error.code : "hub_unavailable";
       if (code === "invalid_token") {
@@ -220,8 +220,8 @@ export function opsRoutes(receiver?: OpsReceiver) {
       responses: { 200: json(maintenanceCatalogSchema, "Maintenance command catalog"), ...failures },
     }),
     (c) => {
-      const receiver = c.get("receiver");
-      return c.json({ ...receiver.commands.catalog(), runtime: receiver.runtime }, 200);
+      const { runtime, commands } = c.get("receiver");
+      return c.json({ runtime, commands: commands.catalog().commands }, 200);
     },
   );
   routes.openAPIRegistry.registerComponent("securitySchemes", "opsStorageCleanupBearer", {
@@ -251,7 +251,7 @@ export function opsRoutes(receiver?: OpsReceiver) {
   routes.post(storageCleanupRoute, async (c) => {
     try {
       const request = await readRemoteCommandRequest(c.req.raw);
-      return c.json(await c.get("receiver").commands.execute("storage-cleanup", request, c.get("verifiedServiceId")));
+      return c.json(await c.get("receiver").commands.execute(storageCleanupId, request, c.get("verifiedServiceId")));
     } catch (error) {
       if (error instanceof RemoteCommandRejection) return c.json({ code: error.reason }, error.status);
       throw error;
