@@ -7,6 +7,7 @@ import type { SignIn } from "./auth/routes";
 import { createApp } from "./app";
 import type { Database } from "./db/connection";
 import type { OpsReceiver } from "./ops/receiver";
+import { isStorageCleanupRequest } from "./ops/maintenance";
 
 /** Serves the built web app for every path the API doesn't answer. */
 export function serveWeb(app: Hono<any>, root: string) {
@@ -34,5 +35,13 @@ export function start(
 ) {
   const app = createApp(db, runtime.public, auth, archives, ops);
   serveWeb(app, root);
-  return Bun.serve({ fetch: app.fetch, hostname, port: runtime.port ?? defaultPort });
+  return Bun.serve({
+    hostname,
+    port: runtime.port ?? defaultPort,
+    fetch(request, server) {
+      // Allow the bounded maintenance execution to report an uncertain timeout before HTTP closes.
+      if (isStorageCleanupRequest(request.method, new URL(request.url).pathname)) server.timeout(request, 90);
+      return app.fetch(request);
+    },
+  });
 }

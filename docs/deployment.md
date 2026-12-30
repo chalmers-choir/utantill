@@ -20,11 +20,21 @@ application timer; they never affect `/api/health`. Successful observations can 
 15 seconds. The response carries their original `checkedAt` and the result's `reuseMs` (zero
 for uncached observations).
 Register an API resource for the exact deployed Utantill origin and grant the Ops service client
-only `api:utantill.diagnostics.read` on that resource in the matching Hub environment. The endpoints
+`api:utantill.diagnostics.read` on that resource in the matching Hub environment for read-only access. The endpoints
 verify scoped machine bearer tokens; member and editor sessions cannot use them. No additional
 receiver configuration is needed. Archive diagnostics distinguish managed database rows from
 bounded bucket totals; a partial listing reports observed subtotals, not a complete inventory.
-They do not delete anything or return archive names or contents.
+Read-only diagnostics do not delete anything or return archive names or contents.
+
+`GET /api/ops/maintenance` lists available commands using the read-only scope.
+`POST /api/ops/maintenance/storage-cleanup` explicitly runs bounded managed source archive
+cleanup with a separate `api:utantill.maintenance.storage-cleanup.run` machine scope, granted
+only to the authorized Ops service client in the matching environment. It accepts a
+version-bound UUID request and the operator ID asserted by Ops. Audit events record the
+authenticated service and asserted operator separately; the latter is not a delegated Hub
+user. The response contains deleted and failed counts, or an unknown outcome. Do not
+automatically retry unknown outcomes. Recent request deduplication is process-local, not
+across restarts. No arbitrary CLI, unmanaged object deletion or other remote write is exposed.
 
 Logs are one JSON object per line in the [format all CSK apps share](https://github.com/chalmers-choir/.github/blob/main/docs/application-contract.md). Each API request is logged as `request.completed`, and its `requestId` is also in the response's `X-Request-ID`. Sign-ins, and changes to songs, setlists and recordings, are logged by ID. A failed Hub sign-in is `auth.sign_in_failed` with a `reason`.
 

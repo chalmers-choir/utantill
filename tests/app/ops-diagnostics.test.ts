@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import { CheckError, checkReuseMs, createCheckRunner } from "@chalmers-choir/maintenance/checks";
 import { diagnosticResult } from "@chalmers-choir/maintenance/diagnostics";
 import { runtimeSettings } from "../../apps/api/src/runtime";
@@ -11,10 +11,13 @@ import type { SourceArchives } from "../../apps/api/src/blob";
 import { diagnosticReader } from "../../apps/api/src/ops/diagnostics";
 import { createOpsReceiver } from "../../apps/api/src/ops/receiver";
 
+import { log } from "../../apps/api/src/log";
+
 const resource = "https://staging-utantill.chalmerssangkor.se";
 const issuer = "https://staging-portal.chalmerssangkor.se/api/auth";
 const clientId = "fixture-ops-service";
 const scope = "api:utantill.diagnostics.read";
+const cleanupScope = "api:utantill.maintenance.storage-cleanup.run";
 const runtime = runtimeSettings({
   NODE_ENV: "production",
   ENVIRONMENT: "staging",
@@ -86,15 +89,20 @@ function fixture({
   partial = false,
   unavailable = false,
   fetch = provider,
+  storageMissing = false,
+  cleanup = async () => ({ deleted: 3, failed: 1 }),
 }: {
   partial?: boolean;
   unavailable?: boolean;
   fetch?: typeof provider;
+  storageMissing?: boolean;
+  cleanup?: SourceArchives["cleanup"];
 } = {}) {
   let memberAuthCalls = 0;
   let scanCalls = 0;
   let countCalls = 0;
   let checkCalls = 0;
+  let cleanupCalls = 0;
   const checks = createCheckRunner([
     {
       feature: "database",
@@ -121,23 +129,29 @@ function fixture({
       COOKIE_SECRET: "x".repeat(32),
     }).config?.expectedIssuer,
     checks,
-    {
-      async diagnostics({ scanInventory = false } = {}): Promise<Snapshot> {
-        if (!scanInventory) {
-          countCalls++;
-          return { database, inventory: { status: "not-requested" } };
-        }
-        scanCalls++;
-        return {
-          database,
-          inventory: unavailable
-            ? { status: "unavailable" }
-            : partial
-              ? { status: "partial", reason: "limit", ...totals }
-              : { status: "complete", ...totals },
-        };
-      },
-    },
+    storageMissing
+      ? undefined
+      : {
+          async cleanup() {
+            cleanupCalls++;
+            return cleanup();
+          },
+          async diagnostics({ scanInventory = false } = {}): Promise<Snapshot> {
+            if (!scanInventory) {
+              countCalls++;
+              return { database, inventory: { status: "not-requested" } };
+            }
+            scanCalls++;
+            return {
+              database,
+              inventory: unavailable
+                ? { status: "unavailable" }
+                : partial
+                  ? { status: "partial", reason: "limit", ...totals }
+                  : { status: "complete", ...totals },
+            };
+          },
+        },
     fetch,
   );
   const db = new Proxy(
@@ -150,7 +164,12 @@ function fixture({
     },
   );
   const app = createApp(db as never, runtime.public, undefined, {} as never, ops);
-  return { app, ops, calls: () => ({ memberAuthCalls, scanCalls, countCalls, checkCalls }) };
+  return {
+    app,
+    ops,
+    calls: () => ({ memberAuthCalls, scanCalls, countCalls, checkCalls }),
+    cleanupCalls: () => cleanupCalls,
+  };
 }
 
 async function read(
@@ -181,7 +200,13 @@ test("disabled Ops routes fail closed even for an authenticated member", async (
 
 test("verifies the machine bearer for every endpoint, not a browser cookie or delegated user", async () => {
   const { app, calls } = fixture();
-  for (const path of ["feature-health", "diagnostics", "diagnostics/storage", "diagnostics/storage-inventory"]) {
+  for (const path of [
+    "feature-health",
+    "diagnostics",
+    "diagnostics/storage",
+    "diagnostics/storage-inventory",
+    "maintenance",
+  ]) {
     expect(
       (await read(app, path, undefined, { headers: { Cookie: "__Host-utantill_session=admin-fixture" } })).status,
     ).toBe(401);
@@ -371,4 +396,220 @@ test("a deadline does not allow a second scan while the old provider is still st
   await Bun.sleep(1);
   expect((await read()).state).toBe("ok");
   expect(calls).toBe(2);
+});
+
+const commandPath = "maintenance/storage-cleanup";
+const commandRequest = () => ({
+  requestId: crypto.randomUUID(),
+  expectedVersion: runtime.public.version,
+  actorId: "github:42",
+});
+const commandPost = (body: unknown): RequestInit => ({
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(body),
+});
+
+test("maintenance discovery is read-only; execution requires the exact separate service scope", async () => {
+  const { app, calls, cleanupCalls } = fixture();
+  const readBearer = await bearer();
+  const writeBearer = await bearer({ scope: cleanupScope });
+  expect(await read(app, "maintenance", readBearer)).toMatchObject({
+    status: 200,
+    body: {
+      runtime: runtime.public,
+      commands: [
+        {
+          id: "storage-cleanup",
+          group: "Storage",
+          effect: "write",
+          destructive: true,
+          parameters: [],
+          metricKeys: ["deleted", "failed"],
+          environments: ["development", "staging", "production"],
+        },
+      ],
+    },
+  });
+  expect(cleanupCalls()).toBe(0);
+  expect((await read(app, "maintenance", writeBearer)).status).toBe(403);
+  const request = commandRequest();
+  expect((await read(app, commandPath, readBearer, commandPost(request))).status).toBe(403);
+  expect((await read(app, commandPath, undefined, commandPost(request))).status).toBe(401);
+  expect(
+    (
+      await read(
+        app,
+        commandPath,
+        await bearer({ scope: cleanupScope, sub: "user", act: { sub: clientId }, sid: "user-session" }),
+        commandPost(request),
+      )
+    ).status,
+  ).toBe(401);
+  expect(
+    (
+      await read(
+        app,
+        commandPath,
+        await bearer({ scope: cleanupScope, aud: "https://utantill.chalmerssangkor.se" }),
+        commandPost(request),
+      )
+    ).status,
+  ).toBe(401);
+  expect((await read(app, "maintenance/unknown", writeBearer, commandPost(request))).status).toBe(405);
+  expect(cleanupCalls()).toBe(0);
+  expect(calls()).toEqual({ memberAuthCalls: 0, scanCalls: 0, countCalls: 0, checkCalls: 0 });
+
+  const audit = spyOn(log, "audit");
+  try {
+    const result = await read(app, commandPath, writeBearer, commandPost(request));
+    expect(result).toEqual({
+      status: 200,
+      body: {
+        runtime: runtime.public,
+        commandId: "storage-cleanup",
+        requestId: request.requestId,
+        startedAt: expect.any(String),
+        reportedAt: expect.any(String),
+        outcome: "partial",
+        values: { deleted: 3, failed: 1 },
+      },
+    });
+    expect(await read(app, commandPath, writeBearer, commandPost(request))).toEqual(result);
+    expect(cleanupCalls()).toBe(1);
+    expect(await read(app, commandPath, writeBearer, commandPost({ ...request, actorId: "github:43" }))).toEqual({
+      status: 409,
+      body: { code: "request-conflict" },
+    });
+    expect(audit).toHaveBeenCalledTimes(2);
+    expect(audit).toHaveBeenCalledWith(
+      "ops.maintenance_started",
+      expect.objectContaining({
+        commandRequestId: request.requestId,
+        verifiedServiceId: clientId,
+        assertedActorId: request.actorId,
+      }),
+    );
+    expect(audit).toHaveBeenCalledWith(
+      "ops.maintenance_reported",
+      expect.objectContaining({
+        commandRequestId: request.requestId,
+        verifiedServiceId: clientId,
+        assertedActorId: request.actorId,
+        outcome: "partial",
+      }),
+    );
+  } finally {
+    audit.mockRestore();
+  }
+});
+
+test("storage cleanup authenticates before reading a stream and rejects malformed or oversized commands", async () => {
+  const { app, cleanupCalls } = fixture();
+  const writeBearer = await bearer({ scope: cleanupScope });
+  let reads = 0;
+  const unread = new ReadableStream<Uint8Array>(
+    {
+      pull(controller) {
+        reads++;
+        controller.enqueue(new Uint8Array(8));
+        controller.close();
+      },
+    },
+    { highWaterMark: 0 },
+  );
+  expect(
+    (
+      await read(app, commandPath, undefined, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: unread,
+      })
+    ).status,
+  ).toBe(401);
+  expect(reads).toBe(0);
+  const request = commandRequest();
+  for (const body of [
+    { ...request, verifiedServiceId: "forged-service" },
+    { ...request, actorId: "arbitrary-actor" },
+    { ...request, requestId: "invalid" },
+  ]) {
+    expect(await read(app, commandPath, writeBearer, commandPost(body))).toEqual({
+      status: 400,
+      body: { code: "invalid-request" },
+    });
+  }
+  expect(
+    await read(app, commandPath, writeBearer, {
+      method: "POST",
+      body: "{",
+      headers: { "Content-Type": "application/json" },
+    }),
+  ).toEqual({
+    status: 400,
+    body: { code: "invalid-request" },
+  });
+  const oversized = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(new Uint8Array(2049));
+      controller.close();
+    },
+  });
+  expect(
+    await read(app, commandPath, writeBearer, {
+      method: "POST",
+      body: oversized,
+      headers: { "Content-Type": "application/json" },
+    }),
+  ).toEqual({
+    status: 400,
+    body: { code: "invalid-request" },
+  });
+  expect(
+    await read(app, commandPath, writeBearer, commandPost({ ...request, expectedVersion: "old-version" })),
+  ).toEqual({
+    status: 409,
+    body: { code: "version-mismatch" },
+  });
+  expect(cleanupCalls()).toBe(0);
+});
+
+test("a missing storage service has no maintenance command; failures expose only safe observations", async () => {
+  const readBearer = await bearer();
+  const writeBearer = await bearer({ scope: cleanupScope });
+  const disabled = fixture({ storageMissing: true });
+  expect(await read(disabled.app, "maintenance", readBearer)).toMatchObject({ status: 200, body: { commands: [] } });
+  expect(await read(disabled.app, commandPath, writeBearer, commandPost(commandRequest()))).toEqual({
+    status: 404,
+    body: { code: "not-found" },
+  });
+  const failed = fixture({ cleanup: async () => ({ deleted: 0, failed: 1 }) });
+  expect(await read(failed.app, commandPath, writeBearer, commandPost(commandRequest()))).toMatchObject({
+    status: 200,
+    body: { outcome: "failed", values: { deleted: 0, failed: 1 } },
+  });
+  const unknown = fixture({
+    cleanup: async () => {
+      throw Error("private-storage-provider-error");
+    },
+  });
+  const result = await read(unknown.app, commandPath, writeBearer, commandPost(commandRequest()));
+  expect(result).toMatchObject({ status: 200, body: { outcome: "unknown" } });
+  expect(result.body.values).toBeUndefined();
+  expect(JSON.stringify(result.body)).not.toContain("private-storage-provider-error");
+});
+
+test("the published OpenAPI describes the maintenance catalog and explicitly scoped execution body", async () => {
+  const { app } = fixture();
+  const response = await app.request(resource + "/api/openapi.json");
+  expect(response.status).toBe(200);
+  const document = await response.json();
+  expect(document.paths["/api/ops/maintenance"].get.security).toEqual([{ opsBearer: [] }]);
+  const operation = document.paths["/api/ops/maintenance/storage-cleanup"].post;
+  expect(operation.security).toEqual([{ opsStorageCleanupBearer: [] }]);
+  expect(operation.requestBody.content["application/json"].schema.required).toEqual([
+    "requestId",
+    "expectedVersion",
+    "actorId",
+  ]);
 });
