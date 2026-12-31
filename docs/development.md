@@ -11,6 +11,10 @@ Start with the [quick start](../README.md#getting-started).
 - After editing `apps/api/src/db/schema.ts`, run `bun run db:generate` and commit the migration.
 - If migrations fail on an old local database, remove its volume with `bun run db:down` and `docker volume rm utantill-dev_postgres`. This deletes local songs and takes.
 
+## Browser API contract
+
+After changing an OpenAPI route or schema, run `bun run generate:api` and commit both `contracts/openapi.json` and `apps/web/src/api/generated/`. Use generated operations via `apps/web/src/api/client.ts`. The independent generator uses the pinned TypeScript version required by Hey API. CI runs `bun run check:generated` to detect drift; never edit generated code by hand.
+
 ## Accounts
 
 **Dev login** offers **Local Alice (editor)** and **Local Bob (singer)**. Both can record. Sign out to act as a guest. These accounts exist only in the loopback server that `dev` and `start` run, and a server restart signs everyone out.

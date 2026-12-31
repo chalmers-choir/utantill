@@ -28,16 +28,18 @@ const decisionSchema = z.object({
   options: z.array(z.object({ value: z.string(), label: z.string() })).optional(),
   value: z.string().optional(),
 });
-const recordSchema = z.object({
-  id: z.string(),
-  revision: z.number().int(),
-  visibility: visibilitySchema,
-  score: scoreSchema,
-  assets: z.array(assetSchema),
-  source: z.string().optional(),
-  decisions: z.array(decisionSchema).optional(),
-  updatedAt: z.string(),
-});
+const recordSchema = z
+  .object({
+    id: z.string(),
+    revision: z.number().int(),
+    visibility: visibilitySchema,
+    score: z.object(scoreSchema.shape).openapi("Score"),
+    assets: z.array(assetSchema),
+    source: z.string().optional(),
+    decisions: z.array(decisionSchema).optional(),
+    updatedAt: z.string(),
+  })
+  .openapi("SongRecord");
 const summarySchema = z.object({
   id: z.string(),
   title: z.string(),
@@ -46,11 +48,18 @@ const summarySchema = z.object({
   lines: z.array(z.string()),
   updatedAt: z.string(),
 });
-const resultSchema = z.object({ score: scoreSchema, assets: z.array(assetSchema), decisions: z.array(decisionSchema) });
+const resultSchema = z.object({
+  score: z.object(scoreSchema.shape).openapi("Score"),
+  assets: z.array(assetSchema),
+  decisions: z.array(decisionSchema),
+});
 const overridesSchema = z.record(z.string(), z.string());
 
 const params = z.object({ id: z.string() });
-const error = { description: "Song unavailable or invalid" };
+const error = {
+  description: "Song unavailable or invalid",
+  content: { "application/json": { schema: z.object({ message: z.string() }) } },
+};
 export const json = <T extends z.ZodType>(schema: T, description = "Song data") => ({
   description,
   content: { "application/json": { schema } },
@@ -110,7 +119,12 @@ export function registerSongs(api: Api, db: Database, archives: SourceArchives) 
   );
 
   api.openapi(
-    createRoute({ method: "get", path: "/api/songs", responses: { 200: json(z.array(summarySchema)) } }),
+    createRoute({
+      operationId: "listSongs",
+      method: "get",
+      path: "/api/songs",
+      responses: { 200: json(z.array(summarySchema)) },
+    }),
     async (c) => {
       const rows = await db
         .select({
@@ -132,6 +146,7 @@ export function registerSongs(api: Api, db: Database, archives: SourceArchives) 
 
   api.openapi(
     createRoute({
+      operationId: "getSong",
       method: "get",
       path,
       request: { params },
@@ -151,6 +166,7 @@ export function registerSongs(api: Api, db: Database, archives: SourceArchives) 
 
   api.openapi(
     createRoute({
+      operationId: "importSong",
       method: "post",
       path: "/api/songs/import",
       request: {
@@ -221,6 +237,7 @@ export function registerSongs(api: Api, db: Database, archives: SourceArchives) 
 
   api.openapi(
     createRoute({
+      operationId: "createSong",
       method: "post",
       path: "/api/songs",
       request: { body: body(z.object({ score: z.unknown(), visibility: visibilitySchema.optional() })) },
@@ -246,6 +263,7 @@ export function registerSongs(api: Api, db: Database, archives: SourceArchives) 
 
   api.openapi(
     createRoute({
+      operationId: "updateSong",
       method: "put",
       path,
       request: { params, body: body(z.object({ revision: z.number().int(), score: z.unknown() })) },
@@ -288,6 +306,7 @@ export function registerSongs(api: Api, db: Database, archives: SourceArchives) 
 
   api.openapi(
     createRoute({
+      operationId: "setSongVisibility",
       method: "patch",
       path,
       request: { params, body: body(z.object({ visibility: visibilitySchema.optional() })) },
@@ -309,6 +328,7 @@ export function registerSongs(api: Api, db: Database, archives: SourceArchives) 
 
   api.openapi(
     createRoute({
+      operationId: "deleteSong",
       method: "delete",
       path,
       request: { params },
@@ -328,6 +348,7 @@ export function registerSongs(api: Api, db: Database, archives: SourceArchives) 
 
   api.openapi(
     createRoute({
+      operationId: "downloadSongSource",
       method: "get",
       path: path + "/source",
       request: { params },

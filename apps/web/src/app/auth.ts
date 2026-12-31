@@ -1,14 +1,11 @@
 import { readSetting, writeSetting } from "./storage";
-type Session = {
-  enabled: boolean;
-  local: boolean;
-  user: { singer: string; expires: number; canEdit?: boolean } | null;
-};
+import { getSession } from "../api/client";
+import type { GetSessionResponse as Session } from "../api/generated/types.gen";
 
 async function session(): Promise<Session> {
-  const response = await fetch("/api/auth/session", { cache: "no-store" });
-  if (!response.ok) throw Error("Session unavailable");
-  return response.json();
+  const { data } = await getSession({ cache: "no-store" });
+  if (!data) throw Error("Session unavailable");
+  return data;
 }
 
 // One identity per page lifetime. Reload on a change to discard all in-memory

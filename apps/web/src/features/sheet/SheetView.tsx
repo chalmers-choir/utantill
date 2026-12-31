@@ -2,11 +2,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import type { SongRecord } from "@utantill/core/api";
 import { meiId, toMei, type Score } from "@utantill/core/score";
 import { Button } from "../../shared/ui/button";
 import { Loading } from "../../shared/ui/Loading";
-import { request } from "../library/client";
+import { getSong } from "../library/client";
 import { loadToolkit } from "./verovio";
 import "./sheet.css";
 
@@ -109,7 +108,7 @@ export function SheetPage() {
   const { id } = useParams({ strict: false }) as { id: string };
   const { data, error } = useQuery({
     queryKey: ["songRecord", id],
-    queryFn: ({ signal }) => request<SongRecord>("/" + encodeURIComponent(id), { signal }),
+    queryFn: ({ signal }) => getSong(id, signal),
   });
   const [voice, setVoice] = useState("");
   if (!data)

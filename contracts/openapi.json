@@ -1,0 +1,4731 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Utantill",
+    "version": "1"
+  },
+  "components": {
+    "securitySchemes": {
+      "opsBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Hub-issued machine token scoped to api:utantill.diagnostics.read"
+      },
+      "opsStorageCleanupBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Hub-issued machine token scoped to api:utantill.maintenance.storage-cleanup.run"
+      }
+    },
+    "schemas": {
+      "SongRecord": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "visibility": {
+            "type": "string",
+            "enum": [
+              "public",
+              "members",
+              "editors"
+            ]
+          },
+          "score": {
+            "$ref": "#/components/schemas/Score"
+          },
+          "assets": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "file": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "score",
+                    "matched",
+                    "partial",
+                    "unchecked",
+                    "mismatch"
+                  ]
+                },
+                "detail": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "file",
+                "status",
+                "detail"
+              ]
+            }
+          },
+          "source": {
+            "type": "string"
+          },
+          "decisions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "rule": {
+                  "type": "string"
+                },
+                "summary": {
+                  "type": "string"
+                },
+                "detail": {
+                  "type": "string"
+                },
+                "measures": {
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "severity": {
+                  "type": "string",
+                  "enum": [
+                    "info",
+                    "warning"
+                  ]
+                },
+                "options": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "value": {
+                        "type": "string"
+                      },
+                      "label": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "value",
+                      "label"
+                    ]
+                  }
+                },
+                "value": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key",
+                "rule",
+                "summary",
+                "severity"
+              ]
+            }
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "revision",
+          "visibility",
+          "score",
+          "assets",
+          "updatedAt"
+        ]
+      },
+      "Score": {
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "type": "number",
+            "enum": [
+              1
+            ]
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "composer": {
+            "type": "string",
+            "maxLength": 300,
+            "default": ""
+          },
+          "lyricist": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "arranger": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "bpm": {
+            "type": "integer",
+            "minimum": 20,
+            "maximum": 300
+          },
+          "measures": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "label": {
+                  "type": "string",
+                  "maxLength": 16
+                },
+                "length": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0
+                },
+                "time": {
+                  "type": "object",
+                  "properties": {
+                    "groups": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0
+                      },
+                      "maxItems": 32
+                    },
+                    "beats": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 32
+                    },
+                    "unit": {
+                      "anyOf": [
+                        {
+                          "type": "number",
+                          "enum": [
+                            1
+                          ]
+                        },
+                        {
+                          "type": "number",
+                          "enum": [
+                            2
+                          ]
+                        },
+                        {
+                          "type": "number",
+                          "enum": [
+                            4
+                          ]
+                        },
+                        {
+                          "type": "number",
+                          "enum": [
+                            8
+                          ]
+                        },
+                        {
+                          "type": "number",
+                          "enum": [
+                            16
+                          ]
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "beats",
+                    "unit"
+                  ]
+                },
+                "key": {
+                  "type": "object",
+                  "properties": {
+                    "fifths": {
+                      "type": "integer",
+                      "minimum": -7,
+                      "maximum": 7
+                    },
+                    "mode": {
+                      "type": "string",
+                      "enum": [
+                        "major",
+                        "minor"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "fifths",
+                    "mode"
+                  ]
+                },
+                "repeatStart": {
+                  "type": "boolean"
+                },
+                "repeatEnd": {
+                  "type": "integer",
+                  "minimum": 2,
+                  "maximum": 8
+                },
+                "ending": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 8
+                  },
+                  "minItems": 1
+                },
+                "segno": {
+                  "type": "boolean"
+                },
+                "coda": {
+                  "type": "boolean"
+                },
+                "toCoda": {
+                  "type": "boolean"
+                },
+                "fine": {
+                  "type": "boolean"
+                },
+                "jump": {
+                  "type": "object",
+                  "properties": {
+                    "to": {
+                      "type": "string",
+                      "enum": [
+                        "start",
+                        "segno"
+                      ]
+                    },
+                    "until": {
+                      "type": "string",
+                      "enum": [
+                        "end",
+                        "fine",
+                        "coda"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "to",
+                    "until"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "label",
+                "length"
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 2000
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 48
+                },
+                "role": {
+                  "type": "string",
+                  "enum": [
+                    "voice",
+                    "accompaniment"
+                  ]
+                },
+                "clef": {
+                  "type": "string",
+                  "enum": [
+                    "treble",
+                    "treble8",
+                    "bass"
+                  ]
+                },
+                "voices": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      },
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 48
+                      },
+                      "notes": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64
+                            },
+                            "m": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "offset": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "duration": {
+                              "type": "integer",
+                              "exclusiveMinimum": 0
+                            },
+                            "written": {
+                              "type": "object",
+                              "properties": {
+                                "value": {
+                                  "type": "number",
+                                  "exclusiveMinimum": 0,
+                                  "maximum": 16
+                                },
+                                "dots": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 4
+                                },
+                                "actual": {
+                                  "type": "integer",
+                                  "exclusiveMinimum": 0
+                                },
+                                "normal": {
+                                  "type": "integer",
+                                  "exclusiveMinimum": 0
+                                },
+                                "bracket": {
+                                  "type": "boolean"
+                                },
+                                "tuplet": {
+                                  "type": "string",
+                                  "enum": [
+                                    "start",
+                                    "stop"
+                                  ]
+                                },
+                                "beams": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "maxLength": 20
+                                  },
+                                  "maxItems": 8
+                                }
+                              },
+                              "required": [
+                                "value"
+                              ]
+                            },
+                            "pitches": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "step": {
+                                    "type": "string",
+                                    "enum": [
+                                      "C",
+                                      "D",
+                                      "E",
+                                      "F",
+                                      "G",
+                                      "A",
+                                      "B"
+                                    ]
+                                  },
+                                  "alter": {
+                                    "type": "integer",
+                                    "minimum": -2,
+                                    "maximum": 2
+                                  },
+                                  "octave": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 8
+                                  }
+                                },
+                                "required": [
+                                  "step",
+                                  "alter",
+                                  "octave"
+                                ]
+                              },
+                              "minItems": 1,
+                              "maxItems": 8
+                            },
+                            "ties": {
+                              "type": "array",
+                              "items": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 7
+                              },
+                              "maxItems": 8
+                            },
+                            "tie": {
+                              "type": "boolean"
+                            },
+                            "lyrics": {
+                              "type": "object",
+                              "additionalProperties": {
+                                "type": "object",
+                                "properties": {
+                                  "text": {
+                                    "type": "string",
+                                    "maxLength": 80
+                                  },
+                                  "syllabic": {
+                                    "type": "string",
+                                    "enum": [
+                                      "single",
+                                      "begin",
+                                      "middle",
+                                      "end"
+                                    ],
+                                    "default": "single"
+                                  },
+                                  "extend": {
+                                    "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "text"
+                                ]
+                              }
+                            },
+                            "cents": {
+                              "type": "integer",
+                              "minimum": -100,
+                              "maximum": 100
+                            },
+                            "explicit": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "m",
+                            "offset",
+                            "duration",
+                            "pitches"
+                          ]
+                        }
+                      },
+                      "marks": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "m": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "offset": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "words",
+                                "rehearsal",
+                                "clef",
+                                "grace",
+                                "slur",
+                                "articulation",
+                                "dynamic",
+                                "wedge"
+                              ]
+                            },
+                            "value": {
+                              "type": "string",
+                              "maxLength": 160
+                            },
+                            "pitch": {
+                              "type": "object",
+                              "properties": {
+                                "step": {
+                                  "type": "string",
+                                  "enum": [
+                                    "C",
+                                    "D",
+                                    "E",
+                                    "F",
+                                    "G",
+                                    "A",
+                                    "B"
+                                  ]
+                                },
+                                "alter": {
+                                  "type": "integer",
+                                  "minimum": -2,
+                                  "maximum": 2
+                                },
+                                "octave": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 8
+                                }
+                              },
+                              "required": [
+                                "step",
+                                "alter",
+                                "octave"
+                              ]
+                            },
+                            "number": {
+                              "type": "string",
+                              "maxLength": 16
+                            }
+                          },
+                          "required": [
+                            "m",
+                            "offset",
+                            "kind",
+                            "value"
+                          ]
+                        }
+                      },
+                      "rests": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "m": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "offset": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "duration": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "exclusiveMinimum": 0
+                            },
+                            "written": {
+                              "type": "object",
+                              "properties": {
+                                "value": {
+                                  "type": "number",
+                                  "exclusiveMinimum": 0,
+                                  "maximum": 16
+                                },
+                                "dots": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 4
+                                },
+                                "actual": {
+                                  "type": "integer",
+                                  "exclusiveMinimum": 0
+                                },
+                                "normal": {
+                                  "type": "integer",
+                                  "exclusiveMinimum": 0
+                                },
+                                "bracket": {
+                                  "type": "boolean"
+                                },
+                                "tuplet": {
+                                  "type": "string",
+                                  "enum": [
+                                    "start",
+                                    "stop"
+                                  ]
+                                },
+                                "beams": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "maxLength": 20
+                                  },
+                                  "maxItems": 8
+                                }
+                              },
+                              "required": [
+                                "value"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "m",
+                            "offset",
+                            "duration",
+                            "written"
+                          ]
+                        }
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "notes"
+                    ]
+                  },
+                  "minItems": 1,
+                  "maxItems": 8
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "role",
+                "clef",
+                "voices"
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 24
+          },
+          "tempos": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "m": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "offset": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "bpm": {
+                  "type": "integer",
+                  "minimum": 20,
+                  "maximum": 300
+                },
+                "ramp": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0
+                }
+              },
+              "required": [
+                "m",
+                "offset",
+                "bpm"
+              ]
+            },
+            "maxItems": 5000,
+            "default": []
+          },
+          "throughs": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 8,
+            "default": 1
+          },
+          "verseMap": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "m": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "pass": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "verse": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9
+                }
+              },
+              "required": [
+                "m",
+                "pass",
+                "verse"
+              ]
+            },
+            "maxItems": 4000
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "title",
+          "bpm",
+          "measures",
+          "parts"
+        ]
+      }
+    },
+    "parameters": {}
+  },
+  "paths": {
+    "/api/ops/feature-health": {
+      "get": {
+        "operationId": "getOpsFeatureHealth",
+        "summary": "Observe application feature health",
+        "security": [
+          {
+            "opsBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current checks",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "runtime": {
+                      "type": "object",
+                      "properties": {
+                        "appId": {
+                          "type": "string",
+                          "enum": [
+                            "utantill"
+                          ]
+                        },
+                        "environment": {
+                          "type": "string",
+                          "enum": [
+                            "development",
+                            "staging",
+                            "production"
+                          ]
+                        },
+                        "version": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "appId",
+                        "environment",
+                        "version"
+                      ]
+                    },
+                    "checks": {
+                      "type": "array",
+                      "items": {
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "feature": {
+                                "type": "string"
+                              },
+                              "checkedAt": {
+                                "type": "string"
+                              },
+                              "reuseMs": {
+                                "type": "number"
+                              },
+                              "state": {
+                                "type": "string",
+                                "enum": [
+                                  "off"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "feature",
+                              "checkedAt",
+                              "state"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "feature": {
+                                "type": "string"
+                              },
+                              "checkedAt": {
+                                "type": "string"
+                              },
+                              "reuseMs": {
+                                "type": "number"
+                              },
+                              "state": {
+                                "type": "string",
+                                "enum": [
+                                  "ok"
+                                ]
+                              },
+                              "durationMs": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "feature",
+                              "checkedAt",
+                              "state",
+                              "durationMs"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "feature": {
+                                "type": "string"
+                              },
+                              "checkedAt": {
+                                "type": "string"
+                              },
+                              "reuseMs": {
+                                "type": "number"
+                              },
+                              "state": {
+                                "type": "string",
+                                "enum": [
+                                  "failed"
+                                ]
+                              },
+                              "durationMs": {
+                                "type": "number"
+                              },
+                              "reason": {
+                                "type": "string",
+                                "enum": [
+                                  "timeout",
+                                  "error"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "feature",
+                              "checkedAt",
+                              "state",
+                              "durationMs",
+                              "reason"
+                            ]
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "runtime",
+                    "checks"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid service bearer token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "invalid_token",
+                        "insufficient_scope",
+                        "hub_unavailable",
+                        "diagnostics_disabled",
+                        "not_found",
+                        "method_not_allowed"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing diagnostics scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "invalid_token",
+                        "insufficient_scope",
+                        "hub_unavailable",
+                        "diagnostics_disabled",
+                        "not_found",
+                        "method_not_allowed"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Hub verification or diagnostics unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "invalid_token",
+                        "insufficient_scope",
+                        "hub_unavailable",
+                        "diagnostics_disabled",
+                        "not_found",
+                        "method_not_allowed"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ops/diagnostics": {
+      "get": {
+        "operationId": "getOpsDiagnostics",
+        "summary": "List supported read-only diagnostics",
+        "security": [
+          {
+            "opsBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Diagnostic catalog",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "runtime": {
+                      "type": "object",
+                      "properties": {
+                        "appId": {
+                          "type": "string",
+                          "enum": [
+                            "utantill"
+                          ]
+                        },
+                        "environment": {
+                          "type": "string",
+                          "enum": [
+                            "development",
+                            "staging",
+                            "production"
+                          ]
+                        },
+                        "version": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "appId",
+                        "environment",
+                        "version"
+                      ]
+                    },
+                    "diagnostics": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "description": {
+                            "type": "string"
+                          },
+                          "effect": {
+                            "type": "string",
+                            "enum": [
+                              "read"
+                            ]
+                          },
+                          "environments": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "development",
+                                "staging",
+                                "production"
+                              ]
+                            }
+                          },
+                          "parameters": {
+                            "type": "array",
+                            "prefixItems": []
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "label",
+                          "description",
+                          "effect",
+                          "environments",
+                          "parameters"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "runtime",
+                    "diagnostics"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid service bearer token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "invalid_token",
+                        "insufficient_scope",
+                        "hub_unavailable",
+                        "diagnostics_disabled",
+                        "not_found",
+                        "method_not_allowed"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing diagnostics scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "invalid_token",
+                        "insufficient_scope",
+                        "hub_unavailable",
+                        "diagnostics_disabled",
+                        "not_found",
+                        "method_not_allowed"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Hub verification or diagnostics unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "invalid_token",
+                        "insufficient_scope",
+                        "hub_unavailable",
+                        "diagnostics_disabled",
+                        "not_found",
+                        "method_not_allowed"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ops/diagnostics/{id}": {
+      "get": {
+        "operationId": "getOpsDiagnostic",
+        "summary": "Run one read-only diagnostic",
+        "security": [
+          {
+            "opsBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Diagnostic result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "runtime": {
+                      "type": "object",
+                      "properties": {
+                        "appId": {
+                          "type": "string",
+                          "enum": [
+                            "utantill"
+                          ]
+                        },
+                        "environment": {
+                          "type": "string",
+                          "enum": [
+                            "development",
+                            "staging",
+                            "production"
+                          ]
+                        },
+                        "version": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "appId",
+                        "environment",
+                        "version"
+                      ]
+                    },
+                    "result": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "state": {
+                              "type": "string",
+                              "enum": [
+                                "ok",
+                                "partial"
+                              ]
+                            },
+                            "checkedAt": {
+                              "type": "string"
+                            },
+                            "values": {
+                              "type": "object",
+                              "additionalProperties": {
+                                "anyOf": [
+                                  {
+                                    "type": "number"
+                                  },
+                                  {
+                                    "type": "boolean"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "required": [
+                            "state",
+                            "checkedAt",
+                            "values"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "state": {
+                              "type": "string",
+                              "enum": [
+                                "unavailable"
+                              ]
+                            },
+                            "checkedAt": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "state",
+                            "checkedAt"
+                          ]
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "runtime",
+                    "result"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid service bearer token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "invalid_token",
+                        "insufficient_scope",
+                        "hub_unavailable",
+                        "diagnostics_disabled",
+                        "not_found",
+                        "method_not_allowed"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing diagnostics scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "invalid_token",
+                        "insufficient_scope",
+                        "hub_unavailable",
+                        "diagnostics_disabled",
+                        "not_found",
+                        "method_not_allowed"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown diagnostic",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "invalid_token",
+                        "insufficient_scope",
+                        "hub_unavailable",
+                        "diagnostics_disabled",
+                        "not_found",
+                        "method_not_allowed"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Hub verification or diagnostics unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "invalid_token",
+                        "insufficient_scope",
+                        "hub_unavailable",
+                        "diagnostics_disabled",
+                        "not_found",
+                        "method_not_allowed"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ops/maintenance": {
+      "get": {
+        "operationId": "getOpsMaintenance",
+        "summary": "List permitted remote maintenance commands",
+        "security": [
+          {
+            "opsBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Maintenance command catalog",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "runtime": {
+                      "type": "object",
+                      "properties": {
+                        "appId": {
+                          "type": "string",
+                          "enum": [
+                            "utantill"
+                          ]
+                        },
+                        "environment": {
+                          "type": "string",
+                          "enum": [
+                            "development",
+                            "staging",
+                            "production"
+                          ]
+                        },
+                        "version": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "appId",
+                        "environment",
+                        "version"
+                      ]
+                    },
+                    "commands": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "group": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "effect": {
+                            "type": "string",
+                            "enum": [
+                              "read",
+                              "write"
+                            ]
+                          },
+                          "change": {
+                            "type": "string"
+                          },
+                          "destructive": {
+                            "type": "boolean"
+                          },
+                          "environments": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "development",
+                                "staging",
+                                "production"
+                              ]
+                            }
+                          },
+                          "parameters": {
+                            "type": "array",
+                            "prefixItems": []
+                          },
+                          "metricKeys": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "group",
+                          "label",
+                          "effect",
+                          "destructive",
+                          "environments",
+                          "parameters",
+                          "metricKeys"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "runtime",
+                    "commands"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid service bearer token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "invalid_token",
+                        "insufficient_scope",
+                        "hub_unavailable",
+                        "diagnostics_disabled",
+                        "not_found",
+                        "method_not_allowed"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing diagnostics scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "invalid_token",
+                        "insufficient_scope",
+                        "hub_unavailable",
+                        "diagnostics_disabled",
+                        "not_found",
+                        "method_not_allowed"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Hub verification or diagnostics unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "invalid_token",
+                        "insufficient_scope",
+                        "hub_unavailable",
+                        "diagnostics_disabled",
+                        "not_found",
+                        "method_not_allowed"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ops/maintenance/storage-cleanup": {
+      "post": {
+        "operationId": "runOpsStorageCleanup",
+        "summary": "Reclaim eligible managed files",
+        "security": [
+          {
+            "opsStorageCleanupBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "requestId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "expectedVersion": {
+                    "type": "string"
+                  },
+                  "actorId": {
+                    "type": "string",
+                    "pattern": "^github:[1-9][0-9]{0,19}$"
+                  }
+                },
+                "required": [
+                  "requestId",
+                  "expectedVersion",
+                  "actorId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Reported command outcome",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "runtime": {
+                          "type": "object",
+                          "properties": {
+                            "appId": {
+                              "type": "string",
+                              "enum": [
+                                "utantill"
+                              ]
+                            },
+                            "environment": {
+                              "type": "string",
+                              "enum": [
+                                "development",
+                                "staging",
+                                "production"
+                              ]
+                            },
+                            "version": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "appId",
+                            "environment",
+                            "version"
+                          ]
+                        },
+                        "commandId": {
+                          "type": "string",
+                          "enum": [
+                            "storage-cleanup"
+                          ]
+                        },
+                        "requestId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "startedAt": {
+                          "type": "string"
+                        },
+                        "reportedAt": {
+                          "type": "string"
+                        },
+                        "outcome": {
+                          "type": "string",
+                          "enum": [
+                            "succeeded",
+                            "partial",
+                            "failed"
+                          ]
+                        },
+                        "values": {
+                          "type": "object",
+                          "properties": {
+                            "deleted": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "failed": {
+                              "type": "integer",
+                              "minimum": 0
+                            }
+                          },
+                          "required": [
+                            "deleted",
+                            "failed"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "runtime",
+                        "commandId",
+                        "requestId",
+                        "startedAt",
+                        "reportedAt",
+                        "outcome",
+                        "values"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "runtime": {
+                          "type": "object",
+                          "properties": {
+                            "appId": {
+                              "type": "string",
+                              "enum": [
+                                "utantill"
+                              ]
+                            },
+                            "environment": {
+                              "type": "string",
+                              "enum": [
+                                "development",
+                                "staging",
+                                "production"
+                              ]
+                            },
+                            "version": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "appId",
+                            "environment",
+                            "version"
+                          ]
+                        },
+                        "commandId": {
+                          "type": "string",
+                          "enum": [
+                            "storage-cleanup"
+                          ]
+                        },
+                        "requestId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "startedAt": {
+                          "type": "string"
+                        },
+                        "reportedAt": {
+                          "type": "string"
+                        },
+                        "outcome": {
+                          "type": "string",
+                          "enum": [
+                            "unknown"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "runtime",
+                        "commandId",
+                        "requestId",
+                        "startedAt",
+                        "reportedAt",
+                        "outcome"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed or oversized command request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "invalid-request",
+                        "not-found",
+                        "version-mismatch",
+                        "request-conflict",
+                        "busy",
+                        "capacity",
+                        "audit-unavailable"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid service bearer token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "invalid_token",
+                        "insufficient_scope",
+                        "hub_unavailable",
+                        "diagnostics_disabled",
+                        "not_found",
+                        "method_not_allowed"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing diagnostics scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "invalid_token",
+                        "insufficient_scope",
+                        "hub_unavailable",
+                        "diagnostics_disabled",
+                        "not_found",
+                        "method_not_allowed"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Command not available",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "invalid-request",
+                        "not-found",
+                        "version-mismatch",
+                        "request-conflict",
+                        "busy",
+                        "capacity",
+                        "audit-unavailable"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Version mismatch, conflict or busy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "invalid-request",
+                        "not-found",
+                        "version-mismatch",
+                        "request-conflict",
+                        "busy",
+                        "capacity",
+                        "audit-unavailable"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Verification, diagnostics, audit or capacity unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid_token",
+                            "insufficient_scope",
+                            "hub_unavailable",
+                            "diagnostics_disabled",
+                            "not_found",
+                            "method_not_allowed"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "code"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid-request",
+                            "not-found",
+                            "version-mismatch",
+                            "request-conflict",
+                            "busy",
+                            "capacity",
+                            "audit-unavailable"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "code"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/session": {
+      "get": {
+        "operationId": "getSession",
+        "responses": {
+          "200": {
+            "description": "Whether sign-in is available, and who is signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "local": {
+                      "type": "boolean"
+                    },
+                    "user": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "singer": {
+                          "type": "string"
+                        },
+                        "expires": {
+                          "type": "number"
+                        },
+                        "canEdit": {
+                          "type": "boolean"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "singer",
+                        "expires"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "enabled",
+                    "local",
+                    "user"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/login": {
+      "get": {
+        "operationId": "login",
+        "responses": {
+          "302": {
+            "description": "To CSK Hub, or to /?login=failed when Hub can't be reached"
+          },
+          "503": {
+            "description": "Sign-in with CSK Hub is not configured"
+          }
+        }
+      }
+    },
+    "/api/auth/callback": {
+      "get": {
+        "operationId": "loginCallback",
+        "responses": {
+          "302": {
+            "description": "Signed in, or to /?login=failed"
+          }
+        }
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "operationId": "logout",
+        "responses": {
+          "303": {
+            "description": "Signed out"
+          },
+          "403": {
+            "description": "The request came from another origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/songs": {
+      "get": {
+        "operationId": "listSongs",
+        "responses": {
+          "200": {
+            "description": "Song data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "composer": {
+                        "type": "string"
+                      },
+                      "visibility": {
+                        "type": "string",
+                        "enum": [
+                          "public",
+                          "members",
+                          "editors"
+                        ]
+                      },
+                      "lines": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "updatedAt": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "title",
+                      "composer",
+                      "visibility",
+                      "lines",
+                      "updatedAt"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createSong",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "score": {},
+                  "visibility": {
+                    "type": "string",
+                    "enum": [
+                      "public",
+                      "members",
+                      "editors"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Song data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SongRecord"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Song unavailable or invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/songs/{id}": {
+      "get": {
+        "operationId": "getSong",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Song data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SongRecord"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Song unavailable or invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Song unavailable or invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "updateSong",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "revision": {
+                    "type": "integer"
+                  },
+                  "score": {}
+                },
+                "required": [
+                  "revision"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Song data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SongRecord"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Song unavailable or invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Song unavailable or invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A newer revision exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    },
+                    "revision": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "message",
+                    "revision"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "setSongVisibility",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "visibility": {
+                    "type": "string",
+                    "enum": [
+                      "public",
+                      "members",
+                      "editors"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Song data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SongRecord"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Song unavailable or invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteSong",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "404": {
+            "description": "Song unavailable or invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/songs/import": {
+      "post": {
+        "operationId": "importSong",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "preview",
+                      "save"
+                    ]
+                  },
+                  "overrides": {
+                    "type": "string"
+                  },
+                  "draft": {
+                    "type": "string"
+                  },
+                  "visibility": {
+                    "type": "string",
+                    "enum": [
+                      "public",
+                      "members",
+                      "editors"
+                    ]
+                  }
+                },
+                "required": [
+                  "file",
+                  "mode"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Preview or saved song",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "score": {
+                          "$ref": "#/components/schemas/Score"
+                        },
+                        "assets": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "file": {
+                                "type": "string"
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "score",
+                                  "matched",
+                                  "partial",
+                                  "unchecked",
+                                  "mismatch"
+                                ]
+                              },
+                              "detail": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "file",
+                              "status",
+                              "detail"
+                            ]
+                          }
+                        },
+                        "decisions": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string"
+                              },
+                              "rule": {
+                                "type": "string"
+                              },
+                              "summary": {
+                                "type": "string"
+                              },
+                              "detail": {
+                                "type": "string"
+                              },
+                              "measures": {
+                                "type": "array",
+                                "prefixItems": [
+                                  {
+                                    "type": "number"
+                                  },
+                                  {
+                                    "type": "number"
+                                  }
+                                ]
+                              },
+                              "severity": {
+                                "type": "string",
+                                "enum": [
+                                  "info",
+                                  "warning"
+                                ]
+                              },
+                              "options": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "value": {
+                                      "type": "string"
+                                    },
+                                    "label": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "value",
+                                    "label"
+                                  ]
+                                }
+                              },
+                              "value": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "rule",
+                              "summary",
+                              "severity"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "score",
+                        "assets",
+                        "decisions"
+                      ]
+                    },
+                    {
+                      "$ref": "#/components/schemas/SongRecord"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Song unavailable or invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/songs/{id}/source": {
+      "get": {
+        "operationId": "downloadSongSource",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The archived upload bundle",
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Song unavailable or invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/songs/{id}/comments": {
+      "get": {
+        "operationId": "listComments",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Comments on the song",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "integer"
+                      },
+                      "songId": {
+                        "type": "string"
+                      },
+                      "anchor": {
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "song"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "kind"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "measure"
+                                ]
+                              },
+                              "measure": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64
+                              },
+                              "voice": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "measure"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "note"
+                                ]
+                              },
+                              "voice": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64
+                              },
+                              "note": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "voice",
+                              "note"
+                            ]
+                          }
+                        ]
+                      },
+                      "body": {
+                        "type": "string"
+                      },
+                      "author": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name"
+                        ]
+                      },
+                      "createdAt": {
+                        "type": "string"
+                      },
+                      "resolved": {
+                        "type": "boolean"
+                      },
+                      "mine": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "songId",
+                      "anchor",
+                      "body",
+                      "author",
+                      "createdAt",
+                      "resolved",
+                      "mine"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Comment unavailable or not allowed"
+          }
+        }
+      },
+      "post": {
+        "operationId": "addComment",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "anchor": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "song"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "measure"
+                            ]
+                          },
+                          "measure": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64
+                          },
+                          "voice": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "measure"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "note"
+                            ]
+                          },
+                          "voice": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64
+                          },
+                          "note": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "voice",
+                          "note"
+                        ]
+                      }
+                    ]
+                  },
+                  "body": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  }
+                },
+                "required": [
+                  "anchor",
+                  "body"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Comment added",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "integer"
+                    },
+                    "songId": {
+                      "type": "string"
+                    },
+                    "anchor": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "song"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "kind"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "measure"
+                              ]
+                            },
+                            "measure": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64
+                            },
+                            "voice": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "measure"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "note"
+                              ]
+                            },
+                            "voice": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64
+                            },
+                            "note": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "voice",
+                            "note"
+                          ]
+                        }
+                      ]
+                    },
+                    "body": {
+                      "type": "string"
+                    },
+                    "author": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    },
+                    "resolved": {
+                      "type": "boolean"
+                    },
+                    "mine": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "songId",
+                    "anchor",
+                    "body",
+                    "author",
+                    "createdAt",
+                    "resolved",
+                    "mine"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Comment unavailable or not allowed"
+          },
+          "404": {
+            "description": "Comment unavailable or not allowed"
+          }
+        }
+      }
+    },
+    "/api/comments/{id}": {
+      "patch": {
+        "operationId": "updateComment",
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "body": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  },
+                  "resolved": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Comment updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "integer"
+                    },
+                    "songId": {
+                      "type": "string"
+                    },
+                    "anchor": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "song"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "kind"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "measure"
+                              ]
+                            },
+                            "measure": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64
+                            },
+                            "voice": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "measure"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "note"
+                              ]
+                            },
+                            "voice": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64
+                            },
+                            "note": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "voice",
+                            "note"
+                          ]
+                        }
+                      ]
+                    },
+                    "body": {
+                      "type": "string"
+                    },
+                    "author": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    },
+                    "resolved": {
+                      "type": "boolean"
+                    },
+                    "mine": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "songId",
+                    "anchor",
+                    "body",
+                    "author",
+                    "createdAt",
+                    "resolved",
+                    "mine"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Comment unavailable or not allowed"
+          },
+          "404": {
+            "description": "Comment unavailable or not allowed"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteComment",
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "403": {
+            "description": "Comment unavailable or not allowed"
+          },
+          "404": {
+            "description": "Comment unavailable or not allowed"
+          }
+        }
+      }
+    },
+    "/api/setlists": {
+      "get": {
+        "operationId": "listSetlists",
+        "responses": {
+          "200": {
+            "description": "Setlists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "date": {
+                        "type": "string"
+                      },
+                      "notes": {
+                        "type": "string"
+                      },
+                      "songs": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "songId": {
+                              "type": "string"
+                            },
+                            "title": {
+                              "type": "string"
+                            },
+                            "note": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "songId",
+                            "title"
+                          ]
+                        }
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "title",
+                      "songs"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createSetlist",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300
+                  },
+                  "date": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date"
+                  },
+                  "notes": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 4000
+                  },
+                  "songs": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "songId": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "note": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "maxLength": 300
+                        }
+                      },
+                      "required": [
+                        "songId"
+                      ]
+                    },
+                    "maxItems": 200
+                  }
+                },
+                "required": [
+                  "title",
+                  "songs"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Setlist created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "date": {
+                      "type": "string"
+                    },
+                    "notes": {
+                      "type": "string"
+                    },
+                    "songs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "songId": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "note": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "songId",
+                          "title"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "title",
+                    "songs"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Setlist unavailable or invalid"
+          }
+        }
+      }
+    },
+    "/api/setlists/{id}": {
+      "get": {
+        "operationId": "getSetlist",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Setlist",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "date": {
+                      "type": "string"
+                    },
+                    "notes": {
+                      "type": "string"
+                    },
+                    "songs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "songId": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "note": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "songId",
+                          "title"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "title",
+                    "songs"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Setlist unavailable or invalid"
+          }
+        }
+      },
+      "put": {
+        "operationId": "updateSetlist",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300
+                  },
+                  "date": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date"
+                  },
+                  "notes": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 4000
+                  },
+                  "songs": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "songId": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "note": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "maxLength": 300
+                        }
+                      },
+                      "required": [
+                        "songId"
+                      ]
+                    },
+                    "maxItems": 200
+                  }
+                },
+                "required": [
+                  "title",
+                  "songs"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Setlist saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "date": {
+                      "type": "string"
+                    },
+                    "notes": {
+                      "type": "string"
+                    },
+                    "songs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "songId": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "note": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "songId",
+                          "title"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "title",
+                    "songs"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Setlist unavailable or invalid"
+          },
+          "404": {
+            "description": "Setlist unavailable or invalid"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteSetlist",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "404": {
+            "description": "Setlist unavailable or invalid"
+          }
+        }
+      }
+    },
+    "/api/practice/{singer}/scoring": {
+      "get": {
+        "operationId": "getScoringReport",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "required": true,
+            "name": "singer",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "7d",
+                "24h"
+              ],
+              "default": "all"
+            },
+            "required": false,
+            "name": "range",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Pitch averages and recordings by song and voice part",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "groups": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "song": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "part": {
+                            "type": "string"
+                          },
+                          "total": {
+                            "type": "object",
+                            "properties": {
+                              "heard": {
+                                "type": "number"
+                              },
+                              "points": {
+                                "type": "number"
+                              },
+                              "signed": {
+                                "type": "number"
+                              },
+                              "absolute": {
+                                "type": "number"
+                              },
+                              "flat": {
+                                "type": "number"
+                              },
+                              "sharp": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "heard",
+                              "points",
+                              "signed",
+                              "absolute",
+                              "flat",
+                              "sharp"
+                            ]
+                          },
+                          "boundaries": {
+                            "type": "array",
+                            "items": {
+                              "type": "number"
+                            }
+                          },
+                          "notes": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "note": {
+                                  "type": "object",
+                                  "properties": {
+                                    "extra": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "name": {
+                                            "type": "string"
+                                          },
+                                          "midi": {
+                                            "type": "number"
+                                          },
+                                          "line": {
+                                            "type": "number"
+                                          }
+                                        },
+                                        "required": [
+                                          "name",
+                                          "midi",
+                                          "line"
+                                        ]
+                                      }
+                                    },
+                                    "name": {
+                                      "type": "string"
+                                    },
+                                    "explicit": {
+                                      "type": "boolean"
+                                    },
+                                    "word": {
+                                      "type": "string"
+                                    },
+                                    "line": {
+                                      "type": "integer"
+                                    },
+                                    "midi": {
+                                      "type": "integer"
+                                    },
+                                    "start": {
+                                      "type": "number",
+                                      "minimum": 0
+                                    },
+                                    "duration": {
+                                      "type": "number",
+                                      "exclusiveMinimum": 0
+                                    },
+                                    "bar": {
+                                      "type": "integer",
+                                      "minimum": 0
+                                    },
+                                    "cents": {
+                                      "type": "integer",
+                                      "minimum": -100,
+                                      "maximum": 100
+                                    }
+                                  },
+                                  "required": [
+                                    "name",
+                                    "word",
+                                    "line",
+                                    "midi",
+                                    "start",
+                                    "duration",
+                                    "bar",
+                                    "cents"
+                                  ]
+                                },
+                                "score": {
+                                  "type": "object",
+                                  "properties": {
+                                    "heard": {
+                                      "type": "number"
+                                    },
+                                    "points": {
+                                      "type": "number"
+                                    },
+                                    "signed": {
+                                      "type": "number"
+                                    },
+                                    "absolute": {
+                                      "type": "number"
+                                    },
+                                    "flat": {
+                                      "type": "number"
+                                    },
+                                    "sharp": {
+                                      "type": "number"
+                                    }
+                                  },
+                                  "required": [
+                                    "heard",
+                                    "points",
+                                    "signed",
+                                    "absolute",
+                                    "flat",
+                                    "sharp"
+                                  ]
+                                },
+                                "attempts": {
+                                  "type": "number"
+                                },
+                                "misses": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "note",
+                                "score",
+                                "attempts",
+                                "misses"
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "song",
+                          "title",
+                          "part",
+                          "total",
+                          "boundaries",
+                          "notes"
+                        ]
+                      }
+                    },
+                    "recordings": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "number"
+                          },
+                          "played": {
+                            "type": "string"
+                          },
+                          "seconds": {
+                            "type": "number"
+                          },
+                          "part": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "song": {
+                            "type": "string"
+                          },
+                          "mix": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "voices": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 48
+                                },
+                                "minItems": 1,
+                                "maxItems": 16
+                              },
+                              "revision": {
+                                "type": "number"
+                              },
+                              "bpm": {
+                                "type": "number"
+                              },
+                              "beat": {
+                                "type": "number"
+                              },
+                              "duration": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "revision",
+                              "bpm",
+                              "beat",
+                              "duration"
+                            ]
+                          },
+                          "accuracy": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "played",
+                          "seconds",
+                          "part",
+                          "title",
+                          "song",
+                          "mix",
+                          "accuracy"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "groups",
+                    "recordings"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/practice/{singer}": {
+      "get": {
+        "operationId": "listPractices",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "required": true,
+            "name": "singer",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "required": false,
+            "name": "id",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "default": 0
+            },
+            "required": false,
+            "name": "offset",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Recent rehearsals",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "take": {
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "properties": {
+                          "clientId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "score": {
+                            "type": "object",
+                            "properties": {
+                              "title": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 300
+                              },
+                              "voices": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 48
+                                },
+                                "minItems": 1,
+                                "maxItems": 16
+                              },
+                              "timing": {
+                                "type": "object",
+                                "properties": {
+                                  "bpm": {
+                                    "type": "number",
+                                    "minimum": 40,
+                                    "maximum": 160
+                                  },
+                                  "tempos": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "start": {
+                                          "type": "number",
+                                          "minimum": 0
+                                        },
+                                        "end": {
+                                          "type": "number",
+                                          "minimum": 0
+                                        },
+                                        "bpm": {
+                                          "type": "integer",
+                                          "minimum": 40,
+                                          "maximum": 160
+                                        }
+                                      },
+                                      "required": [
+                                        "start",
+                                        "end",
+                                        "bpm"
+                                      ]
+                                    },
+                                    "maxItems": 5000
+                                  }
+                                },
+                                "required": [
+                                  "bpm"
+                                ]
+                              },
+                              "id": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 300
+                              },
+                              "revision": {
+                                "type": "integer",
+                                "exclusiveMinimum": 0
+                              },
+                              "track": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "extra": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "name": {
+                                            "type": "string"
+                                          },
+                                          "midi": {
+                                            "type": "number"
+                                          },
+                                          "line": {
+                                            "type": "number"
+                                          }
+                                        },
+                                        "required": [
+                                          "name",
+                                          "midi",
+                                          "line"
+                                        ]
+                                      }
+                                    },
+                                    "name": {
+                                      "type": "string"
+                                    },
+                                    "explicit": {
+                                      "type": "boolean"
+                                    },
+                                    "word": {
+                                      "type": "string"
+                                    },
+                                    "line": {
+                                      "type": "integer"
+                                    },
+                                    "midi": {
+                                      "type": "integer"
+                                    },
+                                    "start": {
+                                      "type": "number",
+                                      "minimum": 0
+                                    },
+                                    "duration": {
+                                      "type": "number",
+                                      "exclusiveMinimum": 0
+                                    },
+                                    "bar": {
+                                      "type": "integer",
+                                      "minimum": 0
+                                    },
+                                    "cents": {
+                                      "type": "integer",
+                                      "minimum": -100,
+                                      "maximum": 100
+                                    }
+                                  },
+                                  "required": [
+                                    "name",
+                                    "word",
+                                    "line",
+                                    "midi",
+                                    "start",
+                                    "duration",
+                                    "bar",
+                                    "cents"
+                                  ]
+                                },
+                                "maxItems": 60000
+                              },
+                              "boundaries": {
+                                "type": "array",
+                                "items": {
+                                  "type": "number"
+                                },
+                                "minItems": 2,
+                                "maxItems": 10001
+                              }
+                            },
+                            "required": [
+                              "title",
+                              "id",
+                              "revision",
+                              "track",
+                              "boundaries"
+                            ]
+                          },
+                          "segments": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "at": {
+                                  "type": "number",
+                                  "minimum": 0
+                                },
+                                "beat": {
+                                  "type": "number",
+                                  "minimum": 0,
+                                  "maximum": 30000
+                                },
+                                "duration": {
+                                  "type": "number",
+                                  "exclusiveMinimum": 0,
+                                  "maximum": 86400
+                                },
+                                "bpm": {
+                                  "type": "number",
+                                  "minimum": 40,
+                                  "maximum": 160
+                                }
+                              },
+                              "required": [
+                                "at",
+                                "beat",
+                                "duration",
+                                "bpm"
+                              ]
+                            },
+                            "minItems": 1,
+                            "maxItems": 5000
+                          },
+                          "frames": {
+                            "type": "array",
+                            "items": {
+                              "anyOf": [
+                                {
+                                  "type": "array",
+                                  "prefixItems": [
+                                    {
+                                      "type": "number",
+                                      "minimum": 0
+                                    },
+                                    {
+                                      "type": "integer",
+                                      "minimum": -5000,
+                                      "maximum": 5000
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "array",
+                                  "prefixItems": [
+                                    {
+                                      "type": "number",
+                                      "minimum": 0
+                                    },
+                                    {
+                                      "type": "integer",
+                                      "minimum": -5000,
+                                      "maximum": 5000
+                                    },
+                                    {
+                                      "type": "number",
+                                      "minimum": -5000,
+                                      "maximum": 5000
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            "maxItems": 150000
+                          },
+                          "recorded": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "segments",
+                          "frames",
+                          "recorded"
+                        ]
+                      },
+                      "part": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 48
+                      },
+                      "seconds": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 86400
+                      },
+                      "accuracy": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "minimum": 0,
+                        "maximum": 100
+                      },
+                      "played": {
+                        "type": "string"
+                      },
+                      "id": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "part",
+                      "seconds",
+                      "accuracy",
+                      "played",
+                      "id"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "savePractice",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "required": true,
+            "name": "singer",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "take": {
+                    "type": "object",
+                    "properties": {
+                      "clientId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "score": {
+                        "type": "object",
+                        "properties": {
+                          "title": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 300
+                          },
+                          "voices": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 48
+                            },
+                            "minItems": 1,
+                            "maxItems": 16
+                          },
+                          "timing": {
+                            "type": "object",
+                            "properties": {
+                              "bpm": {
+                                "type": "number",
+                                "minimum": 40,
+                                "maximum": 160
+                              },
+                              "tempos": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "start": {
+                                      "type": "number",
+                                      "minimum": 0
+                                    },
+                                    "end": {
+                                      "type": "number",
+                                      "minimum": 0
+                                    },
+                                    "bpm": {
+                                      "type": "integer",
+                                      "minimum": 40,
+                                      "maximum": 160
+                                    }
+                                  },
+                                  "required": [
+                                    "start",
+                                    "end",
+                                    "bpm"
+                                  ]
+                                },
+                                "maxItems": 5000
+                              }
+                            },
+                            "required": [
+                              "bpm"
+                            ]
+                          },
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 300
+                          },
+                          "revision": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0
+                          },
+                          "track": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "extra": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "name": {
+                                        "type": "string"
+                                      },
+                                      "midi": {
+                                        "type": "number"
+                                      },
+                                      "line": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": [
+                                      "name",
+                                      "midi",
+                                      "line"
+                                    ]
+                                  }
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "explicit": {
+                                  "type": "boolean"
+                                },
+                                "word": {
+                                  "type": "string"
+                                },
+                                "line": {
+                                  "type": "integer"
+                                },
+                                "midi": {
+                                  "type": "integer"
+                                },
+                                "start": {
+                                  "type": "number",
+                                  "minimum": 0
+                                },
+                                "duration": {
+                                  "type": "number",
+                                  "exclusiveMinimum": 0
+                                },
+                                "bar": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                },
+                                "cents": {
+                                  "type": "integer",
+                                  "minimum": -100,
+                                  "maximum": 100
+                                }
+                              },
+                              "required": [
+                                "name",
+                                "word",
+                                "line",
+                                "midi",
+                                "start",
+                                "duration",
+                                "bar",
+                                "cents"
+                              ]
+                            },
+                            "maxItems": 60000
+                          },
+                          "boundaries": {
+                            "type": "array",
+                            "items": {
+                              "type": "number"
+                            },
+                            "minItems": 2,
+                            "maxItems": 10001
+                          }
+                        },
+                        "required": [
+                          "title",
+                          "id",
+                          "revision",
+                          "track",
+                          "boundaries"
+                        ]
+                      },
+                      "segments": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "at": {
+                              "type": "number",
+                              "minimum": 0
+                            },
+                            "beat": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 30000
+                            },
+                            "duration": {
+                              "type": "number",
+                              "exclusiveMinimum": 0,
+                              "maximum": 86400
+                            },
+                            "bpm": {
+                              "type": "number",
+                              "minimum": 40,
+                              "maximum": 160
+                            }
+                          },
+                          "required": [
+                            "at",
+                            "beat",
+                            "duration",
+                            "bpm"
+                          ]
+                        },
+                        "minItems": 1,
+                        "maxItems": 5000
+                      },
+                      "frames": {
+                        "type": "array",
+                        "items": {
+                          "anyOf": [
+                            {
+                              "type": "array",
+                              "prefixItems": [
+                                {
+                                  "type": "number",
+                                  "minimum": 0
+                                },
+                                {
+                                  "type": "integer",
+                                  "minimum": -5000,
+                                  "maximum": 5000
+                                }
+                              ]
+                            },
+                            {
+                              "type": "array",
+                              "prefixItems": [
+                                {
+                                  "type": "number",
+                                  "minimum": 0
+                                },
+                                {
+                                  "type": "integer",
+                                  "minimum": -5000,
+                                  "maximum": 5000
+                                },
+                                {
+                                  "type": "number",
+                                  "minimum": -5000,
+                                  "maximum": 5000
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        "maxItems": 150000
+                      },
+                      "recorded": {
+                        "type": "boolean",
+                        "enum": [
+                          true
+                        ]
+                      }
+                    },
+                    "required": [
+                      "segments",
+                      "frames",
+                      "recorded"
+                    ]
+                  },
+                  "part": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 48
+                  },
+                  "seconds": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 86400
+                  },
+                  "accuracy": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 0,
+                    "maximum": 100
+                  }
+                },
+                "required": [
+                  "take",
+                  "part",
+                  "seconds",
+                  "accuracy"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Rehearsal saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid recording or voice"
+          }
+        }
+      }
+    },
+    "/api/health": {
+      "get": {
+        "operationId": "getHealth",
+        "responses": {
+          "200": {
+            "description": "The API and its database answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "ok"
+                      ]
+                    },
+                    "version": {
+                      "type": "string"
+                    },
+                    "environment": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "version"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database does not answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "unavailable"
+                      ]
+                    },
+                    "version": {
+                      "type": "string"
+                    },
+                    "environment": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "version"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "webhooks": {}
+}

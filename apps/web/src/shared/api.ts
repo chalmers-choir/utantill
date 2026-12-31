@@ -7,17 +7,18 @@ export class ApiError extends Error {
   }
 }
 
-// JSON request against the API. A body is sent as JSON; 204 resolves to undefined.
-export async function api<T>(
-  path: string,
-  { body, ...init }: Omit<RequestInit, "body"> & { body?: unknown } = {},
-): Promise<T> {
-  const res = await fetch("/api" + path, {
-    ...init,
-    ...(body === undefined ? {} : { body: JSON.stringify(body), headers: { "Content-Type": "application/json" } }),
-  });
-  if (res.status === 204) return undefined as T;
-  const data = await res.json().catch(() => null);
-  if (!res.ok) throw new ApiError(res.status, data?.message || "Request failed. Check your connection.");
-  return data as T;
+export const errorMessage = (value: unknown, fallback: string) =>
+  value && typeof value === "object" && "message" in value && typeof value.message === "string" && value.message
+    ? value.message
+    : fallback;
+
+// Keep the generated client as the single HTTP transport; only adapt its result
+// to the exceptions expected by the existing feature and query code.
+export async function api<T>(request: Promise<{ data?: T; error?: unknown; response?: Response }>): Promise<T> {
+  const result = await request;
+  if (result.response?.ok && result.data !== undefined) return result.data;
+  throw new ApiError(
+    result.response?.status ?? 0,
+    errorMessage(result.error, "Request failed. Check your connection."),
+  );
 }

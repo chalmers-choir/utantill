@@ -1,9 +1,10 @@
 import { cache } from "../../../app/queries";
 import { withVoices, type Clip } from "../../../shared/audio/capture";
 import { Practice, type Result } from "../audio/engine";
+import { savePractice } from "../../../api/client";
 import { singer } from "../../../app/auth";
 
-export const practiceUrl = () => "/api/practice/" + singer;
+export const practiceAccount = () => singer ?? "";
 type Pending = { data: Result; clip?: Clip };
 let saving = Promise.resolve();
 let syncWarning = "";
@@ -30,17 +31,19 @@ function transaction<T>(account: string, run: (store: IDBObjectStore, result: (v
   );
 }
 async function upload(data: Result) {
-  const response = await fetch(practiceUrl(), {
-    method: "POST",
-    body: JSON.stringify(data),
-    headers: { "Content-Type": "application/json" },
+  if (data.take.recorded !== true) throw new RejectedScore();
+  const frames = data.take.frames.map(([time, cents, offset]): [number, number] | [number, number, number] =>
+    offset === undefined ? [time, cents] : [time, cents, offset],
+  );
+  const { response, data: saved } = await savePractice({
+    path: { singer: practiceAccount() },
+    body: { ...data, take: { ...data.take, frames, recorded: true } },
     signal: AbortSignal.timeout(20000),
   });
-  if ([400, 413, 422].includes(response.status)) throw new RejectedScore();
-  if (!response.ok) throw Error("Save failed");
-  const { id } = await response.json();
-  if (!Number.isInteger(id)) throw Error("Missing recording id");
-  return id as number;
+  if (response && [400, 413, 422].includes(response.status)) throw new RejectedScore();
+  if (!response?.ok || !saved) throw Error("Save failed");
+  if (!Number.isInteger(saved.id)) throw Error("Missing recording id");
+  return saved.id;
 }
 async function sync(account: string) {
   const keys = await transaction<string[]>(account, (store, set) => {

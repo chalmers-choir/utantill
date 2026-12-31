@@ -9,7 +9,7 @@
 
 The core depends only on Zod. It can't use a database, HTTP, browser or Node APIs: its `tsconfig.json` leaves those types out, and `tests/music/boundary.test.ts` checks its imports. It also holds the contracts the API and web app share (`api.ts`, `report.ts`), because they are made of musical types. Contracts may import musical modules, never the reverse.
 
-The API validates requests with Zod and serves OpenAPI at `/api/openapi.json`. The web app uses the shared TypeScript types rather than a generated client.
+The API validates requests with Zod and serves OpenAPI at `/api/openapi.json`. The Hey API generated browser client follows that contract; the core package still owns the musical/domain types and score validation. Sign-in redirects, sign-out forms and file download links remain browser navigation rather than JSON requests.
 
 ## The score
 

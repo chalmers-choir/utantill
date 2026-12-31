@@ -1,6 +1,8 @@
-import type { ImportOverrides, ImportResult, SongRecord, Visibility } from "@utantill/core/api";
-import type { Score } from "@utantill/core/score";
-import { api } from "../../shared/api";
+import type { ImportOverrides, ImportResult, SongRecord, SongSummary, Visibility } from "@utantill/core/api";
+import { scoreSchema, type Score } from "@utantill/core/score";
+import * as sdk from "../../api/client";
+import type { Score as WireScore } from "../../api/generated/types.gen";
+import { api, errorMessage } from "../../shared/api";
 
 export class SongRequestError extends Error {
   constructor(
@@ -11,50 +13,53 @@ export class SongRequestError extends Error {
   }
 }
 
-export async function request<T>(path: string, options?: RequestInit): Promise<T> {
-  const res = await fetch("/api/songs" + path, options);
-  const body = await res.json().catch(() => null);
-  if (!res.ok || !body)
-    throw new SongRequestError(
-      res.status,
-      body?.message ||
-        (res.status === 413
-          ? "The file or score exceeds this server’s upload limit."
-          : "Unable to load song data. Check your connection."),
-    );
-  return body;
+async function songRequest<T>(request: Promise<{ data?: T; error?: unknown; response?: Response }>): Promise<T> {
+  const result = await request;
+  if (result.response?.ok && result.data) return result.data;
+  const status = result.response?.status ?? 0;
+  throw new SongRequestError(
+    status,
+    errorMessage(
+      result.error,
+      status === 413
+        ? "The file or score exceeds this server’s upload limit."
+        : "Unable to load song data. Check your connection.",
+    ),
+  );
 }
 
-// Read side and library settings.
+// The shared score schema supplies musical defaults that are optional on the wire.
+const withScore = <T extends { score: WireScore }>(record: T) => ({
+  ...record,
+  score: scoreSchema.parse(record.score),
+});
+
+export const listSongs = (signal?: AbortSignal): Promise<SongSummary[]> => songRequest(sdk.listSongs({ signal }));
+export const getSong = (id: string, signal?: AbortSignal): Promise<SongRecord> =>
+  songRequest(sdk.getSong({ path: { id }, signal })).then(withScore);
 export const setVisibility = (id: string, visibility: Visibility) =>
-  api<unknown>("/songs/" + encodeURIComponent(id), { method: "PATCH", body: { visibility } });
+  api(sdk.setSongVisibility({ path: { id }, body: { visibility } }));
 
-// ---------------------------------------------------------------- editor side
-// Saving, creating and importing. Each resolves to the stored SongRecord.
-
-export const saveSong = (id: string, revision: number, score: Score) =>
-  request<SongRecord>("/" + encodeURIComponent(id), {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ revision, score }),
-  });
-
-export const createSong = (score: Score, visibility?: Visibility) =>
-  request<SongRecord>("", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ score, visibility }),
-  });
+export const saveSong = (id: string, revision: number, score: Score): Promise<SongRecord> =>
+  songRequest(sdk.updateSong({ path: { id }, body: { revision, score } })).then(withScore);
+export const createSong = (score: Score, visibility?: Visibility): Promise<SongRecord> =>
+  songRequest(sdk.createSong({ body: { score, visibility } })).then(withScore);
 
 // Preview returns the interpreted score; save stores the source with `draft`
 // (an edited score) or the imported score.
 export function importSong(file: File, mode: "preview", overrides?: ImportOverrides): Promise<ImportResult>;
 export function importSong(file: File, mode: "save", overrides?: ImportOverrides, draft?: Score): Promise<SongRecord>;
-export function importSong(file: File, mode: "preview" | "save", overrides?: ImportOverrides, draft?: Score) {
-  const body = new FormData();
-  body.append("file", file);
-  body.append("mode", mode);
-  if (overrides && Object.keys(overrides).length) body.append("overrides", JSON.stringify(overrides));
-  if (draft) body.append("draft", JSON.stringify(draft));
-  return request<ImportResult | SongRecord>("/import", { method: "POST", body });
+export async function importSong(file: File, mode: "preview" | "save", overrides?: ImportOverrides, draft?: Score) {
+  const result = await songRequest(
+    sdk.importSong({
+      body: {
+        file,
+        mode,
+        ...(overrides && Object.keys(overrides).length && { overrides: JSON.stringify(overrides) }),
+        ...(draft && { draft: JSON.stringify(draft) }),
+      },
+    }),
+  );
+  if ((mode === "save") !== "id" in result) throw Error("Unexpected song import response.");
+  return withScore(result);
 }

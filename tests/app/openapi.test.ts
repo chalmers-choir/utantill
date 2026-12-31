@@ -6,7 +6,14 @@ import { runtimeSettings } from "../../apps/api/src/runtime";
 test("the OpenAPI document covers every API route and uses 3.1 syntax", async () => {
   const app = createApp({} as never, runtimeSettings({ NODE_ENV: "test" }).public, undefined, {} as never);
   const text = await (await app.request("/api/openapi.json")).text();
-  const { openapi, paths } = JSON.parse(text);
+  const document = JSON.parse(text);
+  const { openapi, paths } = document;
+  const committed = await Bun.file(new URL("../../contracts/openapi.json", import.meta.url)).json();
+  assert.deepEqual(document, committed);
+  const operations = Object.values<Record<string, { operationId?: string }>>(paths).flatMap(Object.values);
+  const operationIds = operations.map((operation) => operation.operationId);
+  assert.ok(operationIds.every(Boolean));
+  assert.equal(new Set(operationIds).size, operationIds.length);
 
   assert.equal(openapi, "3.1.0");
   // Version 3.1 replaced these with a "null" type and a number.

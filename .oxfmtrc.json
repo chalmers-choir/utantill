@@ -3,5 +3,11 @@
   "printWidth": 120,
   "trailingComma": "all",
   "sortPackageJson": false,
-  "ignorePatterns": ["apps/api/drizzle/**", "bun.lock"]
+  "ignorePatterns": [
+    "apps/api/drizzle/**",
+    "bun.lock",
+    "tools/openapi-client/bun.lock",
+    "contracts/openapi.json",
+    "apps/web/src/api/generated/**"
+  ]
 }

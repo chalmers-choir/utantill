@@ -60,10 +60,9 @@ export function registerPractice(api: Api, db: Database) {
     // [time, cents relative to the main pitch, matched split offset?]
     frames: z
       .array(
-        z.tuple([
-          z.number().nonnegative(),
-          z.number().int().min(-5000).max(5000),
-          z.number().min(-5000).max(5000).optional(),
+        z.union([
+          z.tuple([z.number().nonnegative(), z.number().int().min(-5000).max(5000)]),
+          z.tuple([z.number().nonnegative(), z.number().int().min(-5000).max(5000), z.number().min(-5000).max(5000)]),
         ]),
       )
       .max(150000),
@@ -81,6 +80,7 @@ export function registerPractice(api: Api, db: Database) {
   const history = () => db.select({ take: takes }).from(takes).leftJoin(songs, eq(songs.id, takes.songId)).$dynamic();
   api.openapi(
     createRoute({
+      operationId: "getScoringReport",
       method: "get",
       path: path + "/scoring",
       request: { params, query: z.object({ range: z.enum(ranges).default("all") }) },
@@ -118,6 +118,7 @@ export function registerPractice(api: Api, db: Database) {
   );
   api.openapi(
     createRoute({
+      operationId: "listPractices",
       method: "get",
       path,
       request: {
@@ -151,6 +152,7 @@ export function registerPractice(api: Api, db: Database) {
   );
   api.openapi(
     createRoute({
+      operationId: "savePractice",
       method: "post",
       path,
       request: {

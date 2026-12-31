@@ -1,5 +1,11 @@
 import { queryOptions } from "@tanstack/react-query";
-import type { Setlist } from "@utantill/core/api";
+import {
+  createSetlist,
+  deleteSetlist as removeSetlist,
+  getSetlist,
+  listSetlists,
+  updateSetlist,
+} from "../../api/client";
 import { api } from "../../shared/api";
 
 export type SetlistInput = {
@@ -11,17 +17,15 @@ export type SetlistInput = {
 
 export const setlists = queryOptions({
   queryKey: ["setlists"],
-  queryFn: ({ signal }) => api<Setlist[]>("/setlists", { signal }),
+  queryFn: ({ signal }) => api(listSetlists({ signal })),
 });
 export const setlist = (id: string) =>
   queryOptions({
     queryKey: ["setlists", id],
-    queryFn: ({ signal }) => api<Setlist>("/setlists/" + encodeURIComponent(id), { signal }),
+    queryFn: ({ signal }) => api(getSetlist({ path: { id }, signal })),
   });
 
 export const saveSetlist = (input: SetlistInput, id?: string) =>
-  id
-    ? api<Setlist>("/setlists/" + encodeURIComponent(id), { method: "PUT", body: input })
-    : api<Setlist>("/setlists", { method: "POST", body: input });
+  id ? api(updateSetlist({ path: { id }, body: input })) : api(createSetlist({ body: input }));
 
-export const deleteSetlist = (id: string) => api<void>("/setlists/" + encodeURIComponent(id), { method: "DELETE" });
+export const deleteSetlist = (id: string) => api(removeSetlist({ path: { id } }));
