@@ -22,7 +22,9 @@
     "test:app": "bun test tests/app",
     "test:cli": "bun test tests/cli",
     "cli": "bun apps/cli/src/main.ts",
-    "corpus": "bun scripts/corpus.ts"
+    "corpus": "bun scripts/corpus.ts",
+    "generate:api": "bun scripts/export-openapi.ts && (cd tools/openapi-client && bun install --frozen-lockfile && bun run generate)",
+    "check:generated": "bun run generate:api && bun scripts/check-generated.ts"
   },
   "packageManager": "bun@1.5.0",
   "devDependencies": {

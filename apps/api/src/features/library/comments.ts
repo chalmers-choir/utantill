@@ -52,6 +52,7 @@ export function registerComments(api: Api, db: Database) {
   const params = z.object({ id: z.string() });
   api.openapi(
     createRoute({
+      operationId: "listComments",
       method: "get",
       path: songPath,
       request: { params },
@@ -70,6 +71,7 @@ export function registerComments(api: Api, db: Database) {
   );
   api.openapi(
     createRoute({
+      operationId: "addComment",
       method: "post",
       path: songPath,
       request: {
@@ -107,6 +109,7 @@ export function registerComments(api: Api, db: Database) {
   }
   api.openapi(
     createRoute({
+      operationId: "updateComment",
       method: "patch",
       path,
       request: {
@@ -146,6 +149,7 @@ export function registerComments(api: Api, db: Database) {
   );
   api.openapi(
     createRoute({
+      operationId: "deleteComment",
       method: "delete",
       path,
       request: { params: idParams },

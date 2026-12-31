@@ -20,6 +20,7 @@ const health = <Status extends string>(status: Status, description: string) => (
   },
 });
 const healthRoute = createRoute({
+  operationId: "getHealth",
   method: "get",
   path: "/api/health",
   responses: {
@@ -41,6 +42,8 @@ async function withTimeout<T>(work: PromiseLike<T>, ms = 3000) {
   }
 }
 
+export const openapiConfig = { openapi: "3.1.0" as const, info: { title: "Utantill", version: "1" } };
+
 export function createApp(
   db: Database,
   { version, environment }: Pick<PublicRuntime, "version" | "environment">,
@@ -53,10 +56,7 @@ export function createApp(
   registerComments(app, db);
   registerSetlists(app, db);
   registerPractice(app, db);
-  app.doc31("/api/openapi.json", {
-    openapi: "3.1.0",
-    info: { title: "Utantill", version: "1" },
-  });
+  app.doc31("/api/openapi.json", openapiConfig);
   // The health check every CSK app serves. version is the release the image was built from, so
   // csk-infra's post-deploy check can wait for a new one. The web app reads environment to decide
   // whether to announce prereleases.

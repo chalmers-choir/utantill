@@ -1,7 +1,8 @@
 import { QueryClient, queryOptions } from "@tanstack/react-query";
-import type { SongRecord, SongSummary } from "@utantill/core/api";
+import type { SongRecord } from "@utantill/core/api";
 import { unroll, type Performance } from "@utantill/core/score";
-import { request } from "../features/library/client";
+import { getSong, listSongs } from "../features/library/client";
+import { getHealth } from "../api/client";
 
 export const cache = new QueryClient({
   defaultOptions: {
@@ -23,20 +24,20 @@ export function readEnvironment(value: unknown): Environment | null {
 export const environmentQuery = queryOptions({
   queryKey: ["environment"],
   queryFn: async ({ signal }): Promise<Environment | null> => {
-    const response = await fetch("/api/health", { cache: "no-store", signal });
-    if (!response.ok) throw Error("Utantill is unavailable");
-    return readEnvironment((await response.json()).environment);
+    const { data } = await getHealth({ cache: "no-store", signal });
+    if (!data) throw Error("Utantill is unavailable");
+    return readEnvironment(data.environment);
   },
   staleTime: Infinity,
 });
 export const library = queryOptions({
   queryKey: ["library"],
-  queryFn: ({ signal }) => request<SongSummary[]>("", { signal }),
+  queryFn: ({ signal }) => listSongs(signal),
 });
 export const score = (id: string) =>
   queryOptions({
     queryKey: ["score", id],
-    queryFn: ({ signal }) => request<SongRecord>("/" + encodeURIComponent(id), { signal }),
+    queryFn: ({ signal }) => getSong(id, signal),
   });
 
 // The played timeline, computed once per song revision.

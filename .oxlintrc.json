@@ -1,7 +1,9 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["eslint", "typescript", "unicorn", "oxc"],
-  "categories": { "correctness": "error" },
+  "categories": {
+    "correctness": "error"
+  },
   "overrides": [
     {
       "files": ["apps/web/**/*.{ts,tsx}"],
@@ -12,5 +14,6 @@
         "react/set-state-in-effect": "off"
       }
     }
-  ]
+  ],
+  "ignorePatterns": ["apps/web/src/api/generated/**"]
 }

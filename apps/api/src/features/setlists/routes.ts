@@ -62,7 +62,12 @@ export function registerSetlists(api: Api, db: Database) {
   }
 
   api.openapi(
-    createRoute({ method: "get", path: "/api/setlists", responses: { 200: json(z.array(setlistSchema), "Setlists") } }),
+    createRoute({
+      operationId: "listSetlists",
+      method: "get",
+      path: "/api/setlists",
+      responses: { 200: json(z.array(setlistSchema), "Setlists") },
+    }),
     async (c) => {
       const rows = await db
         .select()
@@ -73,6 +78,7 @@ export function registerSetlists(api: Api, db: Database) {
   );
   api.openapi(
     createRoute({
+      operationId: "getSetlist",
       method: "get",
       path: "/api/setlists/{id}",
       request: { params },
@@ -114,6 +120,7 @@ export function registerSetlists(api: Api, db: Database) {
 
   api.openapi(
     createRoute({
+      operationId: "createSetlist",
       method: "post",
       path: "/api/setlists",
       request: { body },
@@ -129,6 +136,7 @@ export function registerSetlists(api: Api, db: Database) {
   );
   api.openapi(
     createRoute({
+      operationId: "updateSetlist",
       method: "put",
       path: "/api/setlists/{id}",
       request: { params, body },
@@ -144,6 +152,7 @@ export function registerSetlists(api: Api, db: Database) {
   );
   api.openapi(
     createRoute({
+      operationId: "deleteSetlist",
       method: "delete",
       path: "/api/setlists/{id}",
       request: { params },

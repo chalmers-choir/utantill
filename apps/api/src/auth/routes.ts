@@ -19,6 +19,7 @@ export const userOf = (c: Context<AppEnv>) => c.get("user");
 export type SignIn = HubSignIn | LocalSignIn;
 
 const sessionRoute = createRoute({
+  operationId: "getSession",
   method: "get",
   path: "/api/auth/session",
   responses: {
@@ -44,6 +45,7 @@ const sessionRoute = createRoute({
   },
 });
 const loginRoute = createRoute({
+  operationId: "login",
   method: "get",
   path: "/api/auth/login",
   responses: {
@@ -52,11 +54,13 @@ const loginRoute = createRoute({
   },
 });
 const callbackRoute = createRoute({
+  operationId: "loginCallback",
   method: "get",
   path: hubCallbackPath,
   responses: { 302: { description: "Signed in, or to /?login=failed" } },
 });
 const logoutRoute = createRoute({
+  operationId: "logout",
   method: "post",
   path: "/api/auth/logout",
   responses: {

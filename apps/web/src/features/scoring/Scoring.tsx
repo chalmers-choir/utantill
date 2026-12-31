@@ -1,3 +1,4 @@
+import { listPractices } from "../../api/client";
 import { reportQuery } from "./reportQuery";
 import { recordingNotice } from "../../shared/recordingNotice";
 import { MixPlayer } from "./MixPlayer";
@@ -111,7 +112,7 @@ function songList(rows: Report["recordings"]) {
   return [...songs.values()].sort((a, b) => Date.parse(b.played) - Date.parse(a.played));
 }
 
-export function Scoring({ url }: { url: string }) {
+export function Scoring({ singer }: { singer: string }) {
   const { id } = useParams({ strict: false });
   const query = useQuery(reportQuery());
   const retry = useMutation({ mutationFn: retryUploads });
@@ -143,7 +144,13 @@ export function Scoring({ url }: { url: string }) {
             Practised songs
           </Link>
           {song ? (
-            <SongDetail key={id} song={song} report={report} url={url} refreshing={query.isFetching || query.isError} />
+            <SongDetail
+              key={id}
+              song={song}
+              report={report}
+              singer={singer}
+              refreshing={query.isFetching || query.isError}
+            />
           ) : (
             <p>No practice history for this song.</p>
           )}
@@ -194,12 +201,12 @@ export function Scoring({ url }: { url: string }) {
 function SongDetail({
   song,
   report,
-  url,
+  singer,
   refreshing,
 }: {
   song: Visit;
   report: Report;
-  url: string;
+  singer: string;
   refreshing: boolean;
 }) {
   const [review, select] = useState<Session>();
@@ -238,14 +245,13 @@ function SongDetail({
     fail("");
     try {
       const session = await cache.fetchQuery({
-        queryKey: ["review", url, id],
+        queryKey: ["review", singer, id],
         staleTime: Infinity,
         queryFn: async ({ signal }) => {
-          const response = await fetch(url + "?id=" + id, { signal });
-          if (!response.ok) throw Error();
-          const [session]: Session[] = await response.json();
+          const { data } = await listPractices({ path: { singer }, query: { id }, signal });
+          const session = data?.[0];
           if (!session?.take) throw Error();
-          return cleanSession(session);
+          return cleanSession({ ...session, take: session.take });
         },
       });
       select(session);

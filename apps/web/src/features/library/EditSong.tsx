@@ -1060,7 +1060,7 @@ export function Editor({
           <Decisions decisions={base.decisions ?? []} score={score} overrides={overrides} />
           <Checks assets={base.assets} />
           {!file && base.id && (
-            <a download href={"/api/songs/" + base.id + "/archive"}>
+            <a download href={"/api/songs/" + encodeURIComponent(base.id) + "/source"}>
               <Download size={16} />
               Original ZIP
             </a>

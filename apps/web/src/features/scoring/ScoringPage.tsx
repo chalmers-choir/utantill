@@ -1,5 +1,5 @@
 import { Scoring } from "./Scoring";
-import { practiceUrl } from "../practice/session/session";
+import { practiceAccount } from "../practice/session/session";
 export function ScoringPage() {
-  return <Scoring url={practiceUrl()} />;
+  return <Scoring singer={practiceAccount()} />;
 }
