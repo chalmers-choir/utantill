@@ -3,7 +3,7 @@ import type { AssetCheck, Song, VoiceNote } from "../music";
 import type { TempoChange } from "../tempo";
 import { legacyPitch, midiOf } from "./pitch";
 import { quarters } from "./ticks";
-import type { Clef, Measure, Note, Score, Syllable, TimeSignature } from "./types";
+import type { Part, StaffMark, Voice, Written, Clef, Measure, Note, Score, Syllable, TimeSignature } from "./types";
 
 // The time signature and key in force in each written measure.
 export function activeTimes(score: Score): TimeSignature[] {
@@ -100,14 +100,112 @@ export function playOrder(score: Score): Played[] {
 export const syllableWord = (s: Syllable | undefined) =>
   s ? s.text + (s.syllabic === "begin" || s.syllabic === "middle" ? "-" : "") : "";
 
-const clefNumber: Record<Clef, number> = { treble: 0, treble8: 2, bass: 3 };
+export const clefNumber: Record<Clef, number> = { treble: 0, treble8: 2, bass: 3 };
+
+// Resolve a clicked head back to the attack which sounds it. A written
+// tie can be broken by a syllable in just one of the verses.
+export function isAttack(notes: Note[], i: number, verse?: number) {
+  return !notes[i - 1]?.tie || !!(verse && notes[i].lyrics?.[verse]?.text);
+}
+export function writtenAttack(notes: Note[], index: number, verse: number, head = 0) {
+  while (index > 0) {
+    const previous = notes[index - 1];
+    const pitch = midiOf(notes[index].pitches[head]);
+    const k = previous.pitches.findIndex((p) => midiOf(p) === pitch);
+    if (
+      k < 0 ||
+      (previous.tie
+        ? isAttack(notes, index, verse)
+        : !previous.ties?.includes(k) || (!k && notes[index].lyrics?.[verse]?.text))
+    )
+      break;
+    index--;
+    head = k;
+  }
+  return notes[index];
+}
+export function playedAttack(track: PlayedNote[], index: number, head = 0) {
+  while (index > 0 && track[index].tones?.[head]?.held) {
+    const pitch = track[index].tones![head].midi;
+    index--;
+    head = track[index].tones!.findIndex((t) => t.midi === pitch);
+  }
+  return track[index];
+}
 
 export type NoteRef = { part: string; voice: string; note: string; m: number; verse: number };
-export type PlayedNote = VoiceNote & { ref: NoteRef };
+export type PlayedNote = VoiceNote & {
+  ref: NoteRef;
+  extend?: boolean;
+  written?: Written;
+  ties?: number[];
+  tones?: { midi: number; duration: number; held?: boolean }[];
+  fragments?: { duration: number; written?: Written }[];
+};
+export type PlacedMark = StaffMark & { start: number; duration: number };
+export function staffNotation(parts: Part[], order: { m: number }[], starts: number[]) {
+  const voices = parts.flatMap((part) => part.voices.map((voice) => ({ voice, initial: part.clef })));
+  const marks = voices.map(({ voice, initial }) => {
+    const bars = new Map<number, StaffMark[]>();
+    for (const mark of voice.marks ?? []) {
+      const list = bars.get(mark.m) ?? [];
+      list.push(mark);
+      bars.set(mark.m, list);
+    }
+    const opened = new Map<string, PlacedMark>();
+    const marks: PlacedMark[] = [];
+    let clef: string = initial;
+    const clefs = voice.marks?.filter((mark) => mark.kind === "clef") ?? [];
+    order.forEach(({ m }, bar) => {
+      if (bar && order[bar - 1].m + 1 !== m && clefs.length) {
+        let target: string = initial;
+        for (const change of clefs) if (change.m < m || (change.m === m && !change.offset)) target = change.value;
+        if (clef !== target && !bars.get(m)?.some((mark) => mark.kind === "clef" && !mark.offset))
+          marks.push({ m, offset: 0, kind: "clef", value: target, start: starts[bar], duration: 0 });
+        clef = target;
+      }
+      for (const mark of bars.get(m) ?? []) {
+        if (mark.kind === "clef") clef = mark.value;
+        const start = starts[bar] + quarters(mark.offset);
+        const placed = { ...mark, start, duration: 0 };
+        marks.push(placed);
+        if (mark.kind === "wedge" || mark.kind === "slur") {
+          const key = mark.kind + mark.number;
+          if (mark.value === "stop") {
+            const first = opened.get(key);
+            if (first) first.duration = start - first.start;
+            opened.delete(key);
+          } else if (mark.value !== "continue") opened.set(key, placed);
+        }
+      }
+    });
+    return marks;
+  });
+  const staffRests = voices.map(({ voice }) => {
+    const bars = new Map<number, NonNullable<Voice["rests"]>>();
+    for (const r of voice.rests ?? []) {
+      const list = bars.get(r.m) ?? [];
+      list.push(r);
+      bars.set(r.m, list);
+    }
+    return order.flatMap(({ m }, bar) =>
+      (bars.get(m) ?? []).map((r) => ({
+        start: starts[bar] + quarters(r.offset),
+        duration: quarters(r.duration),
+        written: r.written,
+      })),
+    );
+  });
+  return { marks, staffRests };
+}
 export type Line = { voice: string; part: string; name: string; divisi: boolean };
 // The played timeline in the shape practice, playback and scoring read.
-export type Performance = Song & {
+export type Performance = Omit<Song, "tracks"> & {
   tracks: PlayedNote[][];
+  verse?: number;
+  marks?: PlacedMark[][];
+  groups?: (number[] | undefined)[];
+  staffRests?: ReturnType<typeof staffNotation>["staffRests"];
   lines: Line[];
   // Written measure ids, indexed like writtenBars values.
   measureIds: string[];
@@ -169,13 +267,16 @@ function playedTempos(score: Score, order: Played[], boundaries: number[]): Temp
   return changes.map((c) => ({ start: quarters(c.start), end: quarters(Math.min(c.end, end)), bpm: c.bpm }));
 }
 
-export function unroll(score: Score, meta: { id: string; revision: number; assets?: AssetCheck[] }): Performance {
+export function unroll(
+  score: Score,
+  meta: { id: string; revision: number; verse?: number; assets?: AssetCheck[] },
+): Performance {
   const order = playOrder(score);
   const times = activeTimes(score);
   const keys = activeKeys(score);
   const boundaries = [0];
   for (const { m } of order) boundaries.push(boundaries.at(-1)! + score.measures[m].length);
-  const verses = order.map((p) => verseFor(score, p));
+  const verses = order.map((p) => meta.verse ?? verseFor(score, p));
 
   function lines(voices: { part: string; voice: string; notes: Note[] }[]) {
     return voices.map(({ part, voice, notes }) => {
@@ -187,13 +288,13 @@ export function unroll(score: Score, meta: { id: string; revision: number; asset
       );
       const lyric = (n: Note, verse: number) => {
         const own = n.lyrics ?? {};
-        if (own[verse]) return syllableWord(own[verse]);
+        if (own[verse]) return own[verse];
         // Another note of this voice carries the verse here: this one is held.
-        if (sungIn[n.m].has(verse)) return "";
+        if (sungIn[n.m].has(verse)) return;
         const lowest = Object.keys(own)
           .map(Number)
           .sort((a, b) => a - b)[0];
-        return lowest ? syllableWord(own[lowest]) : "";
+        return own[lowest];
       };
       const track: PlayedNote[] = [];
       let previous: { index: number; played: PlayedNote } | undefined;
@@ -202,8 +303,15 @@ export function unroll(score: Score, meta: { id: string; revision: number; asset
         for (const i of byMeasure[played.m]) {
           const n = notes[i];
           const start = origin + n.offset;
-          const word = lyric(n, verses[bar]);
+          const syllable = lyric(n, verses[bar]);
+          const word = syllableWord(syllable);
           const prior = previous && notes[previous.index];
+          // A jump may bypass the written destination of a partial tie.
+          if (
+            previous?.played.ties &&
+            (previous.index !== i - 1 || previous.played.start + previous.played.duration !== start)
+          )
+            delete previous.played.ties;
           // A tie joins the next written note unless this verse sings a syllable on it.
           if (
             prior?.tie &&
@@ -212,6 +320,12 @@ export function unroll(score: Score, meta: { id: string; revision: number; asset
             midiOf(prior.pitches[0]) === midiOf(n.pitches[0]) &&
             previous!.played.start + previous!.played.duration === start
           ) {
+            const attack = previous!.played;
+            (attack.fragments ??= [{ duration: quarters(attack.duration), written: attack.written }]).push({
+              duration: quarters(n.duration),
+              written: n.written,
+            });
+            if (n.ties) attack.ties = n.ties;
             previous!.played.duration += n.duration;
             previous = { index: i, played: previous!.played };
             continue;
@@ -219,10 +333,13 @@ export function unroll(score: Score, meta: { id: string; revision: number; asset
           const [main, ...extra] = n.pitches;
           const note: PlayedNote = {
             ...legacyPitch(main),
+            ...(n.ties ? { ties: n.ties } : {}),
+            ...(n.written ? { written: n.written } : {}),
             start,
             duration: n.duration,
             bar,
             word,
+            ...(syllable?.extend ? { extend: true } : {}),
             cents: n.cents ?? 0,
             ...(n.explicit ? { explicit: true } : {}),
             ...(extra.length ? { extra: extra.map(legacyPitch) } : {}),
@@ -232,10 +349,30 @@ export function unroll(score: Score, meta: { id: string; revision: number; asset
           previous = { index: i, played: note };
         }
       });
+      if (previous?.played.ties) delete previous.played.ties;
       // Convert ticks to quarter notes once the timeline is complete.
       for (const n of track) {
         n.start = quarters(n.start);
         n.duration = quarters(n.duration);
+      }
+      // Walk backwards so a chain carries the entire remaining sustain on
+      // each segment. A seek can then start in any segment of the chord.
+      const tones = (n: PlayedNote): NonNullable<PlayedNote["tones"]> =>
+        (n.tones ??= [n, ...(n.extra ?? [])].map((p) => ({ midi: p.midi, duration: n.duration })));
+      for (let i = track.length - 2; i >= 0; i--) {
+        const n = track[i],
+          next = track[i + 1];
+        if (!n.ties || Math.abs(n.start + n.duration - next.start) > 1e-6) continue;
+        n.ties = n.ties.filter((k) => {
+          const tone = tones(n)[k];
+          const held = tones(next).find((t) => t.midi === tone?.midi);
+          if (held && (!next.word || k !== 0)) {
+            tone.duration += held.duration;
+            held.held = true;
+            return true;
+          }
+          return false;
+        });
       }
       return track;
     });
@@ -245,6 +382,8 @@ export function unroll(score: Score, meta: { id: string; revision: number; asset
   const lineInfo: Line[] = vocal.flatMap((p) =>
     p.voices.map((v, i) => ({ voice: v.id, part: p.id, name: v.name, divisi: i > 0 })),
   );
+
+  const starts = boundaries.map(quarters);
   const tracks = lines(vocal.flatMap((p) => p.voices.map((v) => ({ part: p.id, voice: v.id, notes: v.notes }))));
   const accompaniment = lines(
     score.parts
@@ -269,15 +408,18 @@ export function unroll(score: Score, meta: { id: string; revision: number; asset
     key: playedKeys[0] ?? keys[0],
     meter: meters[0],
     meters,
+    groups: order.map(({ m }) => times[m].groups),
     keyChanges,
     tempos,
-    boundaries: boundaries.map(quarters),
+    boundaries: starts,
     writtenBars: order.map((p) => p.m),
     barLabels: score.measures.map((m) => m.label),
     measureIds: score.measures.map((m) => m.id),
     voices: lineInfo.map((l) => l.name),
     clefs: vocal.flatMap((p) => p.voices.map(() => clefNumber[p.clef])),
     lines: lineInfo,
+    verse: meta.verse,
+    ...staffNotation(vocal, order, starts),
     tracks,
     accompaniment,
   };

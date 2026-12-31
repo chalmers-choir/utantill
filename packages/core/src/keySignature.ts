@@ -50,7 +50,7 @@ export function notation(key: KeySignature) {
     }
     return track.map((n, i) => {
       if (n.bar !== track[i - 1]?.bar) current.clear();
-      return { ...mark(n), extra: (n.extra ?? []).map(mark) };
+      return { ...mark(n), extra: (n.extra ?? []).map((p) => mark(n.explicit ? { ...p, explicit: true } : p)) };
     });
   }
   return { spell, staff, alterations };

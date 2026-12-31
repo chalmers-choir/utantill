@@ -4,11 +4,12 @@ import { MessageSquare, X } from "lucide-react";
 import { Button } from "../../shared/ui/button";
 import { PracticeComments, useMarks } from "./PracticeComments";
 import { useQuery } from "@tanstack/react-query";
-import type { Performance, PlayedNote } from "@utantill/core/score";
+import { verses, unroll, type PlayedNote } from "@utantill/core/score";
 import { writeSetting } from "../../app/storage";
 import { recordingNotice } from "../../shared/recordingNotice";
 import { preference, singer } from "../../app/auth";
-import { performanceQuery } from "../../app/queries";
+import type { SongRecord } from "@utantill/core/api";
+import { performanceOf, score } from "../../app/queries";
 import { Loading } from "../../shared/ui/Loading";
 import { Title } from "./Title";
 import { Feedback } from "./Feedback";
@@ -28,7 +29,7 @@ export const Version = createContext(0);
 export function PracticePage() {
   const { song, part, bar, mode: key } = useSearch({ strict: false });
   const mode = modeFor(key);
-  const { data, error } = useQuery({ ...performanceQuery(song ?? ""), enabled: !!song });
+  const { data, error } = useQuery({ ...score(song ?? ""), enabled: !!song });
   if (!data && error)
     return (
       <main className="wrap catalog">
@@ -40,10 +41,19 @@ export function PracticePage() {
   return <Rehearsal key={JSON.stringify([data.id, mode, bar])} initial={data} mode={mode} part={part} bar={bar} />;
 }
 
-function Rehearsal({ initial, mode, part, bar }: { initial: Performance; mode: Mode; part?: string; bar?: number }) {
+function Rehearsal({ initial, mode, part, bar }: { initial: SongRecord; mode: Mode; part?: string; bar?: number }) {
   useContext(Version);
   // Pin the score revision for this rehearsal, including any recording.
-  const [song] = useState(initial);
+  const [record] = useState(initial);
+  const [verse, setVerse] = useState(0);
+  const options = useMemo(() => verses(record.score), [record]);
+  const song = useMemo(
+    () =>
+      verse
+        ? unroll(record.score, { id: record.id, revision: record.revision, assets: record.assets, verse })
+        : performanceOf(record),
+    [record, verse],
+  );
   const [selected, setSelected] = useState<number>();
   const [focus, setFocus] = useState(false);
   const [commenting, setCommenting] = useState(false);
@@ -204,6 +214,25 @@ function Rehearsal({ initial, mode, part, bar }: { initial: Performance; mode: M
     <main className={"wrap " + (focus ? "focus" : "")}>
       {!focus && (
         <Title selectPart={selectPart} mode={mode}>
+          {options.length > 1 && (
+            <select
+              aria-label="Practice verse"
+              value={verse}
+              disabled={practice.armed || practice.running}
+              onChange={(e) => {
+                pick(undefined);
+                setSelected(undefined);
+                setVerse(+e.target.value);
+              }}
+            >
+              <option value={0}>As written</option>
+              {options.map((v) => (
+                <option key={v} value={v}>
+                  Verse {v}
+                </option>
+              ))}
+            </select>
+          )}
           {commentable && (
             <Button
               variant="outline"

@@ -1,6 +1,6 @@
 import { DOMParser, type Element } from "@xmldom/xmldom";
 import { strFromU8, unzipSync } from "fflate";
-import { fromDivisions, TPQ, type Pitch, type Step } from "@utantill/core/score";
+import { fromDivisions, TPQ, type StaffMark, type Written, type Pitch, type Step } from "@utantill/core/score";
 
 // Stage 1: a faithful reading of partwise MusicXML. Nothing is interpreted
 // here except converting durations to ticks; every heuristic lives in
@@ -23,6 +23,7 @@ export type RawNote = {
   duration: number;
   // A further pitch of the previous note.
   chord: boolean;
+  written?: Written;
   rest: boolean;
   cue: boolean;
   pitch?: Pitch;
@@ -57,6 +58,8 @@ export type RawMeasure = {
   length: number;
   time?: { beats: string; unit: string };
   key?: { fifths: number; mode: string };
+  marks: (Omit<StaffMark, "m"> & { staff: number; voice?: string })[];
+  unsupported: string[];
   notes: RawNote[];
   barlines: RawBarline[];
   directions: RawDirection[];
@@ -93,6 +96,46 @@ const child = (node: Element | undefined, name: string) => (node ? elements(node
 const text = (node: Element | undefined, tag: string) =>
   node?.getElementsByTagName(tag).item(0)?.textContent?.trim() ?? "";
 const own = (node: Element | undefined, tag: string) => child(node, tag)?.textContent?.trim() ?? "";
+
+function writtenValue(item: Element): Written | undefined {
+  const value: number | undefined = (
+    {
+      long: 16,
+      breve: 8,
+      whole: 4,
+      half: 2,
+      quarter: 1,
+      eighth: 0.5,
+      "16th": 0.25,
+      "32nd": 0.125,
+      "64th": 1 / 16,
+      "128th": 1 / 32,
+    } as Record<string, number>
+  )[own(item, "type")];
+  if (typeof value !== "number") return;
+  const actual = Number(text(item, "actual-notes")),
+    normal = Number(text(item, "normal-notes"));
+  const mark = child(child(item, "notations"), "tuplet");
+  const tuplet = mark?.getAttribute("type"),
+    bracket = mark?.getAttribute("bracket");
+  const dots = elements(item, "dot").length;
+  const beams: string[] = [];
+  for (const b of elements(item, "beam")) {
+    const level = Number(b.getAttribute("number") || 1);
+    if (Number.isInteger(level) && level >= 1 && level <= 8) {
+      while (beams.length < level) beams.push("");
+      beams[level - 1] = b.textContent?.trim() ?? "";
+    }
+  }
+  return {
+    value,
+    ...(dots ? { dots } : {}),
+    ...(actual && normal ? { actual, normal } : {}),
+    ...(tuplet === "start" || tuplet === "stop" ? { tuplet } : {}),
+    ...(bracket ? { bracket: bracket === "yes" } : {}),
+    ...(beams.length ? { beams } : {}),
+  };
+}
 
 export function xml(data: Uint8Array) {
   check(data.length <= 12 * 1024 * 1024, "MusicXML must be smaller than 12 MB.");
@@ -175,6 +218,8 @@ export function parse(file: string, bytes: Uint8Array): RawScore {
         label: (m.getAttribute("number") ?? "").trim(),
         implicit: m.getAttribute("implicit") === "yes",
         length: 0,
+        marks: [],
+        unsupported: [],
         notes: [],
         barlines: [],
         directions: [],
@@ -183,9 +228,27 @@ export function parse(file: string, bytes: Uint8Array): RawScore {
         if (fromDivisions(value, divisions) === undefined) inexact++;
         return (value * TPQ) / divisions;
       };
+      function mark(
+        staff: number,
+        offset: number,
+        kind: StaffMark["kind"],
+        value: string,
+        voice?: string,
+        number?: string,
+      ) {
+        if (value)
+          measure.marks.push({
+            staff,
+            offset: Math.max(0, offset),
+            kind,
+            value: value.slice(0, 160),
+            voice,
+            number: number?.slice(0, 16),
+          });
+      }
       for (const item of elements(m)) {
         check(++count <= MAX_ELEMENTS, "The score is too large.");
-        const name = item.localName;
+        const name = item.localName!;
         if (name === "attributes") {
           if (own(item, "divisions")) divisions = Number(own(item, "divisions"));
           check(divisions > 0 && Number.isFinite(divisions), "Invalid divisions" + where + ".");
@@ -224,6 +287,18 @@ export function parse(file: string, bytes: Uint8Array): RawScore {
           const perMinute = Number(own(metronome, "per-minute"));
           const unit = { whole: 4, half: 2, quarter: 1, eighth: 0.5, "16th": 0.25 }[own(metronome, "beat-unit")] ?? 1;
           const dotted = metronome && child(metronome, "beat-unit-dot") ? 1.5 : 1;
+          const staff = Number(own(item, "staff") || 1);
+          const offset = cursor + ticks(Number(own(item, "offset") || 0));
+          for (const type of types)
+            for (const d of elements(type)) {
+              const tag = d.localName!;
+              if (tag === "rehearsal" || tag === "words") mark(staff, offset, tag, d.textContent?.trim() ?? "");
+              else if (tag === "wedge")
+                mark(staff, offset, "wedge", d.getAttribute("type") ?? "", undefined, d.getAttribute("number") ?? "1");
+              else if (tag === "dynamics")
+                for (const dynamic of elements(d)) mark(staff, offset, "dynamic", dynamic.localName!);
+              else if (!["metronome", "segno", "coda"].includes(tag)) measure.unsupported.push(tag);
+            }
           measure.directions.push({
             offset: Math.max(0, cursor + (own(item, "offset") ? ticks(Number(own(item, "offset"))) : 0)),
             staff: Number(own(item, "staff") || 1),
@@ -257,7 +332,22 @@ export function parse(file: string, bytes: Uint8Array): RawScore {
           continue;
         }
         if (name !== "note" && name !== "forward" && name !== "backup") continue;
-        if (child(item, "grace")) continue;
+        if (child(item, "grace")) {
+          const step = text(item, "step") as Step,
+            octave = Number(text(item, "octave")),
+            alter = Number(text(item, "alter") || 0);
+          if (/^[A-G]$/.test(step) && Number.isInteger(alter) && Math.abs(alter) <= 2 && octave >= 0 && octave <= 8)
+            measure.marks.push({
+              kind: "grace",
+              staff: Number(own(item, "staff") || 1),
+              voice: own(item, "voice") || "1",
+              offset: cursor,
+              value: step,
+              pitch: { step, octave, alter },
+            });
+          else measure.unsupported.push("grace");
+          continue;
+        }
         const chord = !!child(item, "chord");
         const value = Number(own(item, "duration"));
         check(Number.isFinite(value) && (value > 0 || (chord && value === 0)), "Invalid note duration" + where + ".");
@@ -283,6 +373,7 @@ export function parse(file: string, bytes: Uint8Array): RawScore {
           voice: own(item, "voice") || "1",
           offset: start,
           duration: chord && prior ? prior.duration : length,
+          written: writtenValue(item),
           chord,
           rest,
           cue: !!child(item, "cue"),
@@ -295,16 +386,30 @@ export function parse(file: string, bytes: Uint8Array): RawScore {
           lyrics: elements(item, "lyric").map((l) => ({
             number: l.getAttribute("number") ?? "",
             name: l.getAttribute("name") ?? undefined,
-            text: elements(l, "text")
-              .map((t) => t.textContent ?? "")
-              .join(" ")
+            text: elements(l)
+              .filter((e) => e.localName === "text" || e.localName === "elision")
+              .map((e) => e.textContent || (e.localName === "elision" ? "‿" : ""))
+              .join("")
               .trim(),
             syllabic: own(l, "syllabic") || undefined,
-            extend: elements(l, "extend").some((e) => e.getAttribute("type") !== "stop"),
+            extend: !!child(l, "extend"),
           })),
           clef: clefs.get(staff),
           transpose,
         };
+        for (const notations of elements(item, "notations"))
+          for (const n of elements(notations)) {
+            const tag = n.localName!;
+            if (tag === "articulations")
+              for (const a of elements(n)) mark(staff, start, "articulation", a.localName!, note.voice);
+            else if (tag === "fermata") mark(staff, start, "articulation", tag, note.voice);
+            else if (tag === "slur")
+              mark(staff, start, "slur", n.getAttribute("type") ?? "", note.voice, n.getAttribute("number") ?? "1");
+            else if (tag === "dynamics")
+              for (const d of elements(n)) mark(staff, start, "dynamic", d.localName!, note.voice);
+            else if (!["tied", "tuplet"].includes(tag)) measure.unsupported.push(tag);
+          }
+        if (elements(child(item, "notations") ?? item, "tuplet").length > 1) measure.unsupported.push("nested tuplets");
         measure.notes.push(note);
         if (!chord) prior = note;
       }
@@ -319,6 +424,7 @@ export function parse(file: string, bytes: Uint8Array): RawScore {
         n.duration = snap(n.offset + n.duration) - start;
         n.offset = start;
       }
+      for (const mark of m.marks) mark.offset = snap(mark.offset);
       for (const d of m.directions) d.offset = snap(d.offset);
       m.length = snap(m.length);
     }
