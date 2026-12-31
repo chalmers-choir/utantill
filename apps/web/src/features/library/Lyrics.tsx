@@ -36,7 +36,7 @@ export function Lyrics({
   paste: ClipboardEventHandler<HTMLInputElement>;
   go: (at: At) => void;
 }) {
-  const line = attacks(findVoice(score, voiceId).voice);
+  const line = attacks(findVoice(score, voiceId).voice, verse);
   const index = note ? line.indexOf(note) : -1;
   const others = allVoices(score).filter((v) => v.voice.id !== voiceId);
   const [source, copyFrom] = useState<string>();

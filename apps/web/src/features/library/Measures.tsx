@@ -13,7 +13,24 @@ import {
   type TimeSignature,
 } from "@utantill/core/score";
 
-const meters = ["2/2", "3/2", "4/2", "2/4", "3/4", "4/4", "5/4", "6/4", "3/8", "5/8", "6/8", "7/8", "9/8", "12/8"];
+const meters = [
+  "2/2",
+  "3/2",
+  "4/2",
+  "2/4",
+  "3/4",
+  "4/4",
+  "5/4",
+  "6/4",
+  "3/8",
+  "5/8",
+  "2+3/8",
+  "3+2/8",
+  "6/8",
+  "7/8",
+  "9/8",
+  "12/8",
+];
 const jumps: [string, Measure["jump"]][] = [
   ["D.C.", { to: "start", until: "end" }],
   ["D.C. al Fine", { to: "start", until: "fine" }],
@@ -45,7 +62,7 @@ export function Measures({
   const time = activeTimes(score)[m];
   const key = activeKeys(score)[m];
   const before = m ? { time: activeTimes(score)[m - 1], key: activeKeys(score)[m - 1] } : undefined;
-  const meter = (t: TimeSignature) => t.beats + "/" + t.unit;
+  const meter = (t: TimeSignature) => (t.groups?.join("+") ?? t.beats) + "/" + t.unit;
   let passes: number[] = [];
   try {
     passes = [
@@ -82,8 +99,19 @@ export function Measures({
           <select
             value={measure.time ? meter(time) : ""}
             onChange={(e) => {
-              const [beats, unit] = e.target.value.split("/").map(Number);
-              edit((s) => setTime(s, m, e.target.value ? { beats, unit: unit as TimeSignature["unit"] } : undefined));
+              const [count, denominator] = e.target.value.split("/");
+              const groups = count.split("+").map(Number),
+                unit = Number(denominator),
+                beats = groups.reduce((a, b) => a + b, 0);
+              edit((s) =>
+                setTime(
+                  s,
+                  m,
+                  e.target.value
+                    ? { beats, ...(groups.length > 1 ? { groups } : {}), unit: unit as TimeSignature["unit"] }
+                    : undefined,
+                ),
+              );
             }}
           >
             {before && <option value="">Continue in {meter(before.time)}</option>}

@@ -3,8 +3,8 @@ import { keyAt, notation } from "@utantill/core/keySignature";
 import { output } from "../../../shared/audio/output";
 import { PitchFilter } from "@utantill/core/pitchFilter";
 import { LivePitch } from "./livePitch";
-import { demo, barAt, noteIndex, frequency, tuned, type VoiceNote } from "@utantill/core/music";
-import { fromLegacy, unroll, type Performance } from "@utantill/core/score";
+import { demo, barAt, noteIndex, frequency, tuned } from "@utantill/core/music";
+import { fromLegacy, unroll, type Performance, type PlayedNote } from "@utantill/core/score";
 
 import {
   accuracy,
@@ -62,7 +62,10 @@ export class Practice {
   load(song: Performance) {
     if (
       this.song === song ||
-      (this.song !== demoSong && this.song.id === song.id && this.song.revision === song.revision)
+      (this.song !== demoSong &&
+        this.song.id === song.id &&
+        this.song.revision === song.revision &&
+        this.song.verse === song.verse)
     )
       return;
     this.finish();
@@ -291,15 +294,24 @@ export class Practice {
         this.tone(this.parts.length, offset < 1e-7 ? 1450 : 950, at, 0.062);
       let next = Math.min(this.song.boundaries[bar + 1], start + (Math.floor(offset + 1e-7) + 1) * unit);
 
-      const scheduleTrack = (track: VoiceNote[], channel: number) => {
+      const scheduleTrack = (track: PlayedNote[], channel: number) => {
         let index = noteIndex(track, b);
         const n = track[index];
         if (!n) return;
         if (n.start <= b + 1e-7) {
           if (b === this.startBeat || Math.abs(b - n.start) < 1e-7) {
-            const length = this.clock.time(Math.min(this.last, n.start + n.duration)) - this.clock.time(b);
-            this.tone(channel, frequency(tuned(n)), at, length * 0.94);
-            for (const extra of n.extra ?? []) this.tone(channel, frequency(extra.midi), at, length * 0.94);
+            const play = (midi: number, duration: number) => {
+              const length = this.clock.time(Math.min(this.last, n.start + duration)) - this.clock.time(b);
+              this.tone(channel, frequency(midi), at, length * 0.94);
+            };
+            if (n.tones)
+              n.tones.forEach((tone, i) => {
+                if (!tone.held || b === this.startBeat) play(i ? tone.midi : tuned(n), tone.duration);
+              });
+            else {
+              play(tuned(n), n.duration);
+              for (const extra of n.extra ?? []) play(extra.midi, n.duration);
+            }
           }
           index++;
         }

@@ -1,6 +1,10 @@
+import { Markings, clefAt } from "../practice/notation/Markings";
 import { type ClipboardEventHandler, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { keyAt, keyName, writtenStaff } from "@utantill/core/keySignature";
 import {
+  writtenAttack,
+  clefNumber,
+  staffNotation,
   activeKeys,
   activeTimes,
   legacyPitch,
@@ -16,11 +20,10 @@ import {
 } from "@utantill/core/score";
 import { signed } from "@utantill/core/take";
 import { tempoLabel } from "@utantill/core/tempo";
-import { bottom, clefs, lineY, Note, Rest, Signature, TimeSignature } from "../practice/notation/Symbols";
+import { RhythmSpan, bottom, clefs, lineY, Note, Rest, Signature, TimeSignature } from "../practice/notation/Symbols";
 import { layoutScore, visible, type LayoutNote } from "../practice/notation/engraving";
 import type { Selection } from "./draftStore";
 
-export const clefNumber = { treble: 0, treble8: 2, bass: 3 } as const;
 export type Row = { part: Part; voice: Voice; divisi: boolean };
 // One staff line per voice; divisi voices follow the main voice of their part.
 export const rowsOf = (score: Score): Row[] =>
@@ -32,12 +35,16 @@ export function writtenView(score: Score, verses: number[]) {
   const starts = writtenStarts(score).map(quarters);
   const times = activeTimes(score);
   const keys = activeKeys(score);
-  const tracks: LayoutNote[][] = rowsOf(score).map(({ voice }) =>
+  const voices = rowsOf(score).map((r) => r.voice);
+  const order = score.measures.map((_, m) => ({ m }));
+  const tracks: LayoutNote[][] = voices.map((voice) =>
     voice.notes.map((n) => {
       const [main, ...extra] = n.pitches;
       const word = verses.map((v) => syllableText(n.lyrics?.[v])).reduce((a, b) => (b.length > a.length ? b : a), "");
       return {
         ...legacyPitch(main),
+        written: n.written,
+        ties: n.ties,
         start: starts[n.m] + quarters(n.offset),
         duration: quarters(n.duration),
         bar: n.m,
@@ -58,7 +65,21 @@ export function writtenView(score: Score, verses: number[]) {
     return { start, end: Math.min(start + quarters(t.ramp ?? 0), starts.at(-1)!), bpm: t.bpm };
   });
   const meters = times.map((t) => [t.beats, t.unit] as [number, number]);
-  return { starts, song: { boundaries: starts, key: keys[0], keyChanges, meters, tempos, tracks, bpm: score.bpm } };
+  return {
+    starts,
+    song: {
+      ...staffNotation(score.parts, order, starts),
+      groups: times.map((t) => t.groups),
+
+      boundaries: starts,
+      key: keys[0],
+      keyChanges,
+      meters,
+      tempos,
+      tracks,
+      bpm: score.bpm,
+    },
+  };
 }
 
 const jumpText = (j: NonNullable<Measure["jump"]>) =>
@@ -105,7 +126,7 @@ export function Staff({
   const allRows = useMemo(() => rowsOf(score), [score]);
   const { starts, song } = useMemo(() => writtenView(score, verses), [score, verses]);
   const written = useMemo(() => song.tracks.map((track) => writtenStaff(song, track)), [song]);
-  const { at, rests, notes, inset, signatures, meterChanges } = useMemo(() => layoutScore(song, 63), [song]);
+  const { spans, at, rests, notes, inset, signatures, meterChanges } = useMemo(() => layoutScore(song, 63), [song]);
   const rows = allRows.map((r, p) => ({ ...r, p })).filter((r) => shownIds.includes(r.voice.id));
   const x = (t: number) => 40 + (inset.get(0) ?? 0) + at(t);
   const width = x(starts.at(-1)!) + 20;
@@ -113,11 +134,12 @@ export function Staff({
   const cursor = x(playing ?? beat);
   const showOffsets = tuning && rows.some((r) => r.voice.notes.some((n) => n.cents));
   const lyricLines = Math.max(1, verses.length);
-  const row = (showOffsets ? 146 : 126) + 15 * (lyricLines - 1);
+  const extraRoom = song.marks.some((row) => row.length) ? 54 : spans.some((row) => row.length) ? 20 : 0;
+  const row = extraRoom + (showOffsets ? 146 : 126) + 15 * (lyricLines - 1);
   const form = score.measures.some((m) => m.ending || m.segno || m.coda || m.toCoda || m.fine || m.jump);
   const top = (song.tempos.length ? 28 : 10) + (form ? 18 : 0);
   const height = top + row * rows.length + 6;
-  const center = (i: number) => top + row * i + 55;
+  const center = (i: number) => top + row * i + 55 + extraRoom * 0.66;
   const left = (t: number) =>
     x(t) - 26 - (inset.get(t) ?? 0) - (signatures.get(t)?.width ?? 0) - (meterChanges.has(t) ? 34 : 0);
   const bars = useMemo(
@@ -202,8 +224,8 @@ export function Staff({
       )}
       <div className="staffView">
         <svg width={sig} height={height} aria-hidden="true" style={{ transform: "translateY(" + -view.top + "px)" }}>
-          {rows.map(({ part, voice, divisi }, i) => {
-            const clef = clefNumber[part.clef];
+          {rows.map(({ part, voice, divisi, p }, i) => {
+            const clef = clefAt(clefNumber[part.clef], song.marks[p], starts[first]);
             return (
               <g
                 key={voice.id}
@@ -221,7 +243,7 @@ export function Staff({
                   {clefs[clef]}
                 </text>
                 <Signature fifths={key.fifths} bass={clef === 3} x={43} />
-                <TimeSignature meter={song.meters[first]} x={sig - 16} />
+                <TimeSignature groups={song.groups[first]} meter={song.meters[first]} x={sig - 16} />
               </g>
             );
           })}
@@ -330,11 +352,27 @@ export function Staff({
                           </text>
                         )}
                         {meterChanges.has(t) && (
-                          <TimeSignature meter={song.meters[bar]} x={17 + (signature?.width ?? 0)} />
+                          <TimeSignature
+                            groups={song.groups[bar]}
+                            meter={song.meters[bar]}
+                            x={17 + (signature?.width ?? 0)}
+                          />
                         )}
                       </g>
                     );
                   })}
+                  <Markings
+                    marks={song.marks[p]}
+                    initial={clef}
+                    x={x}
+                    left={view.left}
+                    right={view.left + view.width}
+                  />
+                  {spans[p].map(
+                    (span, k) =>
+                      x(span.start + span.duration) > view.left - 200 &&
+                      x(span.start) < view.left + view.width + 200 && <RhythmSpan key={"span" + k} span={span} x={x} />,
+                  )}
                   {visible(rests[p], x, view.left - 200, view.left + view.width + 200).map((r) => {
                     const pos = position(r.start);
                     const active =
@@ -347,11 +385,12 @@ export function Staff({
                         fill={active ? "#b84014" : "#666"}
                       >
                         <rect x="-16" y="-34" width="32" height="85" fill="transparent" />
-                        <Rest whole={r.whole} duration={r.duration} />
+                        <Rest written={r.written} whole={r.whole} duration={r.duration} />
                       </g>
                     );
                   })}
                   {visible(notes[p], x, view.left - 200, view.left + view.width + 200).map((n) => {
+                    const clef = clefAt(clefNumber[part.clef], song.marks[p], n.start);
                     const s = written[p][n.index],
                       note = voice.notes[n.index];
                     const active =
@@ -359,9 +398,10 @@ export function Staff({
                     const dx = x(n.start);
                     const low = Math.min(s.line, ...s.extra.map((e) => e.line)) - bottom[clef];
                     const spacing = (x(n.start + n.duration) - dx) / n.duration;
-                    const held = !!voice.notes[n.index - 1]?.tie;
+                    const attack = writtenAttack(voice.notes, n.index, verse);
+                    const held = attack !== note;
                     return (
-                      <g key={n.start} className="attack" onClick={() => select(voice.id, note)}>
+                      <g key={n.start} className="attack" onClick={() => select(voice.id, attack)}>
                         <rect
                           className="hoverNote"
                           x={dx - 18}
@@ -372,6 +412,9 @@ export function Staff({
                           fill="transparent"
                         />
                         <Note
+                          ties={n.ties}
+                          written={n.written}
+                          beamed={n.beamed}
                           tie={n.tie}
                           continuation={n.continuation}
                           selected={active}
@@ -382,15 +425,15 @@ export function Staff({
                           duration={n.duration}
                           word=""
                           ink={active ? "#c24212" : part.role === "voice" ? "#212323" : "#6f6d68"}
-                          onSeek={() => {}}
+                          onSeek={(head) => select(voice.id, writtenAttack(voice.notes, n.index, verse, head))}
                           spacing={spacing}
                         />
                         {!n.continuation &&
                           verses.map((v, k) => {
                             const syllable = note.lyrics?.[v];
                             if (!syllable || (active && editing && v === verse)) return null;
-                            const y = (low <= -4 ? 60 : 50) + 15 * k;
-                            const end = spacing * quarters(note.duration);
+                            const y = (low <= -4 || song.marks[p].length ? 64 : 50) + 15 * k;
+                            const end = x(n.start + quarters(note.duration)) - dx;
                             return (
                               <g
                                 key={v}

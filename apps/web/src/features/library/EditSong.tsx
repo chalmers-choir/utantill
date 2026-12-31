@@ -233,7 +233,7 @@ export function Editor({
   const voiceId = voice.id;
   const note = noteAt(voice, selection);
   const sounding = soundingAt(voice, selection);
-  const attack = note && isAttack(voice.notes, voice.notes.indexOf(note)) ? note : undefined;
+  const attack = note && isAttack(voice.notes, voice.notes.indexOf(note), verse) ? note : undefined;
   const measure = score.measures[selection.m];
   const here = starts[selection.m] + selection.offset;
   const length = note ? endOf(voice, note, starts) - here : 0;
@@ -371,7 +371,7 @@ export function Editor({
     edit(
       (s) => pasteLyrics(s, voiceId, attack.id, verse, text),
       (s) => {
-        const line = attacks(findVoice(s, voiceId).voice);
+        const line = attacks(findVoice(s, voiceId).voice, verse);
         const last = line[line.findIndex((n) => n.id === attack.id) + words.length - 1];
         return { m: last.m, offset: last.offset };
       },
@@ -790,6 +790,22 @@ export function Editor({
                   <span>{String.fromCodePoint([0xe1d2, 0xe1d3, 0xe1d5, 0xe1d7, 0xe1d9][i])}</span>
                 </button>
               ))}
+              {([1, 0.5, 0.25] as const).map((value, i) => {
+                const d = ticks((value * 2) / 3);
+                const label = labels[i + 2] + " triplet";
+                return (
+                  <button
+                    key={label}
+                    aria-label={label}
+                    title={label}
+                    disabled={!!sounding && !note}
+                    aria-pressed={(note ? length : entry) === d}
+                    onClick={() => (note ? edit((s) => setDuration(s, voiceId, note.id, d)) : setEntry(d))}
+                  >
+                    <span>{String.fromCodePoint(0xe1d5 + i * 2)}</span>₃
+                  </button>
+                );
+              })}
               <button
                 disabled={!note || !durations.some((d) => d === length || d * 1.5 === length)}
                 title="Toggle dot"
@@ -847,7 +863,7 @@ export function Editor({
               write={(text) => attack && edit((s) => setLyric(s, voiceId, attack.id, verse, text))}
               advance={(direction, hyphen) => {
                 if (!attack) return;
-                const line = attacks(voice);
+                const line = attacks(voice, verse);
                 const next = line[line.indexOf(attack) + direction];
                 if (hyphen)
                   edit(

@@ -22,6 +22,7 @@ export const keySchema = z.object({
 });
 
 export const timeSchema = z.object({
+  groups: z.array(z.number().int().positive()).max(32).optional(),
   beats: z.number().int().min(1).max(32),
   unit: z.union([z.literal(1), z.literal(2), z.literal(4), z.literal(8), z.literal(16)]),
 });
@@ -65,6 +66,17 @@ export const measureSchema = z.object({
   jump: jumpSchema.optional(),
 });
 
+// Written value in quarters, independent of elapsed ticks.
+const writtenSchema = z.object({
+  value: z.number().positive().max(16),
+  dots: z.number().int().min(0).max(4).optional(),
+  actual: z.number().int().positive().optional(),
+  normal: z.number().int().positive().optional(),
+  bracket: z.boolean().optional(),
+  tuplet: z.enum(["start", "stop"]).optional(),
+  beams: z.array(z.string().max(20)).max(8).optional(),
+});
+export type Written = z.infer<typeof writtenSchema>;
 export const noteSchema = z.object({
   id,
   m: z.number().int().nonnegative(),
@@ -72,8 +84,10 @@ export const noteSchema = z.object({
   duration: z.number().int().positive(),
   // The first pitch is the line itself. Further pitches are an aligned divisi
   // chord: the voice splits with the same rhythm.
+  written: writtenSchema.optional(),
   pitches: z.array(pitchSchema).min(1).max(8),
   // Tied into the next note of this voice.
+  ties: z.array(z.number().int().min(0).max(7)).max(8).optional(),
   tie: z.boolean().optional(),
   // Syllables by verse number ("1", "2", ...).
   lyrics: z.record(z.string().regex(/^[1-9]$/), syllableSchema).optional(),
@@ -85,10 +99,21 @@ export const noteSchema = z.object({
 
 export const clefSchema = z.enum(["treble", "treble8", "bass"]);
 
+const markSchema = z.object({
+  m: tick,
+  offset: tick,
+  kind: z.enum(["words", "rehearsal", "clef", "grace", "slur", "articulation", "dynamic", "wedge"]),
+  value: z.string().max(160),
+  pitch: pitchSchema.optional(),
+  number: z.string().max(16).optional(),
+});
+export type StaffMark = z.infer<typeof markSchema>;
 export const voiceSchema = z.object({
   id,
   name: z.string().trim().min(1).max(48),
   notes: z.array(noteSchema),
+  marks: z.array(markSchema).optional(),
+  rests: z.array(z.object({ m: tick, offset: tick, duration: tick.positive(), written: writtenSchema })).optional(),
 });
 
 // A part is one staff. Its first voice is the main line. Further voices are

@@ -26,9 +26,11 @@ type LNote = {
   m: number;
   offset: number;
   duration: number;
+  written?: Note["written"];
   pitches: Pitch[];
   midi: number;
   // A tie from the previous note of the same pitch ends here.
+  tied: number[];
   tieStop: boolean;
   // The first syllable as printed, for matching divisi to its host.
   word: string;
@@ -96,20 +98,43 @@ export function interpret(raw: RawScore, overrides: ImportOverrides = {}): { sco
   );
   const label = (m: number) => parts[0].measures[m].label || String(m + 1);
 
+  const warnings = new Set<string>();
+  function warn(part: RawPart, m: number, reason: string) {
+    const key = `notation:${part.id}:${m}:${reason}`;
+    if (warnings.has(key)) return;
+    warnings.add(key);
+    note({
+      key,
+      rule: "notation",
+      severity: "warning",
+      measures: [m, m],
+      summary: `${part.name || part.id}, measure ${label(m)}: check unsupported or ambiguous notation (${reason}).`,
+    });
+  }
+  for (const part of parts)
+    part.measures.forEach((m, i) => {
+      if (m.unsupported.length) warn(part, i, [...new Set(m.unsupported)].join(", "));
+    });
   // Time signatures may be printed in one part only.
   const times = new Map<number, { beats: number; unit: number }>();
   for (const part of parts)
     part.measures.forEach((m, i) => {
       if (!m.time) return;
-      const beats = Number(m.time.beats),
-        unit = Number(m.time.unit);
+      const groups = m.time.beats.split("+").map(Number);
+      const beats = groups.reduce((a, b) => a + b, 0),
+        units = m.time.unit.split("+").map(Number),
+        unit = units[0];
       check(
-        /^\d+$/.test(m.time.beats) && beats >= 1 && beats <= 32 && [1, 2, 4, 8, 16].includes(unit),
+        groups.every((g) => Number.isInteger(g) && g > 0) &&
+          units.every((u) => u === unit) &&
+          beats >= 1 &&
+          beats <= 32 &&
+          [1, 2, 4, 8, 16].includes(unit),
         "Unsupported time signature in measure " + (i + 1),
       );
       const prev = times.get(i);
       check(!prev || (prev.beats === beats && prev.unit === unit), "Conflicting time signatures in measure " + (i + 1));
-      times.set(i, { beats, unit });
+      if (!prev || groups.length > 1) times.set(i, { beats, unit, ...(groups.length > 1 ? { groups } : {}) });
     });
   let activeTime = times.get(0) ?? { beats: 4, unit: 4 };
   const writtenTimes = parts[0].measures.map((_, i) => (activeTime = times.get(i) ?? activeTime));
@@ -190,6 +215,7 @@ export function interpret(raw: RawScore, overrides: ImportOverrides = {}): { sco
         const p = pitchOf(part, n);
         if (n.chord) {
           if (prior && prior.pitches.length < 8) {
+            if (n.tieStart) prior.tied.push(prior.pitches.length);
             prior.pitches.push(p);
             chordPitches++;
           }
@@ -213,7 +239,7 @@ export function interpret(raw: RawScore, overrides: ImportOverrides = {}): { sco
             const number = digits && +digits[1] > 0 ? +digits[1] : i + 1;
             const text = l.text.replace(verseLabel, "").replace(footnote, "").trim();
             if (text !== l.text.trim()) labels++;
-            if (!text || lyrics.some((x) => x.number === number)) return;
+            if ((!text && !l.extend) || lyrics.some((x) => x.number === number)) return;
             const syllabic = (
               ["single", "begin", "middle", "end"].includes(l.syllabic ?? "") ? l.syllabic : "single"
             ) as Syllable["syllabic"];
@@ -221,6 +247,7 @@ export function interpret(raw: RawScore, overrides: ImportOverrides = {}): { sco
               number,
               syllable: { text: text.slice(0, 80), syllabic, ...(l.extend ? { extend: true } : {}) },
             });
+            if (!text) return;
             verseNumbers[bar].add(number);
             const at = [index, n.staff, bar, n.offset].join(":");
             stacks.set(at, (stacks.get(at) ?? new Set()).add(number));
@@ -243,8 +270,10 @@ export function interpret(raw: RawScore, overrides: ImportOverrides = {}): { sco
           m: bar,
           offset: n.offset,
           duration: n.duration,
+          written: n.written,
           pitches: [p],
           midi,
+          tied: n.tieStart ? [0] : [],
           tieStop: !!prev && prev.midi === midi && n.tieStop,
           word: lyrics[0] ? syllableWord(lyrics[0].syllable) : "",
           lyrics,
@@ -366,7 +395,7 @@ export function interpret(raw: RawScore, overrides: ImportOverrides = {}): { sco
     }),
   );
   const primary = hostsOf(merging);
-  const splits = new Map<Line, LNote[][]>();
+  const splits = new Map<Line, Line[]>();
   let alignedPitches = 0;
   if (merging.size) {
     const index = byBar(primary);
@@ -384,11 +413,12 @@ export function interpret(raw: RawScore, overrides: ImportOverrides = {}): { sco
         }
         const [{ host, n }] = [...pool].sort((a, b) => Math.abs(a.n.midi - x.midi) - Math.abs(b.n.midi - x.midi));
         if (aligned.length) {
+          n.tied.push(...x.tied.map((k) => k + n.pitches.length).filter((k) => k < 8));
           n.pitches.push(...x.pitches.slice(0, 8 - n.pitches.length));
           alignedPitches++;
         } else groups.set(host, [...(groups.get(host) ?? []), x]);
       }
-      for (const [host, notes] of groups) splits.set(host, [...(splits.get(host) ?? []), notes]);
+      for (const [host, notes] of groups) splits.set(host, [...(splits.get(host) ?? []), { ...line, notes }]);
     }
   }
   check(
@@ -458,6 +488,11 @@ export function interpret(raw: RawScore, overrides: ImportOverrides = {}): { sco
     const marks = barlines[i].flatMap((b) => b.endings);
     // Some exports start the next ending on the same measure; the first one counts.
     const start = marks.find((e) => e.type === "start");
+    if (
+      marks.filter((e) => e.type === "start").length > 1 ||
+      (start && (!/^[1-8](?:,\s*[1-8])*$/.test(start.number) || open))
+    )
+      warn(parts[0], i, "ending");
     if (start)
       open = start.number
         .match(/\d+/g)
@@ -473,10 +508,13 @@ export function interpret(raw: RawScore, overrides: ImportOverrides = {}): { sco
     label: (m.label || String(i + 1)).slice(0, 16),
     length: lengths[i],
   }));
-  let sectionStart = 0;
+  let sectionStart = 0,
+    insideRepeat = false;
   for (let i = 0; i < count; i++) {
     const repeats = barlines[i].flatMap((b) => (b.repeat ? [b.repeat] : []));
     if (repeats.some((r) => r.direction === "forward")) {
+      if (insideRepeat) warn(parts[0], i, "nested repeat");
+      insideRepeat = true;
       measures[i].repeatStart = true;
       sectionStart = i;
     }
@@ -488,6 +526,7 @@ export function interpret(raw: RawScore, overrides: ImportOverrides = {}): { sco
     while (endings[last + 1]) last++;
     const times = back.times ?? Math.max(2, ...endings.slice(sectionStart, last + 1).flatMap((e) => e ?? []));
     check(Number.isInteger(times) && times >= 2 && times <= 8, "Unsupported repeat count in measure " + (i + 1));
+    insideRepeat = false;
     measures[i].repeatEnd = times;
     sectionStart = i + 1;
   }
@@ -511,7 +550,14 @@ export function interpret(raw: RawScore, overrides: ImportOverrides = {}): { sco
   });
 
   function readJumps(measures: Measure[]) {
-    type Mark = { m: number; words: string; sound: Record<string, string>; segno: boolean; coda: boolean };
+    type Mark = {
+      part: RawPart;
+      m: number;
+      words: string;
+      sound: Record<string, string>;
+      segno: boolean;
+      coda: boolean;
+    };
     const marks: Mark[] = [];
     parts.forEach((p) =>
       p.measures.forEach((m, i) => {
@@ -523,7 +569,7 @@ export function interpret(raw: RawScore, overrides: ImportOverrides = {}): { sco
             ),
           );
           if (words || Object.keys(sound).length || d.segno || d.coda)
-            marks.push({ m: i, words, sound, segno: d.segno, coda: d.coda });
+            marks.push({ part: p, m: i, words, sound, segno: d.segno, coda: d.coda });
         }
       }),
     );
@@ -537,6 +583,13 @@ export function interpret(raw: RawScore, overrides: ImportOverrides = {}): { sco
       if (x.segno || x.sound.segno !== undefined) measures[x.m].segno = true;
       if (x.sound.fine !== undefined || /^fine\.?$/i.test(x.words.trim())) measures[x.m].fine = true;
     }
+    for (const x of marks)
+      if (
+        (jumps.size > 1 && jumps.has(x.m)) ||
+        (!jumps.has(x.m) && /\b(?:jump|dal segno|da capo|d\.\s*[sc]\.)/i.test(x.words)) ||
+        (x.sound.tocoda && !marks.some((y) => y.coda || y.sound.coda))
+      )
+        warn(x.part, x.m, "jump");
     const firstJump = Math.min(...jumps.keys());
     for (const x of marks) {
       if (/^(?:to|al)\s+coda\.?$/i.test(x.words.trim()) || x.sound.tocoda !== undefined) measures[x.m].toCoda = true;
@@ -683,7 +736,10 @@ export function interpret(raw: RawScore, overrides: ImportOverrides = {}): { sco
     }
     return { notes: out, primary };
   };
-  const vocal = ordered.map((l) => [vvoice(l.notes, true), ...(splits.get(l) ?? []).map((s) => vvoice(s, false))]);
+  const vocal = ordered.map((l) => [
+    vvoice(l.notes, true),
+    ...(splits.get(l) ?? []).map((s) => vvoice(s.notes, false)),
+  ]);
   if (chordPitches || alignedPitches || splits.size)
     note({
       key: "divisi",
@@ -710,12 +766,12 @@ export function interpret(raw: RawScore, overrides: ImportOverrides = {}): { sco
         n.own.get(verse) ?? (n.own.size && !sungIn[m].has(verse) ? n.own.get(Math.min(...n.own.keys())) : undefined);
       const w0 = voices.map((_, v) => byMeasure[v][m].map(first));
       const split = new Set(
-        voices.flatMap((_, v) => byMeasure[v][m].filter((n, i) => n.joinable && w0[v][i]).map((n) => n.offset)),
+        voices.flatMap((_, v) => byMeasure[v][m].filter((n, i) => n.joinable && w0[v][i]?.text).map((n) => n.offset)),
       );
       const joined = voices.map((voice, v) => {
         const worded = w0[v].some(Boolean);
         return byMeasure[v][m].map(
-          (n, i) => n.joinable && !w0[v][i] && !(voice.primary && split.has(n.offset) && !worded),
+          (n, i) => n.joinable && !w0[v][i]?.text && !(voice.primary && split.has(n.offset) && !worded),
         );
       });
       const rhythm = voices.map((_, v) =>
@@ -728,7 +784,8 @@ export function interpret(raw: RawScore, overrides: ImportOverrides = {}): { sco
       voices.forEach((voice, v) => {
         if (!voice.primary) return;
         byMeasure[v][m].forEach((n, i) => {
-          if (!joined[v][i] && w0[v][i]) sources.set(n.offset, [...(sources.get(n.offset) ?? []), { v, s: w0[v][i]! }]);
+          if (!joined[v][i] && w0[v][i]?.text)
+            sources.set(n.offset, [...(sources.get(n.offset) ?? []), { v, s: w0[v][i]! }]);
         });
       });
       voices.forEach((voice, v) =>
@@ -845,18 +902,57 @@ export function interpret(raw: RawScore, overrides: ImportOverrides = {}): { sco
   const toNotes = (voice: VVoice, lyrics: Map<number, Syllable>[], withLyrics: boolean): Note[] =>
     voice.notes.map((n, i) => {
       const next = voice.notes[i + 1];
+      const contiguous =
+        next &&
+        (next.m === n.m
+          ? next.offset === n.offset + n.duration
+          : next.m === n.m + 1 && next.offset === 0 && n.offset + n.duration === lengths[n.m]);
+      const ties = n.tied.filter((k) => contiguous && next.pitches.some((p) => midiOf(p) === midiOf(n.pitches[k])));
+      const chord = n.pitches.length > 1 || (next?.pitches.length ?? 0) > 1;
+      const full = chord
+        ? next?.joinable && ties.length === n.pitches.length && next?.pitches.length === ties.length
+        : next?.joinable;
       const words = withLyrics ? [...lyrics[i]].sort(([a], [b]) => a - b) : [];
       return {
         id: "n" + ++noteId,
         m: n.m,
         offset: n.offset,
         duration: n.duration,
+        ...(n.written ? { written: n.written } : {}),
         pitches: n.pitches,
-        ...(next?.joinable ? { tie: true } : {}),
+        ...(n.pitches.length > 1 ? { explicit: true } : {}),
+        ...(full ? { tie: true } : chord && ties.length ? { ties } : {}),
         ...(words.length ? { lyrics: Object.fromEntries(words.map(([v, s]) => [String(v), s])) } : {}),
       };
     });
   const firstVoice = vocal.map((_, i) => vocal.slice(0, i).flat().length);
+  function notationFor(line: Line) {
+    const part = parts[line.part];
+    let clef: Clef | undefined;
+    const matches = (staff: number, voice?: string) =>
+      line.staff === staff && (!voice || line.key === part.id + ":" + staff + ":" + voice);
+    const marks = part.measures.flatMap((measure, m) => {
+      const local = measure.marks.flatMap(({ staff, voice, ...mark }) =>
+        matches(staff, voice) ? [{ ...mark, m }] : [],
+      );
+      for (const n of measure.notes) {
+        if (!matches(n.staff, n.voice)) continue;
+        const next = clefOf(n.clef);
+        if (next && clef && next !== clef) local.push({ kind: "clef", value: next, offset: n.offset, m });
+        if (next) clef = next;
+      }
+      return local.sort((a, b) => a.offset - b.offset);
+    });
+
+    const rests = parts[line.part].measures.flatMap((measure, m) =>
+      measure.notes.flatMap((n) =>
+        n.rest && n.written && n.duration > 0 && line.key === parts[line.part].id + ":" + n.staff + ":" + n.voice
+          ? [{ m, offset: n.offset, duration: n.duration, written: n.written }]
+          : [],
+      ),
+    );
+    return { ...(marks.length ? { marks } : {}), ...(rests.length ? { rests } : {}) };
+  }
   const vocalOut: Part[] = ordered.map((_, i) => {
     const id = "P" + (i + 1);
     return {
@@ -867,6 +963,7 @@ export function interpret(raw: RawScore, overrides: ImportOverrides = {}): { sco
       voices: vocal[i].slice(0, 8).map((voice, j) => ({
         id: `${id}V${j + 1}`,
         name: j ? `${names[i]} div. ${j + 1}` : names[i],
+        ...notationFor(j ? splits.get(ordered[i])![j - 1] : ordered[i]),
         notes: toNotes(voice, stored[firstVoice[i] + j], true),
       })),
     };
@@ -896,7 +993,12 @@ export function interpret(raw: RawScore, overrides: ImportOverrides = {}): { sco
             notes.push({ ...n });
           }
           const voice = vvoice(notes, false);
-          return { id: `${id}V${j + 1}`, name: j ? `${name} ${j + 1}` : name, notes: toNotes(voice, [], false) };
+          return {
+            ...notationFor(line),
+            id: `${id}V${j + 1}`,
+            name: j ? `${name} ${j + 1}` : name,
+            notes: toNotes(voice, [], false),
+          };
         }),
       };
     });

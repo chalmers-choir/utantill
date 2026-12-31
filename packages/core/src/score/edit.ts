@@ -1,6 +1,6 @@
 import { notation, type KeySignature } from "../keySignature";
 import { midiOf, steps, type Pitch } from "./pitch";
-import { measureTicks } from "./ticks";
+import { quarters, measureTicks } from "./ticks";
 import {
   SCHEMA_VERSION,
   type Clef,
@@ -12,7 +12,7 @@ import {
   type TimeSignature,
   type Voice,
 } from "./types";
-import { activeKeys, activeTimes, writtenStarts } from "./unroll";
+import { isAttack, activeKeys, activeTimes, writtenStarts } from "./unroll";
 
 // Pure edits of the written score. Each returns a new score and shares
 // untouched measures, parts and notes with the old one, so undo can keep
@@ -49,8 +49,7 @@ export function positionOf(score: Score, tick: number, starts = writtenStarts(sc
 }
 
 // Notes that start a sound: not the continuation of a tie.
-export const isAttack = (notes: Note[], i: number) => !notes[i - 1]?.tie;
-export const attacks = (voice: Voice) => voice.notes.filter((_, i) => isAttack(voice.notes, i));
+export const attacks = (voice: Voice, verse?: number) => voice.notes.filter((_, i) => isAttack(voice.notes, i, verse));
 
 // The note and the notes tied on from it.
 function chain(notes: Note[], i: number) {
@@ -136,6 +135,15 @@ function indexOf(voice: Voice, noteId: string) {
   return i;
 }
 
+function resized(n: Note, duration: number): Note {
+  const value = quarters(duration) * 1.5;
+  const { written: _, ...rest } = n;
+  return {
+    ...rest,
+    duration,
+    ...([2, 1, 0.5, 0.25, 0.125].includes(value) ? { written: { value, actual: 3, normal: 2 } } : {}),
+  };
+}
 // Pieces covering [from, to), split at barlines and tied together. The first
 // piece keeps the template's id and lyrics.
 function pieces(template: Note, from: number, to: number, starts: number[], id: () => string): Note[] {
@@ -146,11 +154,10 @@ function pieces(template: Note, from: number, to: number, starts: number[], id: 
     while (starts[m + 1] <= t) m++;
     const stop = Math.min(to, starts[m + 1]);
     out.push({
-      ...rest,
+      ...resized(rest, stop - t),
       id: out.length ? id() : template.id,
       m,
       offset: t - starts[m],
-      duration: stop - t,
       ...(!out.length && lyrics ? { lyrics } : {}),
       ...(stop < to ? { tie: true } : {}),
     });
@@ -164,7 +171,7 @@ function clear(notes: Note[], from: number, to: number, starts: number[]) {
   return notes.flatMap((n) => {
     const [a, b] = span(n, starts);
     if (a >= from && a < to) return [];
-    if (a < from && b > from) return [{ ...n, duration: from - a }];
+    if (a < from && b > from) return [resized(n, from - a)];
     return [n];
   });
 }
@@ -280,13 +287,12 @@ export function splitNote(score: Score, voiceId: string, noteId: string): Score 
   const half = Math.floor(n.duration / 2);
   if (half < 1) return score;
   const { lyrics: _, tie, ...rest } = n;
-  const first: Note = { ...n, duration: half };
+  const first = resized(n, half);
   delete first.tie;
   const second: Note = {
-    ...rest,
+    ...resized(rest, n.duration - half),
     id: idMaker(score)("n"),
     offset: n.offset + half,
-    duration: n.duration - half,
     ...(tie ? { tie } : {}),
   };
   return setNotes(score, voiceId, (notes) => notes.flatMap((x) => (x.id === noteId ? [first, second] : [x])));
@@ -351,7 +357,7 @@ function relyric(
   fn: (syllables: (Syllable | undefined)[], attackIds: string[]) => (Syllable | undefined)[],
 ) {
   return setNotes(score, voiceId, (notes) => {
-    const ids = notes.filter((_, i) => isAttack(notes, i)).map((n) => n.id);
+    const ids = notes.filter((_, i) => isAttack(notes, i, verse)).map((n) => n.id);
     const before = ids.map((id) => notes.find((n) => n.id === id)!.lyrics?.[verse]);
     const after = new Map(fn(before, ids).map((s, i) => [ids[i], s]));
     return hyphenate(
@@ -362,16 +368,16 @@ function relyric(
     );
   });
 }
-function attackIndex(score: Score, voiceId: string, noteId: string) {
+function attackIndex(score: Score, voiceId: string, noteId: string, verse: number) {
   const { voice } = findVoice(score, voiceId);
-  const k = attacks(voice).findIndex((n) => n.id === noteId);
+  const k = attacks(voice, verse).findIndex((n) => n.id === noteId);
   if (k < 0) throw new EditError("Lyrics belong on the first note of a tie.");
   return k;
 }
 
 // Sets one syllable from typed text. "_" alone holds the previous syllable.
 export function setLyric(score: Score, voiceId: string, noteId: string, verse: number, text: string): Score {
-  const k = attackIndex(score, voiceId, noteId);
+  const k = attackIndex(score, voiceId, noteId, verse);
   return relyric(score, voiceId, verse, (s) => place(s, k, [text]));
 }
 function place(syllables: (Syllable | undefined)[], k: number, words: string[]) {
@@ -399,16 +405,16 @@ export function underlay(text: string) {
 }
 export function pasteLyrics(score: Score, voiceId: string, noteId: string, verse: number, text: string): Score {
   const words = underlay(text);
-  const k = attackIndex(score, voiceId, noteId);
+  const k = attackIndex(score, voiceId, noteId, verse);
   const { voice } = findVoice(score, voiceId);
-  if (k + words.length > attacks(voice).length)
+  if (k + words.length > attacks(voice, verse).length)
     throw new EditError("The pasted lyrics run past the end of this voice.");
   return relyric(score, voiceId, verse, (s) => place(s, k, words));
 }
 // Moves the syllables from this attack on one attack earlier (-1) or later (1).
 // Earlier drops this attack's syllable; later drops the last one.
 export function shiftLyrics(score: Score, voiceId: string, noteId: string, verse: number, direction: -1 | 1): Score {
-  const k = attackIndex(score, voiceId, noteId);
+  const k = attackIndex(score, voiceId, noteId, verse);
   return relyric(score, voiceId, verse, (s) =>
     s.map((x, i) => (i < k ? x : i === k && direction > 0 ? undefined : s[i - direction])),
   );
@@ -418,12 +424,12 @@ export function shiftLyrics(score: Score, voiceId: string, noteId: string, verse
 export function fillLyrics(score: Score, voiceId: string, sourceId: string, verse: number): Score {
   const starts = writtenStarts(score);
   const source = new Map(
-    attacks(findVoice(score, sourceId).voice)
+    attacks(findVoice(score, sourceId).voice, verse)
       .filter((n) => n.lyrics?.[verse])
       .map((n) => [starts[n.m] + n.offset, n.lyrics![verse]]),
   );
   const { voice } = findVoice(score, voiceId);
-  const at = attacks(voice).map((n) => starts[n.m] + n.offset);
+  const at = attacks(voice, verse).map((n) => starts[n.m] + n.offset);
   return relyric(score, voiceId, verse, (s) => s.map((x, i) => x ?? source.get(at[i])));
 }
 

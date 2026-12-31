@@ -1,3 +1,4 @@
+import { Markings, clefAt } from "./Markings";
 import { barAt } from "@utantill/core/music";
 import { keyAt, writtenStaff, signatureSteps } from "@utantill/core/keySignature";
 import { layoutScore, visible } from "./engraving";
@@ -7,8 +8,8 @@ import { useTransportScroll } from "../../../shared/ui/useTransportScroll";
 import type { Practice } from "../audio/engine";
 import { accuracy, bias } from "@utantill/core/take";
 
-import { bottom, clefs, lineY, glyphs, Signature, Note, Rest, TimeSignature } from "./Symbols";
-import type { PlayedNote } from "@utantill/core/score";
+import { RhythmSpan, bottom, clefs, lineY, glyphs, Signature, Note, Rest, TimeSignature } from "./Symbols";
+import { playedAttack, type PlayedNote } from "@utantill/core/score";
 import { tempoLabel } from "@utantill/core/tempo";
 
 // Comment markers: played bars, and notes as "voice:note" written ids.
@@ -42,9 +43,11 @@ export function Score({
   }, []);
   const [w, h] = size;
   const count = e.parts.length;
-  const scale = Math.min(Math.max(0.72, h / (count * 118 + 32)), w < 600 ? 0.88 : 1.15);
+  const annotated = useMemo(() => e.song.marks?.some((row) => row.length), [e.song]);
+  const minimum = annotated ? 184 : 140;
+  const scale = Math.min(Math.max(0.72, h / (count * minimum + 70)), w < 600 ? 0.88 : 1.15);
   const width = w / scale,
-    height = Math.max(h / scale, count * 118 + 32);
+    height = Math.max(h / scale, count * minimum + 70);
   const compact = w < 720;
   const label = compact ? 43 : 106;
   const key = keyAt(e.song, e.measure);
@@ -53,7 +56,7 @@ export function Score({
   const baseWidth = label + keyWidth + (compact ? 96 : 116);
   const spacing = compact ? 76 : Math.max(75, Math.min(100, (width - baseWidth) / 12));
   const pos = e.position;
-  const { at, rests, signatures, meterChanges, notes, inset } = useMemo(
+  const { spans, at, rests, signatures, meterChanges, notes, inset } = useMemo(
     () => layoutScore(e.song, spacing),
     [e.song, spacing],
   );
@@ -64,11 +67,11 @@ export function Score({
     initial + Math.min(at(pos), spacing * (portrait ? 0.25 : 1.95), Math.max(0, width - initial - 1.65 * spacing));
   const origin = cursor - at(pos);
   const x = (beat: number) => origin + at(beat);
-  const row = Math.min(155, (height - 32) / count);
+  const row = Math.min(minimum + 16, (height - 70) / count);
   const center = (i: number) => (height - row * count) / 2 + row * (i + 0.5);
   const left = label + keyWidth + 62;
   const { beats, bars, parts } = e;
-  const staff = (i: number) => e.song.clefs?.[i] ?? 0;
+  const staff = (i: number, t = pos) => clefAt(e.song.clefs?.[i] ?? 0, e.song.marks?.[i], t);
   useEffect(() => {
     const node = ref.current!;
     node.scrollTop = Math.max(0, center(e.part) * scale - h / 2);
@@ -114,7 +117,21 @@ export function Score({
   const symbols = (inHidden: boolean) =>
     parts.map((p, i) => (
       <g key={p} transform={`translate(0 ${center(i)})`}>
-        {visible(rests[i], x, left, width).map(({ start, duration, whole }) => {
+        <Markings
+          marks={e.song.marks?.[i]}
+          initial={e.song.clefs?.[i] ?? 0}
+          x={x}
+          left={left}
+          right={width}
+          show={(t) => masked(t) === inHidden}
+        />
+        {spans[i].map(
+          (span, k) =>
+            x(span.start + span.duration) > left &&
+            x(span.start) < width &&
+            masked(span.start) === inHidden && <RhythmSpan key={"span" + k} span={span} x={x} />,
+        )}
+        {visible(rests[i], x, left, width).map(({ start, duration, whole, written }) => {
           if (masked(start) !== inHidden) return null;
           const dx = x(whole ? start + duration / 2 : start);
           if (dx < left - 30 || dx > width + 30) return null;
@@ -125,7 +142,7 @@ export function Score({
               fill={i === e.part ? "#c84a19" : "#252421"}
               onClick={() => seek(start)}
             >
-              <Rest whole={whole} duration={duration} />
+              <Rest written={written} whole={whole} duration={duration} />
             </g>
           );
         })}
@@ -139,7 +156,7 @@ export function Score({
           const cents = scored === null ? undefined : bias(e.scores[index]);
           const played = e.song.tracks[i][index];
           const id = played?.ref && noteKey(played);
-          const step = symbol.line - bottom[staff(i)];
+          const step = symbol.line - bottom[staff(i, n.start)];
           return (
             <g key={n.start}>
               {id && marks?.notes.has(id) && !n.continuation && (
@@ -159,15 +176,20 @@ export function Score({
                 />
               )}
               <Note
+                ties={n.ties}
+                written={n.written}
+                beamed={n.beamed}
                 tie={n.tie}
                 continuation={n.continuation}
                 extra={symbol.extra.map((v) => ({
-                  step: v.line - bottom[staff(i)],
+                  step: v.line - bottom[staff(i, n.start)],
                   accidental: v.accidental,
                 }))}
                 accidental={symbol.accidental}
                 step={step}
                 duration={n.duration}
+                lowerLyrics={annotated}
+                extend={n.extend}
                 word={n.word}
                 x={x(n.start)}
                 spacing={(at(n.start + n.duration) - at(n.start)) / n.duration}
@@ -185,9 +207,10 @@ export function Score({
                         ? "#365eb1"
                         : "#b82c3d"
                 }
-                onSeek={() => {
-                  seek(n.start);
-                  if (played?.ref) onPick?.(i, played);
+                onSeek={(head) => {
+                  const attack = playedAttack(e.song.tracks[i], index, head);
+                  seek(attack.start);
+                  if (attack.ref) onPick?.(i, attack);
                 }}
               />
             </g>
@@ -263,7 +286,11 @@ export function Score({
                     {glyphs[key.fifths < 0 ? "♭" : "♯"]}
                   </text>
                 ))}
-                <TimeSignature meter={e.song.meters?.[e.measure] ?? e.song.meter} x={label + keyWidth + 45} />
+                <TimeSignature
+                  groups={e.song.groups?.[e.measure]}
+                  meter={e.song.meters?.[e.measure] ?? e.song.meter}
+                  x={label + keyWidth + 45}
+                />
               </g>
             </g>
           );
@@ -298,12 +325,14 @@ export function Score({
                   parts.map((part, row) => (
                     <g key={part} transform={`translate(0 ${center(row)})`} fill="#292825">
                       {signature && <Signature {...signature} bass={staff(row) === 3} x={7} />}
-                      {change && <TimeSignature meter={change} x={17 + (signature?.width ?? 0)} />}
+                      {change && (
+                        <TimeSignature groups={e.song.groups?.[i]} meter={change} x={17 + (signature?.width ?? 0)} />
+                      )}
                     </g>
                   ))}
                 {i < bars && (
                   <text y="33" x="1" textAnchor="middle" fontSize="12" fill="#847f78">
-                    {i + 1}
+                    {e.song.barLabels?.[e.song.writtenBars?.[i] ?? i] || i + 1}
                   </text>
                 )}
                 {i < bars && marks?.bars.has(i) && (
