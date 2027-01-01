@@ -10,6 +10,6 @@
   },
   "dependencies": {
     "@utantill/core": "workspace:*",
-    "fflate": "^0.8.4"
+    "fflate": "0.8.4"
   }
 }
