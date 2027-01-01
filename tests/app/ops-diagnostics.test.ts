@@ -283,9 +283,9 @@ test("optional outbound Service Client credentials remain independent of the Ops
   const app = createApp({} as never, runtime.public, undefined, {} as never, ops);
   expect((await read(app, "feature-health", await bearer())).status).toBe(200);
   expect(() => createOpsReceiver(runtime, { API_CLIENT_ID: env.API_CLIENT_ID }, checks)).toThrow("API_CLIENT_SECRET");
-  expect(() =>
-    createOpsReceiver(runtime, { ...env, API_CLIENT_SECRET: env.OIDC_CLIENT_SECRET }, checks),
-  ).toThrow("Service Client credentials must be separate");
+  expect(() => createOpsReceiver(runtime, { ...env, API_CLIENT_SECRET: env.OIDC_CLIENT_SECRET }, checks)).toThrow(
+    "Service Client credentials must be separate",
+  );
 });
 
 test("observes existing feature checks and returns only explicit read-only descriptors", async () => {
