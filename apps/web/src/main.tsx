@@ -14,7 +14,9 @@ import {
   lazyRouteComponent,
   RouterProvider,
 } from "@tanstack/react-router";
-import { QueryClientProvider } from "@tanstack/react-query";
+import { installBrowserErrorReporting } from "@chalmers-choir/logging/browser";
+import { isCancelledError, QueryClientProvider } from "@tanstack/react-query";
+import { ApiError } from "./shared/api";
 import { cache, library, score } from "./app/queries";
 import { Loading } from "./shared/ui/Loading";
 import { reportQuery } from "./features/scoring/reportQuery";
@@ -22,6 +24,11 @@ import { Layout } from "./app/Layout";
 import { PracticePage } from "./features/practice/PracticePage";
 import { practice, resumeUploads } from "./features/practice/session/session";
 import { canEdit, initializeAuth, preference, singer } from "./app/auth";
+
+const browserErrors = installBrowserErrorReporting({
+  ignore: (error) => error instanceof ApiError || isCancelledError(error),
+});
+import.meta.hot?.dispose(browserErrors.dispose);
 
 function requireEditor() {
   if (!canEdit()) throw redirect({ to: "/library" });
@@ -39,6 +46,7 @@ const root = createRootRoute({ component: Layout });
 const router = createRouter({
   defaultPreload: "intent",
   defaultPendingComponent: Loading,
+  defaultOnCatch: (error) => browserErrors.report(error),
   routeTree: root.addChildren([
     createRoute({
       getParentRoute: () => root,

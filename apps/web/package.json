@@ -8,6 +8,7 @@
     "typecheck": "bunx --bun tsc --noEmit"
   },
   "dependencies": {
+    "@chalmers-choir/logging": "0.4.0",
     "@chalmers-choir/release-notes": "0.2.0",
     "@fontsource-variable/dm-sans": "6.0.1",
     "@fontsource-variable/source-serif-4": "6.0.2",

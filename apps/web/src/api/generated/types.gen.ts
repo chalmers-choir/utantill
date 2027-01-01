@@ -147,6 +147,56 @@ export type Score = {
     }>;
 };
 
+export type ReportBrowserErrorData = {
+    body: {
+        kind: 'Error' | 'TypeError' | 'ReferenceError' | 'RangeError' | 'SyntaxError' | 'EvalError' | 'URIError' | 'AggregateError';
+    } | {
+        kind: 'Error' | 'TypeError' | 'ReferenceError' | 'RangeError' | 'SyntaxError' | 'EvalError' | 'URIError' | 'AggregateError';
+        asset: number;
+        line: number;
+        column: number;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/browser-errors';
+};
+
+export type ReportBrowserErrorErrors = {
+    /**
+     * Invalid report
+     */
+    400: unknown;
+    /**
+     * Reports disabled or origin refused
+     */
+    403: unknown;
+    /**
+     * Timed out reading report
+     */
+    408: unknown;
+    /**
+     * Report too large
+     */
+    413: unknown;
+    /**
+     * Expected JSON
+     */
+    415: unknown;
+    /**
+     * Reporting limit exceeded
+     */
+    429: unknown;
+};
+
+export type ReportBrowserErrorResponses = {
+    /**
+     * Accepted sanitized browser exception
+     */
+    204: void;
+};
+
+export type ReportBrowserErrorResponse = ReportBrowserErrorResponses[keyof ReportBrowserErrorResponses];
+
 export type GetOpsFeatureHealthData = {
     body?: never;
     path?: never;
