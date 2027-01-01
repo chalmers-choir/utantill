@@ -49,9 +49,12 @@ The names follow the [application contract](https://github.com/chalmers-choir/.g
 | `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | The private Utantill Garage bucket; all five required. Use the environment-specific CSK binding.                                       |
 | `APP_ORIGIN`                                                                        | Public origin, for example `https://utantill.chalmerssangkor.se`                                                                       |
 | `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`                                              | From the Hub client                                                                                                                    |
+| `API_CLIENT_ID`, `API_CLIENT_SECRET`                                                | Optional separate Hub Service Client; no outbound API feature is enabled yet.                                                          |
 | `COOKIE_SECRET`                                                                     | Separate random secret of at least 32 characters (generate with `openssl rand -hex 32`); not the OIDC client secret.                   |
 
 The server validates the deployment tier, matching HTTPS origin, image version and optional listening port before connecting to PostgreSQL. Authentication, archive storage and normal logs use the same validated runtime settings; storage maintenance commands validate runtime settings only when accessing the bucket. The image always sets `NODE_ENV=production`, including shared DEV. Configure a distinct `COOKIE_SECRET` in every environment. Shared auth and API configuration derive the matching Hub issuer from the validated deployment tier. A matching legacy issuer setting remains accepted until the infrastructure cleanup; local Hub fixtures specify `HUB_ISSUER` explicitly. Leaving the Login Client pair and cookie secret empty runs the app with guest playback only. Incomplete or invalid supplied settings are rejected at startup.
+
+Configure a distinct Service Client pair for each environment through [csk-infra](https://github.com/chalmers-choir/csk-infra/blob/main/docs/credentials.md). It is optional, has no grants by default and is kept on the server; no outbound calls are made until a feature explicitly needs them. This is independent of the Login Client and the Ops receiver.
 
 ## Sign-in and permissions
 
