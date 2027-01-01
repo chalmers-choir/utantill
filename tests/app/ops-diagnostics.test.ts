@@ -270,6 +270,24 @@ test("accepts verified scoped machine identities without Login or Service Client
   expect(calls().memberAuthCalls).toBe(0);
 });
 
+test("optional outbound Service Client credentials remain independent of the Ops receiver", async () => {
+  const env = {
+    API_CLIENT_ID: "fixture-utantill-service",
+    API_CLIENT_SECRET: "fixture-utantill-service-secret",
+    OIDC_CLIENT_ID: "fixture-utantill-login",
+    OIDC_CLIENT_SECRET: "fixture-utantill-login-secret",
+    COOKIE_SECRET: "fixture-separate-cookie-secret",
+  };
+  const checks = createCheckRunner([]);
+  const ops = createOpsReceiver(runtime, env, checks, undefined, provider);
+  const app = createApp({} as never, runtime.public, undefined, {} as never, ops);
+  expect((await read(app, "feature-health", await bearer())).status).toBe(200);
+  expect(() => createOpsReceiver(runtime, { API_CLIENT_ID: env.API_CLIENT_ID }, checks)).toThrow("API_CLIENT_SECRET");
+  expect(() => createOpsReceiver(runtime, { ...env, API_CLIENT_SECRET: env.OIDC_CLIENT_SECRET }, checks)).toThrow(
+    "Service Client credentials must be separate",
+  );
+});
+
 test("observes existing feature checks and returns only explicit read-only descriptors", async () => {
   const { app, calls } = fixture();
   const authorization = await bearer();
