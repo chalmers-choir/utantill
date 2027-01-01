@@ -2,7 +2,7 @@
 
 import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type TDataShape } from './client';
 import { client } from './client.gen';
-import type { AddCommentData, AddCommentErrors, AddCommentResponses, CreateSetlistData, CreateSetlistErrors, CreateSetlistResponses, CreateSongData, CreateSongErrors, CreateSongResponses, DeleteCommentData, DeleteCommentErrors, DeleteCommentResponses, DeleteSetlistData, DeleteSetlistErrors, DeleteSetlistResponses, DeleteSongData, DeleteSongErrors, DeleteSongResponses, DownloadSongSourceData, DownloadSongSourceErrors, DownloadSongSourceResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetOpsDiagnosticData, GetOpsDiagnosticErrors, GetOpsDiagnosticResponses, GetOpsDiagnosticsData, GetOpsDiagnosticsErrors, GetOpsDiagnosticsResponses, GetOpsFeatureHealthData, GetOpsFeatureHealthErrors, GetOpsFeatureHealthResponses, GetOpsMaintenanceData, GetOpsMaintenanceErrors, GetOpsMaintenanceResponses, GetScoringReportData, GetScoringReportResponses, GetSessionData, GetSessionResponses, GetSetlistData, GetSetlistErrors, GetSetlistResponses, GetSongData, GetSongErrors, GetSongResponses, ImportSongData, ImportSongErrors, ImportSongResponses, ListCommentsData, ListCommentsErrors, ListCommentsResponses, ListPracticesData, ListPracticesResponses, ListSetlistsData, ListSetlistsResponses, ListSongsData, ListSongsResponses, LoginCallbackData, LoginData, LoginErrors, LogoutData, LogoutErrors, RunOpsStorageCleanupData, RunOpsStorageCleanupErrors, RunOpsStorageCleanupResponses, SavePracticeData, SavePracticeErrors, SavePracticeResponses, SetSongVisibilityData, SetSongVisibilityErrors, SetSongVisibilityResponses, UpdateCommentData, UpdateCommentErrors, UpdateCommentResponses, UpdateSetlistData, UpdateSetlistErrors, UpdateSetlistResponses, UpdateSongData, UpdateSongErrors, UpdateSongResponses } from './types.gen';
+import type { AddCommentData, AddCommentErrors, AddCommentResponses, CreateSetlistData, CreateSetlistErrors, CreateSetlistResponses, CreateSongData, CreateSongErrors, CreateSongResponses, DeleteCommentData, DeleteCommentErrors, DeleteCommentResponses, DeleteSetlistData, DeleteSetlistErrors, DeleteSetlistResponses, DeleteSongData, DeleteSongErrors, DeleteSongResponses, DownloadSongSourceData, DownloadSongSourceErrors, DownloadSongSourceResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetOpsDiagnosticData, GetOpsDiagnosticErrors, GetOpsDiagnosticResponses, GetOpsDiagnosticsData, GetOpsDiagnosticsErrors, GetOpsDiagnosticsResponses, GetOpsFeatureHealthData, GetOpsFeatureHealthErrors, GetOpsFeatureHealthResponses, GetOpsMaintenanceData, GetOpsMaintenanceErrors, GetOpsMaintenanceResponses, GetScoringReportData, GetScoringReportResponses, GetSessionData, GetSessionResponses, GetSetlistData, GetSetlistErrors, GetSetlistResponses, GetSongData, GetSongErrors, GetSongResponses, ImportSongData, ImportSongErrors, ImportSongResponses, ListCommentsData, ListCommentsErrors, ListCommentsResponses, ListPracticesData, ListPracticesResponses, ListSetlistsData, ListSetlistsResponses, ListSongsData, ListSongsResponses, LoginCallbackData, LoginData, LoginErrors, LogoutData, LogoutErrors, ReportBrowserErrorData, ReportBrowserErrorErrors, ReportBrowserErrorResponses, RunOpsStorageCleanupData, RunOpsStorageCleanupErrors, RunOpsStorageCleanupResponses, SavePracticeData, SavePracticeErrors, SavePracticeResponses, SetSongVisibilityData, SetSongVisibilityErrors, SetSongVisibilityResponses, UpdateCommentData, UpdateCommentErrors, UpdateCommentResponses, UpdateSetlistData, UpdateSetlistErrors, UpdateSetlistResponses, UpdateSongData, UpdateSongErrors, UpdateSongResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -17,6 +17,15 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
      */
     meta?: keyof ClientMeta extends never ? Record<string, unknown> : ClientMeta;
 };
+
+export const reportBrowserError = <ThrowOnError extends boolean = false>(options: Options<ReportBrowserErrorData, ThrowOnError>): RequestResult<ReportBrowserErrorResponses, ReportBrowserErrorErrors, ThrowOnError> => (options.client ?? client).post<ReportBrowserErrorResponses, ReportBrowserErrorErrors, ThrowOnError>({
+    url: '/api/browser-errors',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
 
 /**
  * Observe application feature health

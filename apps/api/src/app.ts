@@ -50,8 +50,9 @@ export function createApp(
   hub: SignIn | undefined,
   archives: SourceArchives,
   ops?: OpsReceiver,
+  browserErrorOrigin?: string,
 ) {
-  const app = createAuthenticatedApp(hub, sessionStore(db), ops);
+  const app = createAuthenticatedApp(hub, sessionStore(db), ops, browserErrorOrigin);
   registerSongs(app, db, archives);
   registerComments(app, db);
   registerSetlists(app, db);

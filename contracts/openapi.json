@@ -792,6 +792,107 @@
     "parameters": {}
   },
   "paths": {
+    "/api/browser-errors": {
+      "post": {
+        "operationId": "reportBrowserError",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "Error",
+                          "TypeError",
+                          "ReferenceError",
+                          "RangeError",
+                          "SyntaxError",
+                          "EvalError",
+                          "URIError",
+                          "AggregateError"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "kind"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "Error",
+                          "TypeError",
+                          "ReferenceError",
+                          "RangeError",
+                          "SyntaxError",
+                          "EvalError",
+                          "URIError",
+                          "AggregateError"
+                        ]
+                      },
+                      "asset": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 4294967295
+                      },
+                      "line": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 1000000
+                      },
+                      "column": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 100000000
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "asset",
+                      "line",
+                      "column"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Accepted sanitized browser exception"
+          },
+          "400": {
+            "description": "Invalid report"
+          },
+          "403": {
+            "description": "Reports disabled or origin refused"
+          },
+          "408": {
+            "description": "Timed out reading report"
+          },
+          "413": {
+            "description": "Report too large"
+          },
+          "415": {
+            "description": "Expected JSON"
+          },
+          "429": {
+            "description": "Reporting limit exceeded"
+          }
+        }
+      }
+    },
     "/api/ops/feature-health": {
       "get": {
         "operationId": "getOpsFeatureHealth",

@@ -69,6 +69,8 @@ try {
       runtime.public,
       createLocalSignIn(runtime, "test"),
       sourceArchives(db, testSourceStorage()),
+      undefined,
+      runtime.origin,
     );
     serveWeb(app, join(root, "apps/web/dist"));
     server.reload({ fetch: app.fetch });

@@ -33,7 +33,7 @@ export function start(
   archives: SourceArchives,
   ops?: OpsReceiver,
 ) {
-  const app = createApp(db, runtime.public, auth, archives, ops);
+  const app = createApp(db, runtime.public, auth, archives, ops, runtime.origin);
   serveWeb(app, root);
   return Bun.serve({
     hostname,
